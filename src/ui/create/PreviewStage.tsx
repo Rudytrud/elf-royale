@@ -34,7 +34,7 @@ export const PreviewStage = forwardRef<PreviewHandle, { config: CharacterConfig;
     const fill = new THREE.PointLight('#ffb35c', 6, 6); fill.position.set(-1.6, 1, 2); scene.add(fill);
 
     const ped = stonePedestal(); ped.scale.set(0.78, 0.9, 0.78); scene.add(ped);
-    const turntable = new THREE.Group(); scene.add(turntable);
+    const turntable = new THREE.Group(); turntable.position.y = 0.085; scene.add(turntable); // feet (and low-held weapons) sit on top of the snow, not in it
     turntable.add(blobShadow(0.7, 0.5));
     const snow = snowPoints(90, new THREE.Vector3(4.5, 3.6, 2.5)); snow.points.position.set(0, -0.2, -0.6); scene.add(snow.points);
 
@@ -190,7 +190,7 @@ function stonePedestal() {
   const lumpMat = new THREE.MeshStandardMaterial({ color: '#eef3fd', roughness: 0.8, emissive: '#1c2b57', emissiveIntensity: 0.16 });
   [[-0.55, 0.3, 0.26], [0.5, 0.42, 0.22], [0.62, -0.25, 0.2], [-0.4, -0.5, 0.18], [0.05, 0.66, 0.2], [-0.68, -0.05, 0.16]].forEach(([x, z, r]) => {
     const m = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 12), lumpMat);
-    m.scale.set(1.25, 0.32, 1); m.position.set(x, 0.05, z); g.add(m);
+    m.scale.set(1.25, 0.22, 1); m.position.set(x * 1.08, 0.03, z * 1.08); g.add(m);
   });
   return g;
 }

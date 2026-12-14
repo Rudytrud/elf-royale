@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { RosterEntry } from '../../game/characterConfig';
 import { CLASS_STATS } from '../../sim/config';
 import { Portrait } from './Portrait';
-import { ClassChip, SpiritDrop, ProgressBar, Badge, Skeleton, Unavailable, CandyButton, CandyLink } from './kit';
+import { ClassChip, SpiritDrop, ProgressBar, Badge, Skeleton, CandyButton, CandyLink } from './kit';
 import { Icon } from './Icon';
 import { useMarketSafe } from '../data/sources';
 import { usd, pct, pumpUrl } from '../data/format';
@@ -27,7 +27,7 @@ function MarketBlock({ mint }: { mint: string }) {
   if (m.status === 'loading') return (
     <div className="xcard__market" aria-busy="true"><Skeleton w="80%" /><Skeleton w="64%" /><Skeleton w="100%" h={12} /></div>
   );
-  if (m.status !== 'ok' || !m.data) return <div className="xcard__market"><Unavailable small>Market data unavailable</Unavailable></div>;
+  if (m.status !== 'ok' || !m.data) return <div className="xcard__market"><span className="na-pill"><Icon name="bars" size={14} />Market data unavailable</span></div>;
   const d = m.data;
   return (
     <div className="xcard__market">
@@ -56,21 +56,21 @@ export function ExploreCard({ entry, featured }: { entry: RosterEntry; featured?
     <article className={`xcard ${featured ? 'is-featured' : ''} ${entry.starter ? 'is-starter' : ''}`}>
       <Link to={charPath(entry)} className="xcard__art" aria-label={`${c.name} details`} tabIndex={-1}>
         <Portrait entry={entry} size={256} />
+        {entry.starter && <span className="xcard__ribbon"><Icon name="snowflake" size={12} />Free starter</span>}
       </Link>
       <div className="xcard__body">
-        <h3 className="xcard__name"><Link to={charPath(entry)}>{c.name}</Link></h3>
-        <div className="xcard__sub">
-          {entry.token ? <><span className="xcard__ticker">${entry.token.ticker}</span>{mint && <Change mint={mint} />}</> : <Badge tone="ice" icon="snowflake">Game character</Badge>}
+        <div className="xcard__head">
+          <h3 className="xcard__name"><Link to={charPath(entry)}>{c.name}</Link></h3>
+          {entry.token && <div className="xcard__sub"><span className="xcard__ticker">${entry.token.ticker}</span>{mint && <Change mint={mint} />}</div>}
         </div>
         <div className="xcard__chips"><ClassChip cls={c.combatClass} compact /><SpiritDrop cost={st.cost} size="sm" /></div>
         <span className="xcard__ability"><Icon name="star" size={14} />{st.abilityName}</span>
         {mint ? <MarketBlock mint={mint} /> : (
-          <div className="xcard__starter">
-            <span className="xcard__starter-k"><Icon name="snowflake" size={14} />Free starter</span>
-            <span className="xcard__starter-t">No token · free to play</span>
-            <div className="progress progress--ice" aria-hidden="true"><span style={{ width: '100%' }} /></div>
-            <span className="xcard__starter-u">Always unlocked</span>
-          </div>
+          <dl className="xcard__glance">
+            <div><dt><Icon name="heart" size={13} />HP</dt><dd>{st.hp}</dd></div>
+            <div><dt><Icon name="sword" size={13} />DMG</dt><dd>{st.damage}</dd></div>
+            <div><dt><Icon name="bow" size={13} />Range</dt><dd>{st.range < 1.5 ? 'Melee' : st.range}</dd></div>
+          </dl>
         )}
       </div>
       <div className="xcard__actions">

@@ -55,15 +55,18 @@ export default function Explore() {
     }
     if (tab === 'bonded') return { list: launched.filter((r) => matches(r) && market[r.token!.mint]?.bonded === true), note: 'bonded' };
     const fresh = launched.filter(matches).sort((a, b) => (Date.parse(b.token!.launchedAt) || 0) - (Date.parse(a.token!.launchedAt) || 0));
-    return { list: [...fresh, ...starters.filter(matches)], note: 'new' };
+    return { list: fresh, note: 'new' };
   }, [tab, cls, q, launched, starters, market]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const classes = Object.keys(CLASS_LABEL) as CombatClass[];
+  const roster0 = tab === 'new' ? starters.filter(matches) : [];
+  const total = list.length + roster0.length;
+  const filtered = !!(q || cls !== 'all');
   return (
     <SiteShell className="page-explore">
       <header className="page-head">
         <GoldTitle>Explore Characters</GoldTitle>
-        <p>Discover, trade, and battle with community-created characters</p>
+        <p>Discover, trade and battle with community characters.</p>
       </header>
       {launched.map((r) => <Probe key={r.token!.mint} mint={r.token!.mint} onData={onData} />)}
       <Panel className="explore">
@@ -85,38 +88,56 @@ export default function Explore() {
           <label className="field explore__search">
             <span className="sr-only">Search by name, ticker or contract address</span>
             <Icon name="search" size={20} />
-            <input className="input" type="search" placeholder="Name, ticker or CA…" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" spellCheck={false} />
+            <input className="input" type="search" placeholder="Search…" aria-label="Search by name, ticker or contract address" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" spellCheck={false} />
           </label>
         </div>
         {tab === 'trending' && (
           <p className="explore__rule"><Icon name="info" size={16} /><span><b>How Trending works:</b> 24h trading volume weighted by 24h price change (volume × (1 + change)). Characters without live market data are not ranked.</span></p>
         )}
-        {list.length > 0 ? (
-          <div className="explore__grid">
-            {list.map((r, i) => <ExploreCard key={r.config.id} entry={r} featured={i === 0 && !r.starter} />)}
+        {tab === 'new' && launched.length === 0 && !filtered && (
+          <div className="explore__first">
+            <span className="explore__first-ico" aria-hidden="true"><Icon name="rocket" size={34} /></span>
+            <div><h2>No launches yet</h2><p>Be the first: design a character, launch its coin, and it joins the roster for everyone.</p></div>
+            <CandyLink to="/create" tone="red" size="lg" icon="rocket">Create Character</CandyLink>
           </div>
-        ) : (
+        )}
+        {list.length > 0 && (
+          <>
+            {tab === 'new' && <h2 className="explore__label">New Launches</h2>}
+            <div className={`explore__grid ${list.length < 3 ? 'is-few' : ''}`}>
+              {list.map((r, i) => <ExploreCard key={r.config.id} entry={r} featured={i === 0} />)}
+            </div>
+          </>
+        )}
+        {roster0.length > 0 && (
+          <>
+            <h2 className="explore__label">Starter Roster <span>Free for everyone, no token</span></h2>
+            <div className={`explore__grid ${roster0.length < 3 ? 'is-few' : ''}`}>
+              {roster0.map((r) => <ExploreCard key={r.config.id} entry={r} />)}
+            </div>
+          </>
+        )}
+        {total === 0 && (tab !== 'new' || filtered) && (
           <EmptyState
-            icon={note === 'trending' ? 'fire' : note === 'bonded' ? 'crown' : 'search'}
-            title={q || cls !== 'all' ? 'No characters match' : note === 'trending' ? 'Nothing trending yet' : note === 'bonded' ? 'No bonded characters yet' : 'No launches yet'}
-            action={q || cls !== 'all'
+            icon={filtered ? 'search' : note === 'trending' ? 'fire' : 'crown'}
+            title={filtered ? 'No characters match' : note === 'trending' ? 'Nothing trending yet' : 'No bonded characters yet'}
+            action={filtered
               ? <button type="button" className="candy candy--navy candy--md" onClick={() => { setQ(''); setCls('all'); }}><span>Clear filters</span></button>
               : <CandyLink to="/create" tone="red" icon="rocket">Create Character</CandyLink>}
           >
-            {q || cls !== 'all' ? 'Try another name, ticker or contract address, or switch the class filter.'
-              : note === 'trending' ? `Trending needs live market data from launched characters. ${launched.length ? 'None of the launched characters has data right now.' : 'No character has launched yet.'}`
-                : note === 'bonded' ? 'A character shows here once its coin completes the pump.fun bonding curve.'
-                  : 'Launch the first community character. It becomes playable for everyone once the launch is verified.'}
+            {filtered ? 'Try another name, ticker or contract address, or switch the class filter.'
+              : note === 'trending' ? (launched.length ? 'Trending fills in once launched characters have live trading data.' : 'Launch the first character and it can start trending here.')
+                : 'A character shows here once its coin completes the pump.fun bonding curve.'}
           </EmptyState>
         )}
-        {list.length > 0 && (
+        {total > 0 && (
           <div className="explore__end">
-            <span>{list.length} character{list.length === 1 ? '' : 's'}{q || cls !== 'all' ? ' match' : ''} · end of results</span>
-            {(q || cls !== 'all') && <button type="button" className="linkish" onClick={() => { setQ(''); setCls('all'); }}>Clear search</button>}
+            <span>{total} character{total === 1 ? '' : 's'}{filtered ? ' match' : ''} · end of results</span>
+            {filtered && <button type="button" className="linkish" onClick={() => { setQ(''); setCls('all'); }}>Clear search</button>}
           </div>
         )}
         {tab !== 'new' && starters.length > 0 && !q && (
-          <p className="explore__foot">The {starters.length} free starters have no token. Find them under New Launches.</p>
+          <p className="explore__foot">The {starters.length} free starters are under New Launches.</p>
         )}
       </Panel>
     </SiteShell>

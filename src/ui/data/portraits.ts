@@ -9,7 +9,7 @@ import { renderSitePortrait } from './portraitRenderer';
 const mem = new Map<string, string>();
 const waiters = new Map<string, Set<(u: string) => void>>();
 let queue: Promise<void> = Promise.resolve();
-const VERSION = 'p5';
+const VERSION = 'p8';
 
 function hash(s: string) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
 const keyOf = (c: CharacterConfig, size: number) => `elfroyale.portrait.${VERSION}.${size}.${hash(serializeConfig(c))}`;

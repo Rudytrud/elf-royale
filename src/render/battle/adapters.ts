@@ -11,12 +11,12 @@ export interface CharacterRig {
   root: THREE.Object3D;
   play(name: AnimName): void;
   update(dt: number): void;
-  setTeamTint(team: Team | number): void;
+  setTeamTint(team: Team | number | null): void;
   dispose(): void;
 }
 
 type FactoryModule = {
-  buildCharacter?: (config: CharacterConfig, opts?: unknown) => Promise<CharacterRig> | CharacterRig;
+  buildCharacter?: (config: CharacterConfig, opts?: { lod?: 'full' | 'battle' }) => Promise<CharacterRig> | CharacterRig;
   renderPortrait?: (config: CharacterConfig, size?: number, opts?: { framing?: 'bust' | 'full'; backdrop?: 'transparent' | 'navy' }) => Promise<unknown> | unknown;
   preloadCharacters?: () => Promise<void>;
 };
@@ -31,10 +31,10 @@ export function loadFactory(): Promise<FactoryModule | null> {
 }
 export function factoryAvailable(): boolean { return Object.keys(factoryGlob).length > 0; }
 
-export async function buildRig(config: CharacterConfig): Promise<CharacterRig> {
+export async function buildRig(config: CharacterConfig): Promise<CharacterRig & { fromFactory?: boolean }> {
   const f = await loadFactory();
   if (f?.buildCharacter) {
-    try { return await f.buildCharacter(config); } catch (e) { console.warn('[battle] buildCharacter failed for', config.id, e); }
+    try { const r = await f.buildCharacter(config, { lod: 'battle' }); return Object.assign(r, { fromFactory: true }); } catch (e) { console.warn('[battle] buildCharacter failed for', config.id, e); }
   }
   return buildFallbackCharacter(config);
 }

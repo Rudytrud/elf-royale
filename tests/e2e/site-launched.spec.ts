@@ -17,7 +17,13 @@ const entry = (mint: string, name: string, ticker: string, cls: string, base: st
   token: { mint, ticker, creatorWallet: 'CreAtor1111111111111111111111111111111111111', signature: 'sig', launchedAt },
 });
 const now = Math.floor(Date.now() / 1000);
-const candles = Array.from({ length: 40 }, (_, i) => { const o = 0.0001 + i * 0.000002; return { time: now - (40 - i) * 3600, open: o, high: o * 1.05, low: o * 0.97, close: o * (i % 3 ? 1.03 : 0.98), volume: 1000 + i * 50 }; });
+// Deterministic random-walk fixture (test data only), ending at the mocked live price.
+const candles = (() => {
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const n = 48; const closes: number[] = []; let p = 0.000123;
+  for (let i = 0; i < n; i++) { closes.unshift(p); p = p / (1 + (rnd() - 0.48) * 0.08); }
+  return closes.map((c, i) => { const o = i ? closes[i - 1] : c * 0.99; const hi = Math.max(o, c) * (1 + rnd() * 0.03); const lo = Math.min(o, c) * (1 - rnd() * 0.03); return { time: now - (n - i) * 3600, open: o, high: hi, low: lo, close: c, volume: Math.round(400 + rnd() * 2600) }; });
+})();
 
 async function ctxWithMocks(): Promise<BrowserContext> {
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
@@ -54,7 +60,7 @@ describe('launched characters (mocked API)', () => {
     await page.getByRole('tab', { name: 'Trending' }).click();
     await page.locator('article.xcard').first().waitFor();
     expect(await page.locator('article.xcard').count()).toBe(1); // only the coin with data is ranked
-    await page.getByPlaceholder('Name, ticker or CA…').fill(MINT_B.slice(0, 10));
+    await page.getByPlaceholder('Search…').fill(MINT_B.slice(0, 10));
     await page.getByRole('tab', { name: 'New Launches' }).click();
     await page.waitForTimeout(600);
     if ((await page.locator('article.xcard').count()) !== 1) { await page.screenshot({ path: '/tmp/dbg.png' }); console.log('URL', page.url()); }

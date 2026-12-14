@@ -10,7 +10,7 @@ import { simToWorld, HALF_W, HALF_H } from '../coords';
 import { buildRiver, RIVER } from './river';
 import { buildBridge, buildWall, bridgeDeckY } from './structures';
 import { buildTower, buildKingFigure, TowerView } from './towers';
-import { pine, xmasTree, presentPile, candyCane, lanternPost, snowman, cabin, marketStall, rock, barrel, woodpile, sled, type GlowSpot } from './props';
+import { pine, xmasTree, presentPile, candyCane, lanternPost, snowman, cabin, marketStall, rock, barrel, woodpile, sled, stable, iceCrystals, type GlowSpot } from './props';
 import type { QualityTier } from '../quality';
 
 export interface ArenaOptions { quality: QualityTier }
@@ -37,14 +37,14 @@ export class ArenaScene {
   constructor(private opts: ArenaOptions) {
     this.M = materials();
     const s = this.scene;
-    s.background = new THREE.Color(0xe3ebf6);
-    s.fog = new THREE.Fog(0xe3ebf6, 46, 95);
+    s.background = new THREE.Color(0x9fb3d1);
+    s.fog = new THREE.Fog(0x9fb3d1, 46, 95);
     this.camera = new THREE.PerspectiveCamera(32, 16 / 9, 1, 250);
 
     // ---- lights: warm low key light (soft shadows), cool sky fill
-    const hemi = new THREE.HemisphereLight(0xbfd8ff, 0xf5e6d0, 0.6);
+    const hemi = new THREE.HemisphereLight(0x9fc4ff, 0x5a6b8a, 0.8);
     s.add(hemi);
-    const key = new THREE.DirectionalLight(0xffe2b8, 2.2);
+    const key = new THREE.DirectionalLight(0xffe2b8, 2.6);
     key.position.set(-17, 24, 7);
     key.target.position.set(0, 0, 0);
     key.castShadow = opts.quality.shadows;
@@ -57,7 +57,7 @@ export class ArenaScene {
     key.shadow.radius = 3;
     s.add(key, key.target);
     this.key = key;
-    const rim = new THREE.DirectionalLight(0xbfd8ff, 0.5);
+    const rim = new THREE.DirectionalLight(0xb8d4ff, 0.5);
     rim.position.set(12, 14, -20);
     s.add(rim);
 
@@ -71,11 +71,10 @@ export class ArenaScene {
     const W = ARENA.width, H = ARENA.height;
 
     // ---- playfield floor (two halves either side of the river)
-    const lanes = ARENA.bridges.map((br) => ({ x0: br.x - 1.05, x1: br.x + 1.05, y0: 4.2, y1: H - 4.2 }));
-    lanes.push({ x0: 3.5, x1: 14.5, y0: 5.6, y1: 7.4 }, { x0: 3.5, x1: 14.5, y0: H - 7.4, y1: H - 5.6 });
-    const ft = floorTextures({ cols: W, rows: H, px: 48, lanes, riverY0: ARENA.riverY0, riverY1: ARENA.riverY1 });
-    const floorMat = new THREE.MeshStandardMaterial({ map: ft.map, normalMap: ft.normalMap, normalScale: new THREE.Vector2(1.6, 1.6), roughness: 0.82 });
-    for (const [y0, y1] of [[0, ARENA.riverY0], [ARENA.riverY1, H]] as const) {
+    const lanes = ARENA.bridges.map((br) => ({ x0: br.x - 1.0, x1: br.x + 1.0, y0: 7.6, y1: H - 7.6 }));
+    const ft = floorTextures({ cols: W, rows: H, px: 48, lanes, riverY0: ARENA.riverY0 - 0.45, riverY1: ARENA.riverY1 + 0.45 });
+    const floorMat = new THREE.MeshStandardMaterial({ map: ft.map, normalMap: ft.normalMap, normalScale: new THREE.Vector2(1.0, 1.0), roughness: 0.85 });
+    for (const [y0, y1] of [[0, ARENA.riverY0 - 0.45], [ARENA.riverY1 + 0.45, H]] as const) {
       const g = new THREE.PlaneGeometry(W, y1 - y0);
       const uv = g.attributes.uv;
       for (let i = 0; i < uv.count; i++) uv.setY(i, (y0 + uv.getY(i) * (y1 - y0)) / H);
@@ -97,7 +96,7 @@ export class ArenaScene {
       const r = mulberry32(seed);
       const bumps = dunes ? Array.from({ length: 40 }, () => [(r() - 0.5) * w, (r() - 0.5) * d, 2 + r() * 6, 0.3 + r() * 1.6]) : [];
       const gc = new Float32Array(p.count * 3);
-      const ca = new THREE.Color(0xf6f9ff), cb = new THREE.Color(0xc9d6ee), cc = new THREE.Color();
+      const ca = new THREE.Color(0xf4f8ff), cb = new THREE.Color(0xbcd0ee), cc = new THREE.Color();
       for (let i = 0; i < p.count; i++) {
         const x = p.getX(i), y = p.getY(i);
         let hgt = 0;
@@ -136,17 +135,16 @@ export class ArenaScene {
         b.add(rbox(len / n + 0.05, 0.22, 1.05, 0.1, 3), mat(x, 0.02, z, 0, ry, 0), M.snow, { color: 0xf6f9ff, castShadow: false });
       }
     };
-    const gz = RIVER.z1 + 0.5;
     rw(-PX, -PZ, PX, -PZ); rw(-PX, PZ, PX, PZ);
-    for (const sx of [-1, 1]) { rw(sx * PX, -PZ, sx * PX, -gz); rw(sx * PX, gz, sx * PX, PZ); }
-    // frozen cascades where the river leaves the plateau
-    const rr0 = mulberry32(17);
+    for (const sx of [-1, 1]) rw(sx * PX, -PZ, sx * PX, PZ);
+    // the river ends at the side walls: fill the channel outside the walls with snow terrace
     for (const sx of [-1, 1]) {
-      for (let k = 0; k < 9; k++) {
-        const z = -0.9 + k * 0.225, len = DROP * (0.7 + rr0() * 0.35);
-        b.add(cyl(0.16 + rr0() * 0.1, 0.05, len, 7), mat(sx * (PX + 0.15 + rr0() * 0.25), -len / 2 - 0.25, z), M.ice, { castShadow: false });
-      }
-      for (let k = 0; k < 6; k++) b.add(new THREE.IcosahedronGeometry(0.5, 0), mat(sx * (PX + 1.0 + rr0() * 1.8), -DROP + 0.2, (rr0() - 0.5) * 3, rr0(), rr0() * 3, 0, 0.7 + rr0() * 0.7, 0.45, 0.8), M.ice, { castShadow: false });
+      const x0 = HALF_W + 0.9, w = PX - x0;
+      const cap = mkGround(w, (RIVER.z1 + 0.35) * 2, 3, 4, false, 21);
+      cap.rotation.x = -Math.PI / 2;
+      cap.position.set(sx * (x0 + w / 2), -0.04, 0);
+      cap.receiveShadow = true;
+      s.add(cap);
     }
 
     // ---- river + bridges
@@ -156,6 +154,12 @@ export class ArenaScene {
     // ---- perimeter walls (gap where the river flows out)
     const X = HALF_W + 0.5, Z = HALF_H + 0.5;
     const gz0 = RIVER.z0 - 0.45, gz1 = RIVER.z1 + 0.45;
+    // stone culverts: the side walls bridge over the river (water flows out through a dark arch)
+    for (const sx of [-1, 1]) {
+      b.add(rbox(1.0, 1.0, gz1 - gz0 + 0.3, 0.1), mat(sx * X, 0.55, 0), M.stone, { color: 0xd8dbe4, worldUV: 1.1 });
+      b.add(rbox(1.08, 0.24, gz1 - gz0 + 0.4, 0.11, 3), mat(sx * X, 1.1, 0), M.snow, { color: 0xf6f9ff, castShadow: false });
+      b.add(rbox(0.2, 0.75, gz1 - gz0 - 0.3, 0.08), mat(sx * (X - 0.45), -0.12, 0), M.dark, { color: 0x10121c, castShadow: false });
+    }
     buildWall(b, M, { x0: -X, z0: -Z, x1: X, z1: -Z, inward: [0, 1] }, 1, glows, 0);
     buildWall(b, M, { x0: -X, z0: Z, x1: X, z1: Z, inward: [0, -1] }, 2, glows, 0);
     buildWall(b, M, { x0: -X, z0: -Z, x1: -X, z1: gz0, inward: [1, 0] }, 3, glows, 2);
@@ -213,25 +217,29 @@ export class ArenaScene {
     const dress = (fn: () => void) => fn();
     dress(() => {
       // left side
-      glows.push(...cabin(b, M, -13.4, -9.5, Math.PI / 2, 1.1));
-      glows.push(...cabin(b, M, -13.4, 8.5, Math.PI / 2, 1.0, 3.2, 2.6));
+      glows.push(...cabin(b, M, -13.0, -9.5, Math.PI / 2, 1.35));
+      glows.push(...cabin(b, M, -13.0, 8.5, Math.PI / 2, 1.35, 3.2, 2.6));
       snowman(b, M, -11.6, 3.6, 1.05, 0.6);
       glows.push(...xmasTree(b, M, -11.9, -3.8, 1.15, 4));
       glows.push(lanternPost(b, M, -11.2, -13.2, 2.1), lanternPost(b, M, -11.2, 13.5, 2.1), lanternPost(b, M, -11.0, 1.9, 1.9));
       presentPile(b, M, -11.3, 5.8, 3); presentPile(b, M, -11.8, -6.4, 5); presentPile(b, M, -12.6, 14.8, 9);
       candyCane(b, candy, -10.9, 10.6, 0.9, 0.4); candyCane(b, candy, -11.1, -1.8, 0.8, -0.5);
       // right side
-      glows.push(...cabin(b, M, 13.4, -7.8, -Math.PI / 2, 1.1));
+      glows.push(...cabin(b, M, 13.0, -7.8, -Math.PI / 2, 1.35), ...cabin(b, M, 13.2, 16.9, -Math.PI / 2, 1.25), ...cabin(b, M, -13.0, -16.6, Math.PI / 2, 1.6, 3.8, 2.8));
       glows.push(...marketStall(b, M, 13.0, 8.2, -Math.PI / 2, 1.05));
       glows.push(...xmasTree(b, M, 11.9, 3.9, 1.05, 6));
       glows.push(lanternPost(b, M, 11.2, -13.2, 2.1), lanternPost(b, M, 11.2, 13.5, 2.1), lanternPost(b, M, 11.0, -1.9, 1.9));
       presentPile(b, M, 11.6, 12.2, 11); presentPile(b, M, 11.5, -3.6, 13); presentPile(b, M, 12.4, -14.6, 15);
       candyCane(b, candy, 11.0, 5.9, 0.9, 2.6); candyCane(b, candy, 11.2, -10.8, 0.85, 2.2);
       barrel(b, M, 12.2, 5.6, 0.9); barrel(b, M, 11.7, 10.8, 0.8);
-      woodpile(b, M, -14.6, -4.9, 0.2); woodpile(b, M, 14.7, -3.6, -0.3); snowman(b, M, 12.3, -12.6, 1.0, -0.5); snowman(b, M, -12.2, 15.2, 0.9, 0.4);
+      glows.push(...stable(b, M, 13.4, -15.6, -Math.PI / 2, 1.0));
+      glows.push(...xmasTree(b, M, -13.6, 15.6, 2.0, 12));
+      presentPile(b, M, -12.0, 16.9, 41); presentPile(b, M, -14.9, 13.8, 43);
+      for (const [x, z] of [[-11.2, 2.4], [11.2, -2.4], [-11.4, -2.6], [11.3, 2.7]] as [number, number][]) iceCrystals(b, M, x, z, Math.round(x * 13 + z));
+      woodpile(b, M, -14.6, -4.9, 0.2); woodpile(b, M, 14.7, -3.6, -0.3); snowman(b, M, 12.3, -12.6, 1.0, -0.5); 
       sled(b, M, -14.7, 12.3, 0.6); sled(b, M, 14.6, 12.9, -0.5); candyCane(b, candy, 11.1, 1.8, 0.85, 2.0); candyCane(b, candy, -11.0, -8.4, 0.9, 0.2); candyCane(b, candy, -11.3, 16.4, 0.8, 0.9); candyCane(b, candy, 11.2, -16.0, 0.8, 2.4);
-      for (const [x, z] of [[-14.6, -1.9], [14.6, 2.4], [-14.4, 16.2], [14.3, -16.4], [-12.6, -14.4], [13.0, 15.6], [-11.6, 9.2], [11.7, -9.0]] as [number, number][]) presentPile(b, M, x, z, Math.round(x * 7 + z));
-      glows.push(lanternPost(b, M, -14.6, 3.0, 2.0), lanternPost(b, M, 14.6, -2.4, 2.0), lanternPost(b, M, -14.6, -17.6, 2.0), lanternPost(b, M, 14.6, 17.8, 2.0));
+      for (const [x, z] of [[-14.6, -1.9], [14.6, 2.4], [-11.4, -13.4], [11.4, 13.6], [-11.6, 9.2], [11.7, -9.0]] as [number, number][]) presentPile(b, M, x, z, Math.round(x * 7 + z));
+      glows.push(lanternPost(b, M, -14.6, 3.0, 2.0), lanternPost(b, M, 14.6, -2.4, 2.0));
       // back (behind the enemy castle) & front
       glows.push(...xmasTree(b, M, -7.5, -19.0, 1.4, 8), ...xmasTree(b, M, 7.5, -19.0, 1.4, 9));
       presentPile(b, M, -4.5, -18.6, 17); presentPile(b, M, 4.6, -18.4, 19);
@@ -242,7 +250,7 @@ export class ArenaScene {
       const D = PLATEAU.drop;
       const onPlat = (x: number, z: number) => Math.abs(x) < PLATEAU.x && Math.abs(z) < PLATEAU.z;
       const spots: [number, number][] = [];
-      for (let i = 0; i < 150; i++) {
+      for (let i = 0; i < 90; i++) {
         const x = (fr() - 0.5) * 80, z = (fr() - 0.5) * 80;
         if (Math.abs(x) < PLATEAU.x + 1.2 && Math.abs(z) < PLATEAU.z + 1.2) continue;
         spots.push([x, z]);
@@ -325,20 +333,19 @@ export class ArenaScene {
       vertexShader: `attribute float size; attribute vec3 color; varying vec3 vC; uniform float uScale; uniform float uTime;
         void main(){ vC = color; vec4 mv = modelViewMatrix * vec4(position,1.0);
           float flick = 0.92 + 0.08 * sin(uTime * 7.0 + position.x * 3.1 + position.z * 1.7);
-          gl_PointSize = min(160.0, size * flick * uScale / -mv.z); gl_Position = projectionMatrix * mv; }`,
+          gl_PointSize = min(110.0, size * 0.7 * flick * uScale / -mv.z); gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `uniform sampler2D uMap; varying vec3 vC; void main(){ vec4 t = texture2D(uMap, gl_PointCoord); gl_FragColor = vec4(vC * t.rgb * t.a * 1.05, 1.0); }`,
     });
+    const pools = glows.filter((g) => g.pool);
+    const pm = new THREE.MeshBasicMaterial({ map: glowTexture('rgba(255,170,70,1)', 'rgba(255,120,30,0)'), transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    const pinst = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), pm, pools.length);
+    pools.forEach((g, i) => pinst.setMatrixAt(i, mat(g.pos.x, 0.04 + (Math.abs(g.pos.z) < 2.3 && Math.abs(Math.abs(g.pos.x) - 5.5) < 2 ? 0.22 : 0), g.pos.z, 0, 0, 0, g.pool! * 1.4, 1, g.pool! * 1.4)));
+    pinst.renderOrder = 2;
+    this.scene.add(pinst);
     const pts = new THREE.Points(geo, this.glowMat);
     pts.renderOrder = 5;
     pts.frustumCulled = false;
     this.scene.add(pts);
-    // light pools on the ground (light-map style decals)
-    const pools = glows.filter((g) => g.pool);
-    const pm = new THREE.MeshBasicMaterial({ map: glowTexture('rgba(255,181,74,1)', 'rgba(255,150,50,0)'), transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
-    const inst = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), pm, pools.length);
-    pools.forEach((g, i) => inst.setMatrixAt(i, mat(g.pos.x, 0.03 + (Math.abs(g.pos.z) < 1.8 && Math.abs(Math.abs(g.pos.x) - 5.5) < 2 ? 0.22 : 0), g.pos.z, 0, 0, 0, g.pool! * 2, 1, g.pool! * 2)));
-    inst.renderOrder = 2;
-    this.scene.add(inst);
   }
 
   private buildSnow() {
@@ -372,13 +379,17 @@ export class ArenaScene {
     cam.aspect = aspect;
     const portrait = aspect < 0.9;
     cam.fov = portrait ? 36 : 32;
-    const pitch = THREE.MathUtils.degToRad(portrait ? 57 : 50);
+    const pitch = THREE.MathUtils.degToRad(portrait ? 56 : 52);
     const dir = new THREE.Vector3(0, Math.sin(pitch), Math.cos(pitch));
     const fitPts: THREE.Vector3[] = [];
-    const ex = portrait ? HALF_W + 0.9 : HALF_W;
-    for (const x of [-ex, ex]) for (const z of [-HALF_H - 0.2, portrait ? HALF_H + 0.1 : HALF_H - 0.6]) fitPts.push(new THREE.Vector3(x, 0, z));
-    fitPts.push(new THREE.Vector3(0, 5.6, -13.5));
-    const yTop = 1 - insets.top * 2, yBot = -1 + insets.bottom * 2, xm = portrait ? 0.985 : 0.98;
+    // safe rect = viewport minus HUD bands; everything that matters must project inside it:
+    // the four outer wall corners (incl. wall height), both back walls and both king towers + kings.
+    const ex = HALF_W + 0.9, ez = HALF_H + 0.9;
+    for (const x of [-ex, ex]) for (const z of [-ez, ez]) for (const y of [0, 1.7]) fitPts.push(new THREE.Vector3(x, y, z));
+    for (const z of [-13, 13]) for (const x of [-2.4, 2.4]) fitPts.push(new THREE.Vector3(x, 0, z + (z < 0 ? -2.4 : 2.4)), new THREE.Vector3(x, 4.2, z));
+    fitPts.push(new THREE.Vector3(0, 7.2, -13), new THREE.Vector3(0, 7.2, 13));
+    for (const x of [-ex - 0.8, 0, ex + 0.8]) fitPts.push(new THREE.Vector3(x, 0, ez + 1.4));
+    const yTop = 1 - insets.top * 2, yBot = -1 + insets.bottom * 2, xm = portrait ? 0.92 : 0.9;
     let dist = 50;
     const target = new THREE.Vector3(0, 0, 0);
     const v = new THREE.Vector3();
@@ -431,9 +442,9 @@ export class ArenaScene {
       // clamp the push-in inside the arena so the frame never fills with off-field props
       const to = this.push.to.clone();
       to.x = THREE.MathUtils.clamp(to.x, -4, 4);
-      to.z = THREE.MathUtils.clamp(to.z, -10.5, 10.5);
-      const tgt = this.baseCam.target.clone().lerp(to, e * 0.7);
-      const off = this.baseCam.pos.clone().sub(this.baseCam.target).multiplyScalar(1 - e * 0.28);
+      to.z = THREE.MathUtils.clamp(to.z, -9, 9);
+      const tgt = this.baseCam.target.clone().lerp(to, e * 0.3);
+      const off = this.baseCam.pos.clone().sub(this.baseCam.target).multiplyScalar(1 - e * 0.12);
       this.camera.position.copy(tgt).add(off);
       this.camera.lookAt(tgt);
     }

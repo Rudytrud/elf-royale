@@ -16,6 +16,11 @@ beforeAll(async () => {
     await server.listen();
   }
   browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'] });
+  // Warm-up: a cold Vite server discovers + pre-bundles lazy deps on first visit and then
+  // force-reloads the page, which would otherwise race the first navigation assertions.
+  const warm = await browser.newPage();
+  for (const r of ['/', '/explore', '/decks', '/leaderboard', '/character/royal-elf']) { await warm.goto(BASE + r, { waitUntil: 'load' }).catch(() => {}); await warm.waitForTimeout(2500); }
+  await warm.close();
 });
 afterAll(async () => { await browser?.close(); await server?.close(); });
 
@@ -83,18 +88,19 @@ describe('explore', () => {
     const cards = page.locator('article.xcard');
     await cards.first().waitFor();
     expect(await cards.count()).toBeGreaterThanOrEqual(10);
-    expect(await seen(page.getByText('Game character').first())).toBe(true);
+    expect(await seen(page.getByText('Starter Roster'))).toBe(true);
+    expect(await seen(page.getByRole('heading', { name: 'No launches yet' }))).toBe(true);
     expect(await page.locator('.xcard').getByText(/MC:/).count()).toBe(0); // starters never show market fields
     await page.locator('.explore__class select').selectOption('tank');
     await page.waitForURL(/class=tank/);
     expect(await cards.count()).toBe(1);
     expect(await cards.first().textContent()).toContain('Frost Golem');
     await page.locator('.explore__class select').selectOption('all');
-    await page.getByPlaceholder('Name, ticker or CA…').fill('grump');
+    await page.getByPlaceholder('Search…').fill('grump');
     await page.waitForURL(/q=grump/);
     expect(await cards.count()).toBe(1);
     expect(await cards.first().textContent()).toContain('The Grump');
-    await page.getByPlaceholder('Name, ticker or CA…').fill('');
+    await page.getByPlaceholder('Search…').fill('');
     await page.getByRole('tab', { name: 'Trending' }).click();
     expect(await seen(page.getByText('How Trending works:'))).toBe(true);
     await page.getByRole('tab', { name: 'Bonded' }).click();

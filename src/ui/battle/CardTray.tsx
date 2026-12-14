@@ -48,19 +48,19 @@ export function BattleCard({ config, cost, spirit, selected, shake, index, onPoi
       aria-pressed={selected}
     >
       <span className="er-card-art"><Portrait config={config} /></span>
-      {!affordable && <span className="er-card-fill" style={{ height: `${(1 - fill) * 100}%` }} />}
+      {!affordable && <span className="er-card-fill" style={{ width: `${fill * 100}%` }} />}
       <CostDrop cost={cost} />
       <span className="sr-only">{config ? `${config.name}, ${CLASS_LABEL[config.combatClass]}` : ''}</span>
     </button>
   );
 }
 
-export function NextCard({ config, cost }: { config?: CharacterConfig; cost: number }) {
+export function NextCard({ config, cost, spirit = 99 }: { config?: CharacterConfig; cost: number; spirit?: number }) {
   const [a, b] = CLASS_BG[config?.combatClass ?? 'warrior'] ?? CLASS_BG.warrior;
   return (
     <div className="er-next" aria-label={`Next card: ${config?.name ?? ''}`}>
       <span className="er-next-label">Next</span>
-      <span className="er-card er-card-next" style={{ ['--ca' as string]: a, ['--cb' as string]: b }}>
+      <span className="er-card er-card-next" data-spirit={spirit} style={{ ['--ca' as string]: a, ['--cb' as string]: b }}>
         <span className="er-card-art"><Portrait config={config} size={128} /></span>
         <CostDrop cost={cost} small />
       </span>

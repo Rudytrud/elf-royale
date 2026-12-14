@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { SiteShell } from '../ui/shell/SiteShell';
 import { Panel, CandyButton, CandyLink, ClassChip, SpiritDrop, StatRow, ProgressBar, Badge, Skeleton, Unavailable, EmptyState, Pills } from '../ui/components/kit';
 import { Icon } from '../ui/components/Icon';
 import { Portrait } from '../ui/components/Portrait';
+import { ScrollRow } from '../ui/components/ScrollRow';
 import { toast } from '../ui/components/Toast';
 import { useRosterSafe, useMarketSafe, type Candle } from '../ui/data/sources';
 import { findByParam, charPath } from '../ui/data/routes';
@@ -35,7 +36,6 @@ function Showcase({ entry, roster }: { entry: RosterEntry; roster: RosterEntry[]
   const c = entry.config; const st = CLASS_STATS[c.combatClass];
   const idx = roster.findIndex((r) => r.config.id === c.id);
   const go = (d: number) => nav(charPath(roster[(idx + d + roster.length) % roster.length]));
-  const others = useMemo(() => Array.from({ length: Math.min(5, roster.length - 1) }, (_, i) => roster[(idx + 1 + i) % roster.length]), [roster, idx]);
   return (
     <div className="cp-show">
       <Link to="/explore" className="back-link"><Icon name="arrowLeft" size={18} />Back to Explore</Link>
@@ -43,6 +43,11 @@ function Showcase({ entry, roster }: { entry: RosterEntry; roster: RosterEntry[]
         {gl === true && <Suspense fallback={<div className="viewer3d"><div className="viewer3d__loading">Summoning character…</div></div>}><CharacterViewer config={c} onFail={() => setGl(false)} /></Suspense>}
         {gl === false && <div className="cp-stage__poster"><Portrait entry={entry} size={384} eager /></div>}
       </div>
+      <nav aria-label="Switch character">
+        <ScrollRow className="cp-more" center=".is-current">
+          {roster.map((o) => <Link key={o.config.id} to={charPath(o)} className={`cp-more__item ${o.config.id === c.id ? 'is-current' : ''}`} title={o.config.name} aria-current={o.config.id === c.id ? 'page' : undefined}><Portrait entry={o} /></Link>)}
+        </ScrollRow>
+      </nav>
       <div className="cp-plate">
         <button type="button" className="round-btn cp-plate__nav" aria-label="Previous character" onClick={() => go(-1)}><Icon name="chevronLeft" size={22} /></button>
         <div className="cp-plate__id">
@@ -55,9 +60,6 @@ function Showcase({ entry, roster }: { entry: RosterEntry; roster: RosterEntry[]
         <button type="button" className="round-btn cp-plate__nav" aria-label="Next character" onClick={() => go(1)}><Icon name="chevronRight" size={22} /></button>
       </div>
       <CandyButton tone="green" size="lg" icon="cards" block onClick={() => { const r = ensure(c.id); toast(r === 'already' ? `${c.name} moved to your opening hand` : `${c.name} added to your active deck`); }}>Add to Deck</CandyButton>
-      <div className="cp-more" aria-label="More characters">
-        {others.map((o) => <Link key={o.config.id} to={charPath(o)} className="cp-more__item" title={o.config.name}><Portrait entry={o} size={128} /></Link>)}
-      </div>
     </div>
   );
 }
@@ -90,7 +92,7 @@ function TradePanel({ entry }: { entry: RosterEntry }) {
         <Pills<TF> size="sm" className="pills--gold cp-chart__tf" label="Chart timeframe" value={tf} onChange={setTf} options={(['1H', '4H', '1D', '7D'] as TF[]).map((v) => ({ value: v, label: v }))} />
         <div className="cp-chart__body">
           {loading ? <Skeleton w="100%" h={220} r={10} />
-            : candles && candles.length ? <Suspense fallback={<Skeleton w="100%" h={220} r={10} />}><PriceChart candles={candles} /></Suspense>
+            : candles && candles.length ? <Suspense fallback={<Skeleton w="100%" h={220} r={10} />}><PriceChart candles={candles} lastPrice={d?.priceUsd} /></Suspense>
               : <EmptyState icon="bars" title="Price history unavailable">No {tf} candles from a verified source yet. The chart appears when real trade data is available.</EmptyState>}
         </div>
       </div>
@@ -109,6 +111,29 @@ function TradePanel({ entry }: { entry: RosterEntry }) {
       </div>
     </Panel>
   );
+}
+
+// Plain-language strengths / counters / deck tips derived only from CLASS_STATS.
+function advice(st: (typeof CLASS_STATS)[keyof typeof CLASS_STATS]) {
+  const good: string[] = []; const bad: string[] = [];
+  const ranged = st.range >= 1.5;
+  if (ranged) good.push(`Hits from ${st.range} tiles away, behind your front line`); else good.push('Holds the front line in melee');
+  if (st.splash) good.push(`Splash damage hurts groups (${st.splash}-tile radius)`);
+  if (st.targets === 'structures') good.push('Walks straight past units to hit towers');
+  if (st.targets === 'low-hp') good.push('Finishes off weakened enemies');
+  if (st.hp >= 1500) good.push(`Huge health pool (${st.hp})`);
+  if (st.count > 1) good.push(`Deploys ${st.count} units per card`);
+  if (st.cost <= 2) good.push('Cheap, so it cycles your hand fast');
+  if (st.hp < 500) bad.push('Low health: dies fast to splash and towers');
+  if (!ranged && st.speed < 1) bad.push('Slow to reach targets');
+  if (st.targets === 'structures') bad.push("Ignores units, so it can't defend");
+  if (st.cost >= 6) bad.push(`Costs ${st.cost} Spirit: a big commitment`);
+  if (!st.splash && st.count === 1) bad.push('Single target: swarms can surround it');
+  if (ranged && st.hp < 800) bad.push('Needs a tank in front of it');
+  const tip = st.cost >= 5 ? 'Pair it with two cheap cards so you can still defend while saving Spirit.'
+    : ranged ? 'Drop it behind a sturdy unit so enemies hit the front line first.'
+      : st.cost <= 3 ? 'Use it to answer pushes cheaply, then counter-attack.' : 'Lead a push with it and follow with a ranged card.';
+  return { good: good.slice(0, 3), bad: bad.slice(0, 3), tip };
 }
 
 function DeckStatus({ entry }: { entry: RosterEntry }) {
@@ -153,7 +178,15 @@ function StarterPanel({ entry }: { entry: RosterEntry }) {
       <ul className="cp-tiles">
         {tiles.map((t) => <li key={t.k}><Icon name={t.icon} size={26} /><b>{t.v}</b><span>{t.k}</span></li>)}
       </ul>
-      <p className="cp-starter__role">{CLASS_BLURB[entry.config.combatClass]} Costs {st.cost} Spirit.</p>
+      <div className="cp-starter__role">
+        <small>How it fights</small>
+        <p>{CLASS_BLURB[entry.config.combatClass]}</p>
+        <div className="cp-advice">
+          <div><h4><Icon name="check" size={16} />Strong at</h4><ul>{advice(st).good.map((t) => <li key={t}>{t}</li>)}</ul></div>
+          <div><h4><Icon name="info" size={16} />Watch out for</h4><ul>{advice(st).bad.map((t) => <li key={t}>{t}</li>)}</ul></div>
+        </div>
+        <p className="cp-tip"><Icon name="cards" size={16} /><span><b>Deck tip:</b> {advice(st).tip}</span></p>
+      </div>
       <DeckStatus entry={entry} />
       <div className="cp-trade__ctas">
         <CandyButton tone="green" size="lg" icon="gamepad" onClick={() => play(entry)}>Play {entry.config.name}</CandyButton>
@@ -190,7 +223,7 @@ function CombatPanel({ entry }: { entry: RosterEntry }) {
         <StatRow icon="trophy" label="Win Rate" value={ps?.battles ? `${((ps.wins / ps.battles) * 100).toFixed(1)}%` : <span className="muted-val" title="No practice battles yet">—</span>} />
       </div>
       <div className="cp-meta inset">
-        <StatRow icon="user" label="Created By" value={entry.token ? <a className="cp-link" href={`https://solscan.io/account/${entry.token.creatorWallet}`} target="_blank" rel="noopener noreferrer">{shortAddr(entry.token.creatorWallet)}</a> : 'Elf Royale'} />
+        <StatRow icon="user" label="Created By" value={entry.token ? <span className="cp-creator"><a className="cp-link" href={`https://solscan.io/account/${entry.token.creatorWallet}`} target="_blank" rel="noopener noreferrer">{shortAddr(entry.token.creatorWallet)}</a><button type="button" className="icon-btn icon-btn--sm" aria-label="Copy creator address" onClick={async () => { try { await navigator.clipboard.writeText(entry.token!.creatorWallet); toast('Creator address copied'); } catch { toast('Copy failed. Select the address instead.', 'err'); } }}><Icon name="copy" size={16} /></button></span> : 'Elf Royale'} />
         <StatRow icon="calendar" label="Launched" value={entry.token ? dateShort(entry.token.launchedAt) : 'Built-in'} />
       </div>
     </div>

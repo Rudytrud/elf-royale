@@ -55,6 +55,7 @@ export default function Home() {
           {/* pre-rendered poster of the same scene: shown while 3D loads, and as the no-WebGL fallback */}
           <picture><source media="(max-width: 1100px)" srcSet="/brand/home-lineup-m.webp" /><img className="hero__poster" src="/brand/home-lineup.webp" alt={mode === 'static' ? 'The starter characters standing on a snowy castle wall' : ''} aria-hidden={mode !== 'static'} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; if (mode === 'static') setPosterFailed(true); }} /></picture>
           {mode === 'static' && posterFailed && <StaticLineup ids={LINEUP} />}
+          <a className="hero__scroll" href="#how-title" aria-label="Scroll to how it works">More<Icon name="chevronDown" size={20} /></a>
         </div>
         <div className="hero__copy">
           <Flourish />
@@ -84,7 +85,7 @@ export default function Home() {
           <ol className="how__steps">
             <li>
               <span className="how__n" aria-hidden="true">1</span>
-              <div><h3>Design a character</h3><p>Pick a base, outfit, armour, weapon and colour in the creator. Its combat class decides how it fights.</p></div>
+              <div><h3>Design a character</h3><p>Pick a base, outfit, armor, weapon and color in the creator. Its combat class decides how it fights.</p></div>
             </li>
             <li>
               <span className="how__n" aria-hidden="true">2</span>

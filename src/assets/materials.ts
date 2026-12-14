@@ -48,7 +48,7 @@ export function mat(o: MatOpts): THREE.MeshStandardMaterial {
     m = phys ? new THREE.MeshPhysicalMaterial({ ...base, sheen: o.sheen ?? 0, sheenColor: o.sheenColor ?? '#ffffff', sheenRoughness: 0.6,
       transmission: o.transmission ?? 0, ior: o.ior ?? 1.5, thickness: o.thickness ?? 0, clearcoat: o.clearcoat ?? 0, clearcoatRoughness: 0.2 })
       : new THREE.MeshStandardMaterial(base);
-    toonify(m, o.rim ?? 0.35);
+    toonify(m, o.rim ?? 0.35); m.userData.rim = o.rim ?? 0.35;
     matCache.set(key, m);
   }
   return m;
@@ -155,7 +155,7 @@ export function atlasMaterial(base: THREE.MeshStandardMaterial, paints: CellPain
   let m = matCache.get(k) as THREE.MeshStandardMaterial | undefined;
   if (!m) {
     m = new THREE.MeshStandardMaterial({ map: recolorAtlas(base.map!, paints, key), roughness: 0.78, metalness: 0 });
-    toonify(m, 0.5, '#a9cdff', true);
+    toonify(m, 0.5, '#a9cdff', true); m.userData.atlas = true;
     matCache.set(k, m);
   }
   return m;

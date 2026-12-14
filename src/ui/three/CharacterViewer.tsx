@@ -25,7 +25,12 @@ export default function CharacterViewer({ config, onFail }: { config: CharacterC
     const lit = stageLighting(scene, renderer);
     const lamp = new THREE.PointLight(0xffaa50, 5, 7, 1.6); lamp.position.set(-1.8, 1.6, 1.6); scene.add(lamp);
     const ped = pedestal(0.85); scene.add(ped);
-    const glow = groundGlow(1.5, 0.6); glow.position.y = -0.62; scene.add(glow);
+    // stone + gold plinth under the snowy pedestal
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.16, 0.26, 40), new THREE.MeshStandardMaterial({ color: '#56607e', roughness: 0.9 }));
+    plinth.position.y = -0.81; scene.add(plinth);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(1.11, 0.035, 8, 56), new THREE.MeshStandardMaterial({ color: '#e7b84a', metalness: 0.8, roughness: 0.3 }));
+    band.rotation.x = Math.PI / 2; band.position.y = -0.7; scene.add(band);
+    const glow = groundGlow(1.7, 0.55); glow.position.y = -0.935; scene.add(glow);
     const snow = snowPoints(reduce ? 0 : 120, new THREE.Vector3(5, 4.5, 3)); snow.points.position.y = -0.8; scene.add(snow.points);
     const holder = new THREE.Group(); scene.add(holder);
     holder.add(blobShadow(0.75, 0.5));

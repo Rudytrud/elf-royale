@@ -29,11 +29,13 @@ export function pine(b: StaticBatcher, M: Mats, x: number, z: number, s = 1, see
   const r = mulberry32(seed);
   const base = mat(x, y0, z, 0, r() * 6.28, 0, s);
   b.add(cyl(0.12, 0.2, 0.8, 7), mul(base, mat(0, 0.4, 0)), M.wood, { color: 0x6e4a2e, castShadow: shadow });
-  const tiers = 6;
-  const greens = [0x173f2a, 0x1b4a31, 0x1f5537, 0x23603d, 0x286a43, 0x2d7448];
+  const variant = seed % 3; // 0 slim, 1 standard, 2 bushy
+  const tiers = [7, 6, 5][variant];
+  const wide = [0.85, 1.0, 1.2][variant];
+  const greens = [[0x173f2a, 0x1b4a31, 0x1f5537, 0x23603d, 0x286a43, 0x2d7448, 0x317c4d], [0x1a4630, 0x1e5136, 0x225c3c, 0x276842, 0x2c7248, 0x307a4c, 0x33804f], [0x143826, 0x18422c, 0x1c4c32, 0x205838, 0x24623e, 0x286a42, 0x2c7046]][variant];
   for (let i = 0; i < tiers; i++) {
     const t = i / tiers;
-    const rad = 1.25 * (1 - t * 0.78) * (0.92 + r() * 0.16), h = 0.95 - t * 0.3, y = 0.5 + i * 0.44;
+    const rad = 1.25 * wide * (1 - t * 0.78) * (0.92 + r() * 0.16), h = 0.95 - t * 0.3, y = 0.5 + i * (2.7 / tiers);
     // drooping profile: rises to the trunk, tips curl down below the attachment height
     const g = lathe(`pt${i}`, [[0.001, h], [rad * 0.3, h * 0.62], [rad * 0.72, h * 0.2], [rad, -0.12], [rad * 0.86, -0.2], [rad * 0.4, -0.02], [0.001, 0.02]], 7);
     const rot = mat(0, y, 0, (r() - 0.5) * 0.06, i * 0.45 + r(), (r() - 0.5) * 0.06);
@@ -275,4 +277,48 @@ export function sled(b: StaticBatcher, M: Mats, x: number, z: number, ry = 0) {
     for (const dz of [-0.4, 0.4]) b.add(cyl(0.025, 0.025, 0.26, 6), mul(base, mat(dx, 0.19, dz)), M.gold, { color: 0xe0a93b });
   }
   present(b, M, x, z, 0.4, 0.34, 0x2a9d3f, 0xf2c94a, ry);
+}
+
+/** Sculpted reindeer (lathe/capsule body, antlers, red nose). */
+export function reindeer(b: StaticBatcher, M: Mats, x: number, z: number, ry = 0, s = 1) {
+  const base = mat(x, 0, z, 0, ry, 0, s);
+  const brown = 0x8a5a34, light = 0xd9b48a;
+  b.add(new THREE.CapsuleGeometry(0.3, 0.7, 4, 10), mul(base, mat(0, 0.95, 0, Math.PI / 2, 0, 0)), M.paint, { color: brown });
+  b.add(new THREE.CapsuleGeometry(0.22, 0.4, 4, 8), mul(base, mat(0, 0.98, 0.18, Math.PI / 2, 0, 0, 1.05, 1, 0.9)), M.paint, { color: light });
+  b.add(new THREE.CapsuleGeometry(0.11, 0.35, 4, 8), mul(base, mat(0, 1.3, 0.55, 0.5, 0, 0)), M.paint, { color: brown });
+  b.add(sphere(0.2, 12, 10), mul(base, mat(0, 1.55, 0.72, 0, 0, 0, 0.9, 0.85, 1.25)), M.paint, { color: brown });
+  b.add(sphere(0.07, 8, 6), mul(base, mat(0, 1.52, 0.97)), M.glowWarm, { color: 0xff3020, castShadow: false });
+  for (const dx of [-1, 1]) {
+    b.add(sphere(0.035, 6, 5), mul(base, mat(dx * 0.1, 1.62, 0.86)), M.dark, { color: 0x111111, castShadow: false });
+    const ant = new THREE.TorusGeometry(0.22, 0.03, 5, 10, Math.PI * 0.9);
+    b.add(ant, mul(base, mat(dx * 0.14, 1.85, 0.62, 0, Math.PI / 2, dx * 0.5)), M.wood, { color: 0xe8d6b0 });
+    for (const dz of [-0.35, 0.35]) b.add(new THREE.CapsuleGeometry(0.06, 0.6, 3, 6), mul(base, mat(dx * 0.16, 0.38, dz)), M.paint, { color: brown });
+  }
+  b.add(new THREE.TorusGeometry(0.16, 0.04, 6, 12), mul(base, mat(0, 1.2, 0.5, 1.1, 0, 0)), M.cloth, { color: 0xc4241f });
+  b.add(sphere(0.05, 6, 5), mul(base, mat(0, 1.08, 0.6)), M.gold, { color: 0xffd04a });
+}
+
+/** Open reindeer stable: timber posts, shingled roof with snow, hay bales and two reindeer. */
+export function stable(b: StaticBatcher, M: Mats, x: number, z: number, ry = 0, s = 1): GlowSpot[] {
+  const base = mat(x, 0, z, 0, ry, 0, s);
+  const w = 3.6, d = 2.2;
+  b.add(rbox(w + 0.4, 0.2, d + 0.4, 0.06), mul(base, mat(0, 0.1, 0)), M.wood, { color: 0x8a5a34 });
+  for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1]]) b.add(rbox(0.2, 2.1, 0.2, 0.05), mul(base, mat(dx * w / 2, 1.05, dz * d / 2)), M.wood, { color: 0x6e4428 });
+  b.add(rbox(w, 1.2, 0.15, 0.04), mul(base, mat(0, 0.8, -d / 2)), M.wood, { color: 0x9a6a40 });
+  b.add(rbox(w + 0.8, 0.16, d + 1.0, 0.06), mul(base, mat(0, 2.25, 0.1, -0.22, 0, 0)), M.roof, { color: 0xffffff });
+  b.add(rbox(w + 0.7, 0.2, d + 0.6, 0.1, 3), mul(base, mat(0, 2.4, -0.05, -0.22, 0, 0)), M.snow, { color: 0xf6f9ff, castShadow: false });
+  for (let i = 0; i < 3; i++) b.add(rbox(0.7, 0.4, 0.45, 0.08), mul(base, mat(-1.2 + i * 0.25, 0.3 + (i === 1 ? 0.4 : 0), -0.6, 0, i * 0.3, 0)), M.paint, { color: 0xd8b35a });
+  reindeer(b, M, ...(new THREE.Vector3(0.2, 0, 0.1).applyMatrix4(base).toArray().filter((_, i) => i !== 1) as [number, number]), ry + 0.3, s * 0.9);
+  reindeer(b, M, ...(new THREE.Vector3(1.2, 0, 0.3).applyMatrix4(base).toArray().filter((_, i) => i !== 1) as [number, number]), ry - 0.4, s * 0.8);
+  b.add(rbox(0.26, 0.32, 0.26, 0.04), mul(base, mat(-w / 2, 1.8, d / 2 + 0.2)), M.glowWarm, { castShadow: false });
+  return [{ pos: new THREE.Vector3(-w / 2, 1.8, d / 2 + 0.2).applyMatrix4(base), size: 1.4 * s, pool: 2.2 * s }];
+}
+
+/** Cluster of tall ice crystals. */
+export function iceCrystals(b: StaticBatcher, M: Mats, x: number, z: number, seed = 1) {
+  const r = mulberry32(seed);
+  for (let i = 0; i < 5; i++) {
+    const h = 0.6 + r() * 1.1;
+    b.add(new THREE.OctahedronGeometry(0.3, 0), mat(x + (r() - 0.5) * 1.0, h * 0.45, z + (r() - 0.5) * 1.0, (r() - 0.5) * 0.5, r() * 3, (r() - 0.5) * 0.5, 0.5, h * 1.6, 0.5), M.ice, { castShadow: false });
+  }
 }

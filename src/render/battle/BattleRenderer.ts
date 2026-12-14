@@ -19,13 +19,13 @@ interface UnitView {
   bar: THREE.Group; barFill: THREE.Mesh; frost: THREE.Mesh;
   prev: THREE.Vector3; cur: THREE.Vector3; rotY: number; state: string; dead: boolean; fade: number; spawnTick: number;
   maxHp: number; hpShown: number; scale: number; seen: number;
-  holder?: THREE.Group; squash: number; disc: THREE.Mesh; barBaseY: number; level: number;
+  sep: THREE.Vector3; holder?: THREE.Group; squash: number; disc: THREE.Mesh; barBaseY: number; level: number;
 }
 interface ProjView { ribbon?: THREE.Mesh; hist?: THREE.Vector3[]; id: number; obj: THREE.Object3D; prev: THREE.Vector3; cur: THREE.Vector3; kind: Projectile['kind']; from: THREE.Vector3; to: THREE.Vector3; trail: THREE.Vector3[]; seen: number }
 interface TowerBar { el: HTMLDivElement; fill: HTMLDivElement; num: HTMLSpanElement; tower: number; lastHp: number }
 
-const BAR_W = 0.95;
-const UNIT_VIS_SCALE = 1.85; // render-only presentation scale (gameplay radii unchanged); portrait x1.15
+const BAR_W = 1.15;
+const UNIT_VIS_SCALE = 2.2; // render-only presentation scale (gameplay radii unchanged); portrait x1.15
 const tmp = new THREE.Vector3();
 const TRAIL_COL: Record<string, number> = { arrow: 0xfff0c0, magic: 0xffd86a, cannonball: 0xff9a50, snowball: 0x9fe6ff, tower_bolt: 0x9fd0ff, castle_bolt: 0xffe08a };
 
@@ -44,7 +44,8 @@ export class BattleRenderer {
     1: new THREE.MeshBasicMaterial({ map: ringTexture(), color: 0xff4a48, transparent: true, opacity: 0.75, depthWrite: false, toneMapped: false }),
   };
   private barBg = new THREE.MeshBasicMaterial({ color: 0x0b1028, transparent: true, opacity: 0.95, depthTest: false, toneMapped: false });
-  private barMats = { 0: new THREE.MeshBasicMaterial({ color: 0x46a2ff, depthTest: false, transparent: true, toneMapped: false }), 1: new THREE.MeshBasicMaterial({ color: 0xff4a4a, depthTest: false, transparent: true, toneMapped: false }) };
+  private barHi = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthTest: false, toneMapped: false });
+  private barMats = { 0: new THREE.MeshBasicMaterial({ color: 0x5cb8ff, depthTest: false, transparent: true, toneMapped: false }), 1: new THREE.MeshBasicMaterial({ color: 0xff5a4e, depthTest: false, transparent: true, toneMapped: false }) };
   private frostMat = new THREE.MeshBasicMaterial({ map: ringTexture(), color: 0x7fd8ff, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
   private projMats: Record<string, THREE.Material>;
   private projGeos: Record<string, THREE.BufferGeometry>;
@@ -65,6 +66,8 @@ export class BattleRenderer {
   fastForward = false;
   /** extra troop scale for small portrait screens (set by the controller on resize) */
   unitScaleMul = 1;
+  /** real shadow casting for unit rigs (high tier) */
+  unitShadows = false;
 
   constructor(private arena: ArenaScene, private overlay: HTMLElement, private getConfig: (id: string) => CharacterConfig | undefined, private sfx: (n: SfxName, vol?: number) => void = () => {}) {
     arena.scene.add(this.group);
@@ -106,20 +109,21 @@ export class BattleRenderer {
       const team = tv.team;
       const color = team === 0 ? '#2f6fd8' : '#c4241f';
       const cfg: CharacterConfig = tv.kind === 'castle'
-        ? { schema: 1, id: `tower:king:${team}`, name: 'King', combatClass: 'mage', look: { base: 'santa', outfit: 'royal_robe', outfitColor: color, armor: 'none', weapon: 'snowflake_staff', accessory: 'crown' } }
+        ? { schema: 1, id: `tower:king:${team}`, name: 'King', combatClass: 'knight', look: { base: 'santa', outfit: 'royal_robe', outfitColor: color, armor: 'gold_trim', weapon: 'candy_sword', accessory: 'crown' } }
         : { schema: 1, id: `tower:archer:${team}`, name: 'Tower Archer', combatClass: 'archer', look: { base: 'elf', outfit: 'tunic', outfitColor: color, armor: 'leather', weapon: 'candy_bow', accessory: 'crown' } };
       buildRig(cfg).then((rig) => {
         if (!this.group.parent) { rig.dispose(); return; }
         const holder = new THREE.Group();
-        holder.scale.setScalar(tv.kind === 'castle' ? 1.9 : 1.45);
+        holder.scale.setScalar(tv.kind === 'castle' ? 2.0 : 1.75);
         holder.rotation.y = team === 0 ? Math.PI * 0.0 : 0;
         holder.add(rig.root);
-        rig.setTeamTint(team);
-        rig.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
+        rig.setTeamTint(null);
+        rig.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = false; });
+        holder.position.y = 0.3;
         tv.figureAnchor.clear();
         tv.figureAnchor.add(holder);
         holder.updateMatrixWorld(true);
-        addOutline(rig.root, 0.035);
+        if (!(rig as { fromFactory?: boolean }).fromFactory) addOutline(rig.root, 0.035);
         rig.play('idle');
         this.towerRigs.set(key, { rig, holder });
       }).catch(() => { /* keep the sculpted fallback figure */ });
@@ -174,14 +178,18 @@ export class BattleRenderer {
     frost.visible = false;
     const bar = new THREE.Group();
     const bg = new THREE.Mesh(this.barGeo, this.barBg);
-    bg.scale.set(BAR_W + 0.07, 0.21, 1);
+    bg.scale.set(BAR_W + 0.1, 0.34, 1);
     const fill = new THREE.Mesh(this.barGeo, this.barMats[u.team]);
-    fill.scale.set(BAR_W, 0.14, 1);
+    fill.scale.set(BAR_W, 0.24, 1);
     fill.position.z = 0.001;
-    bg.renderOrder = 30; fill.renderOrder = 31;
+    const hi = new THREE.Mesh(this.barGeo, this.barHi);
+    hi.scale.set(1, 0.3, 1); hi.position.set(0, 0.32, 0.001);
+    fill.add(hi);
+    bg.renderOrder = 30; fill.renderOrder = 31; hi.renderOrder = 32;
     bar.add(bg, fill);
     bar.position.y = 2.6 + (cls.radius > 0.7 ? 1.2 : cls.radius > 0.55 ? 0.5 : 0);
     bar.visible = false; // only shown once damaged
+    bg.frustumCulled = false; fill.frustumCulled = false;
     const disc = new THREE.Mesh(this.discGeo, this.discMats[u.team]);
     disc.scale.setScalar(Math.max(0.9, cls.radius * 2.5));
     disc.position.y = 0.05;
@@ -190,21 +198,26 @@ export class BattleRenderer {
     const cur = simToWorld(u.pos.x, u.pos.y);
     group.position.copy(cur);
     this.group.add(group);
-    const v: UnitView & { rotTarget?: number } = { id: u.id, team: u.team, group, rig: null, shadow, bar, barFill: fill, frost, prev: cur.clone(), cur: cur.clone(), rotY: facingToRotY(u.facing), state: 'spawn', dead: false, fade: 1, spawnTick: u.spawnTick, maxHp: u.maxHp, hpShown: 1, scale, seen: 0, squash: 0, disc, barBaseY: bar.position.y, level: 0 };
+    const v: UnitView & { rotTarget?: number } = { id: u.id, team: u.team, group, rig: null, shadow, bar, barFill: fill, frost, prev: cur.clone(), cur: cur.clone(), rotY: facingToRotY(u.facing), state: 'spawn', dead: false, fade: 1, spawnTick: u.spawnTick, maxHp: u.maxHp, hpShown: 1, scale, seen: 0, sep: new THREE.Vector3(((u.id * 37) % 7 - 3) * 0.1, 0, ((u.id * 53) % 7 - 3) * 0.1), squash: 0, disc, barBaseY: bar.position.y, level: 0 };
     this.units.set(u.id, v);
     const cfg = this.getConfig(u.characterId);
     if (cfg) {
       buildRig(cfg).then((rig) => {
         if (!this.units.has(u.id)) { rig.dispose(); return; }
-        rig.setTeamTint(u.team);
-        rig.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
+        rig.setTeamTint(null); // our own team disc is drawn instead (and hidden on death)
+        // no see-through ghosting: near-opaque transparent materials (ice etc.) render opaque & write depth
+        rig.root.traverse((o) => {
+          const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+          for (const mm of Array.isArray(m) ? m : m ? [m] : []) if (mm.transparent && mm.opacity > 0.6 && !(o as THREE.Mesh).userData.isOutline) { mm.transparent = false; mm.depthWrite = true; mm.needsUpdate = true; }
+        });
+        rig.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = this.unitShadows; });
         const holder = new THREE.Group();
         const sc = UNIT_VIS_SCALE * this.unitScaleMul;
         holder.scale.setScalar(sc);
         holder.add(rig.root);
         group.add(holder);
         holder.updateMatrixWorld(true);
-        addOutline(rig.root, 0.035);
+        if (!(rig as { fromFactory?: boolean }).fromFactory) addOutline(rig.root, 0.035); // factory rigs carry their own outline
         const h = (rig as CharacterRig & { height?: number }).height;
         if (h && h > 0.2) { v.barBaseY = h * sc + 0.35; v.bar.position.y = v.barBaseY; }
         v.holder = holder;
@@ -287,6 +300,7 @@ export class BattleRenderer {
   }
 
   private handleEvent(s: SimState, e: SimEvent) {
+    if (this.fastForward && e.t !== 'tower_destroyed' && e.t !== 'end' && e.t !== 'death') return;
     switch (e.t) {
       case 'deploy': {
         const p = simToWorld(e.pos.x, e.pos.y);
@@ -357,10 +371,10 @@ export class BattleRenderer {
         tv?.collapse();
         const p = simToWorld(t.pos.x, t.pos.y);
         this.fx.debrisBurst(p, t.kind === 'castle' ? 22 : 14);
-        this.fx.puff(p.clone().setY(1.0), { size: 2.2, color: 0xc9c6cc, count: 7, life: 1.8, rise: 1.2, spread: 2.2, opacity: 0.85 });
+        this.fx.puff(p.clone().setY(1.0), { size: 2.0, color: 0xc9c6cc, count: 6, life: 1.4, rise: 1.2, spread: 2.2, opacity: 0.8 });
         this.fx.puff(p.clone().setY(0.4), { size: 1.6, color: 0xffffff, count: 4, life: 1.2, rise: 0.3, spread: 3 });
         this.fx.ring(p, 4, 0xffd08a, 0.8, 0.5);
-        this.fx.shake = 0.6;
+        this.fx.shake = 0.35;
         this.sfx('collapse', 1);
         const bar = this.towerBars.get(e.towerId);
         if (bar) bar.el.classList.add('down');
@@ -460,8 +474,31 @@ export class BattleRenderer {
     this.time += dt;
     const cam = this.arena.camera;
     const s = this.lastState;
+    // render-only crowd separation: units that share a spot (bridges) are nudged apart on screen
+    const live = [...this.units.values()].filter((v) => !v.dead);
+    const push = new THREE.Vector3();
+    for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
+      const a = live[i], b = live[j];
+      push.copy(a.cur).add(a.sep).sub(b.cur).sub(b.sep); push.y = 0;
+      const d = push.length(), want = 1.45 * this.unitScaleMul;
+      if (d < want) {
+        if (d < 1e-3) push.set(Math.cos(a.id), 0, Math.sin(a.id)); else push.multiplyScalar(1 / d);
+        const k = (want - d) * 0.5 * Math.min(1, dt * 14);
+        a.sep.addScaledVector(push, k); b.sep.addScaledVector(push, -k);
+      }
+    }
+    for (const v of live) {
+      v.sep.multiplyScalar(1 - Math.min(1, dt * 0.5));
+      if (v.sep.length() > 1.2) v.sep.setLength(1.2);
+      // keep units between the bridge rails/posts while crossing
+      const px = v.cur.x + v.sep.x, pz = v.cur.z + v.sep.z;
+      if (Math.abs(pz) < 2.5) for (const br of ARENA.bridges) {
+        const cx = br.x - HALF_W;
+        if (Math.abs(px - cx) < 2.6) { const lim = br.halfWidth - 0.25; const cl = THREE.MathUtils.clamp(px - cx, -lim, lim); v.sep.x += cl - (px - cx); }
+      }
+    }
     for (const v of this.units.values()) {
-      v.group.position.lerpVectors(v.prev, v.cur, alpha);
+      v.group.position.lerpVectors(v.prev, v.cur, alpha).add(v.sep);
       const gy = groundHeightAt(v.group.position.x, v.group.position.z);
       // drop-in during spawn
       let drop = 0;
@@ -488,17 +525,17 @@ export class BattleRenderer {
       }
       v.bar.visible = !v.dead && v.hpShown < 0.999;
       v.bar.quaternion.copy(cam.quaternion);
-      v.barFill.scale.x = Math.max(0.001, BAR_W * v.hpShown);
+      v.barFill.scale.x = Math.max(0.06, BAR_W * v.hpShown);
       v.barFill.position.x = -(BAR_W - v.barFill.scale.x) / 2;
     }
     this.stackBars(width, height);
     this.smokeT += dt;
     if (this.smokeT > 0.4 && s) {
       this.smokeT = 0;
-      for (const t of s.towers) if (t.destroyedTick >= 0 && s.tick - t.destroyedTick > 20) {
+      for (const t of s.towers) if (t.destroyedTick >= 0 && s.tick - t.destroyedTick > 4 && s.tick - t.destroyedTick < 50) {
         const p = simToWorld(t.pos.x + (Math.random() - 0.5), t.pos.y + (Math.random() - 0.5));
         p.y = 0.9;
-        this.fx.puff(p, { size: 0.8, color: 0x6e6a70, count: 1, life: 2.2, rise: 0.9, spread: 0.4, opacity: 0.55 });
+        this.fx.puff(p, { size: 1.0, color: 0x8a868e, count: 1, life: 1.6, rise: 1.0, spread: 0.6, opacity: 0.5 });
       }
     }
     for (const v of this.projs.values()) {
@@ -556,13 +593,13 @@ export class BattleRenderer {
     const placed: { x: number; y: number; ppu: number }[] = [];
     for (const it of vis) {
       let level = 0, y = it.y;
-      const bw = BAR_W * it.ppu * 1.05, bh = 0.24 * it.ppu;
+      const bw = BAR_W * it.ppu * 1.05, bh = 0.36 * it.ppu;
       for (let guard = 0; guard < 6; guard++) {
         if (!placed.some((q) => Math.abs(q.x - it.x) < bw && Math.abs(q.y - y) < bh)) break;
         level++; y = it.y - level * bh * 1.15;
       }
       placed.push({ x: it.x, y, ppu: it.ppu });
-      it.v.bar.position.y = it.v.barBaseY + level * 0.28;
+      it.v.bar.position.y = it.v.barBaseY + level * 0.4;
     }
   }
 
@@ -599,7 +636,7 @@ export class BattleRenderer {
     const wp = tv.barAnchor.getWorldPosition(new THREE.Vector3());
     const sp = this.project(wp, w, h);
     b.el.style.transform = `translate(${Math.round(sp.x)}px, ${Math.round(sp.y)}px)`;
-    const hide = t.destroyedTick >= 0 || (t.kind === 'castle' && t.hp >= t.maxHp && !t.active);
+    const hide = t.destroyedTick >= 0 || tv.destroyed || (t.kind === 'castle' && t.hp >= t.maxHp && !t.active);
     b.el.style.display = hide ? 'none' : '';
     if (b.lastHp !== t.hp) {
       if (b.lastHp > t.hp) { b.el.classList.remove('hit'); void b.el.offsetWidth; b.el.classList.add('hit'); }
@@ -648,6 +685,10 @@ function outlineFor(thickness: number) {
 export function addOutline(root: THREE.Object3D, worldThickness: number) {
   const meshes: THREE.Mesh[] = [];
   root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !m.userData.isOutline && m.geometry?.attributes.normal) meshes.push(m); });
+  // budget: outline only the 5 biggest pieces (body silhouette), never every trinket
+  const size = (m: THREE.Mesh) => { m.geometry.computeBoundingSphere(); const ws = m.getWorldScale(new THREE.Vector3()); return (m.geometry.boundingSphere?.radius ?? 0) * Math.max(ws.x, ws.y, ws.z); };
+  meshes.sort((a, b) => size(b) - size(a));
+  meshes.length = Math.min(meshes.length, 5);
   const ws = new THREE.Vector3();
   for (const m of meshes) {
     m.getWorldScale(ws);

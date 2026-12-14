@@ -18,8 +18,8 @@ function measureInsets() {
   const h = window.innerHeight, w = window.innerWidth;
   const tray = document.querySelector('.er-tray')?.getBoundingClientRect();
   const portrait = w / h < 0.9;
-  const bottom = tray ? Math.min(0.4, (tray.height - (portrait ? 4 : 10)) / h) : portrait ? 0.235 : 0.2;
-  const top = portrait ? Math.min(0.15, ((document.querySelector('.er-timer')?.getBoundingClientRect().bottom ?? 70) + 4) / h) : 0.01;
+  const bottom = tray ? Math.min(0.45, (tray.height + (portrait ? 6 : 24)) / h) : portrait ? 0.26 : 0.22;
+  const top = portrait ? Math.min(0.16, ((document.querySelector('.er-crowns')?.getBoundingClientRect().bottom ?? 96) + 4) / h) : 0.02;
   return { top, bottom };
 }
 

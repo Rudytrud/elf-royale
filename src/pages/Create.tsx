@@ -57,7 +57,7 @@ function BaseTile({ id, active, onPick }: { id: BaseModelId; active: boolean; on
   const cfg = useMemo<CharacterConfig>(() => ({ schema: 1, id: `base:${id}`, name: b.label, combatClass: b.defaultClass, look: { base: id, ...b.defaultLook } }), [id, b]);
   const url = useFactoryRender(cfg, 224, 'bust');
   return (
-    <button type="button" className={`base-tile ${active ? 'is-active' : ''}`} aria-pressed={active} onClick={onPick} title={b.label} style={{ ['--outfit' as string]: b.defaultLook.outfitColor }}>
+    <button type="button" className={`base-tile ${active ? 'is-active' : ''}`} aria-pressed={active} aria-label={b.label} onClick={onPick} title={b.label} style={{ ['--outfit' as string]: b.defaultLook.outfitColor }}>
       {url ? <img src={url} alt="" draggable={false} /> : <span className="base-tile__emblem" aria-hidden="true"><Icon name={CLASS_ICON[b.defaultClass]} size={34} /></span>}
       <span className="base-tile__name">{b.label}</span>
     </button>
@@ -76,7 +76,7 @@ function SummaryCard() {
       <dl className="summary__rows">
         <div><dt>Base</dt><dd>{BASES[look.base].label}</dd></div>
         <div><dt>Class</dt><dd><Icon name={CLASS_ICON[combatClass]} size={15} />{CLASS_LABEL[combatClass]}</dd></div>
-        <div><dt>Colour</dt><dd><i className="summary__dot" style={{ background: look.outfitColor }} />{sw?.label ?? look.outfitColor}</dd></div>
+        <div><dt>Color</dt><dd><i className="summary__dot" style={{ background: look.outfitColor }} />{sw?.label ?? look.outfitColor}</dd></div>
       </dl>
     </aside>
   );
@@ -140,7 +140,7 @@ function Wardrobe() {
     <div className="wardrobe">
       <div className="tabs" role="tablist" aria-label="Customize">
         {TABS.map((t) => (
-          <button key={t.id} type="button" role="tab" id={`tab-${t.id}`} aria-selected={tab === t.id} aria-controls="wardrobe-panel" className={`tab ${tab === t.id ? 'is-active' : ''}`} onClick={() => setTab(t.id)}>{t.icon}<span>{t.label}</span></button>
+          <button key={t.id} type="button" role="tab" id={`tab-${t.id}`} aria-label={t.label} title={t.label} aria-selected={tab === t.id} aria-controls="wardrobe-panel" className={`tab ${tab === t.id ? 'is-active' : ''}`} onClick={() => setTab(t.id)}>{t.icon}<span className="tab__label">{t.label}</span></button>
         ))}
       </div>
       <div className="wardrobe__body" id="wardrobe-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
@@ -268,9 +268,9 @@ export default function Create() {
                 </>
               )}
             </div>
+            <p className="create__note">Try in battle saves an unlaunched preview on this device for practice against the AI. It isn't a coin and other players can't see it.</p>
           </section>
         </div>
-        <p className="create__note">Try in battle saves an unlaunched preview on this device for practice against the AI. It isn't a coin and other players can't see it.</p>
       </div>
     </SiteShell>
   );

@@ -1,7 +1,7 @@
 // Code-sculpted non-humanoids (original work): Snowman, Toy Cannon, Reindeer
 // mount, and the Frost Golem's ice/fur shell. KayKit units (humanoid ≈ 2.2).
 import * as THREE from 'three';
-import { cached, lathe, smoothProfile, taperedTube, displace, blob, rbox, merge, xf, extrudeShape, fbm, furRing } from './geo';
+import { sph, tor, ico, cone, cached, lathe, smoothProfile, taperedTube, displace, blob, rbox, merge, xf, extrudeShape, fbm, furRing } from './geo';
 import { M, mat, shadeHex } from './materials';
 import { mesh, group, V, holly, crown, topHat, santaHat, scarf, snowball, mitten, bell, crystalCluster, candyStripeMat, uvTube, chainLinks } from './sculpt';
 import type { CharacterLook } from '../game/characterConfig';
@@ -27,11 +27,14 @@ export interface SnowmanParts { root: THREE.Group; body: THREE.Group; mid: THREE
 
 function snowBall(r: number, seed: number) {
   return cached(`snowballbody${r}${seed}`, () => {
-    const g = displace(new THREE.IcosahedronGeometry(r, 6), r * 0.035, 2.2 / r, seed, 3);
+    const g = displace(ico(r, 6), r * 0.02, 2.2 / r, seed, 2);
     const p = g.attributes.position; // slight squash to sit on the ball below
     for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < -r * 0.6) p.setY(i, -r * 0.6 + (y + r * 0.6) * 0.5); }
     g.computeVertexNormals();
-    return frostColorize(g, '#dfe9f6', seed, 0.9);
+    // clean snow: white top → soft pale-blue underside (no blotchy noise)
+    const n = g.attributes.normal; const col = new Float32Array(p.count * 3); const c = new THREE.Color(); const w = new THREE.Color('#f8fbff'), u = new THREE.Color('#bcd0ea');
+    for (let i = 0; i < p.count; i++) { c.copy(u).lerp(w, THREE.MathUtils.smoothstep(n.getY(i), -0.8, 0.4)); col.set([c.r, c.g, c.b], i * 3); }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
   });
 }
 function twigArm(): THREE.Group {
@@ -53,32 +56,31 @@ export function buildSnowman(look: CharacterLook): SnowmanParts {
   const head = new THREE.Group(); head.position.set(0, 0.66, 0.02); mid.add(head); const headS = new THREE.Group(); headS.scale.setScalar(1.25); head.add(headS);
   headS.add(mesh(snowBall(0.33, 9), vcMat(0.85)));
   // face
-  const coal = cached('coal', () => displace(new THREE.IcosahedronGeometry(0.055, 2), 0.01, 20, 4));
-  headS.add(mesh(coal, M.coal(), [0.12, 0.08, 0.29], [0, 0, 0], [1.45, 1.6, 0.8]), mesh(coal, M.coal(), [-0.12, 0.08, 0.29], [0, 0, 0], [1.45, 1.6, 0.8]));
+  const coal = cached('coal', () => displace(ico(0.055, 2), 0.01, 20, 4));
+  headS.add(mesh(coal, M.coal(), [0.13, 0.13, 0.28], [0, 0, 0], [1.35, 1.5, 0.8]), mesh(coal, M.coal(), [-0.13, 0.13, 0.28], [0, 0, 0], [1.35, 1.5, 0.8]));
   const ckM = mat({ color: '#ff8a9a', rough: 0.8, transparent: true, opacity: 0.7, rim: 0 }); for (const x of [-0.2, 0.2]) headS.add(mesh(cached('snowcheek', () => blob(0.06, 1, 0.8, 0.35, 14)), ckM, [x, -0.03, 0.27], [0, x * 2.5, 0]));
-  const glint = cached('glint', () => new THREE.SphereGeometry(0.016, 8, 6));
-  const gM = mat({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 1.5, rim: 0 }); headS.add(mesh(glint, gM, [0.14, 0.12, 0.335], [0, 0, 0], 1.3), mesh(glint, gM, [-0.1, 0.12, 0.335], [0, 0, 0], 1.3));
-  for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.34; headS.add(mesh(coal, M.coal(), [Math.sin(a) * 0.17, -0.13 + (1 - Math.cos(a)) * 0.12, 0.3 - Math.abs(Math.sin(a)) * 0.06], [0, 0, 0], 0.75)); }
+  const glint = cached('glint', () => sph(0.016, 8, 6));
+  const gM = mat({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 1.5, rim: 0 }); headS.add(mesh(glint, gM, [0.15, 0.17, 0.325], [0, 0, 0], 1.3), mesh(glint, gM, [-0.11, 0.17, 0.325], [0, 0, 0], 1.3));
+  for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.38; headS.add(mesh(coal, M.coal(), [Math.sin(a) * 0.2, -0.15 + (1 - Math.cos(a)) * 0.14, 0.29 - Math.abs(Math.sin(a)) * 0.07], [0, 0, 0], 0.7)); }
   const carrot = cached('carrot', () => {
     const g = lathe(smoothProfile([[0.0001, 0.56], [0.02, 0.5], [0.05, 0.3], [0.075, 0.08], [0.08, 0.0], [0.0001, -0.01]], 16), 14);
     const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) + Math.sin(y * 9) * 0.004); p.setZ(i, p.getZ(i) - y * y * 0.12); }
     g.computeVertexNormals(); return g;
   });
-  headS.add(mesh(carrot, M.carrot(), [0, 0.0, 0.27], [Math.PI / 2 - 0.12, 0, 0]));
+  headS.add(mesh(carrot, M.carrot(), [0, 0.02, 0.28], [Math.PI / 2 - 0.08, 0, 0]));
   // ridges on carrot
-  for (const t of [0.1, 0.18, 0.26]) headS.add(mesh(cached('carrotridge', () => new THREE.TorusGeometry(1, 0.08, 6, 20)), mat({ color: '#c95d12', rough: 0.6 }), [0, 0.0, 0.27 + t * 0.98], [0, 0, 0], 0.07 * (1 - t * 1.6)));
+  for (const t of [0.1, 0.18, 0.26]) headS.add(mesh(cached('carrotridge', () => tor(1, 0.08, 6, 20)), mat({ color: '#c95d12', rough: 0.6 }), [0, 0.0, 0.27 + t * 0.98], [0, 0, 0], 0.07 * (1 - t * 1.6)));
   // buttons on middle ball
   for (const [y, z] of [[0.18, 0.39], [0.0, 0.43], [-0.18, 0.39]]) mid.add(mesh(coal, M.coal(), [0, y, z], [0, 0, 0], [1.1, 1.1, 0.6]));
   // scarf
   const long = look.outfit === 'long_scarf';
   // scarf: knit ring at the neck + a thick tail draped over the ball surface (offset outward → no z-fighting)
   const scM = mat({ color: O, rough: 0.95, rim: 0.45, sheen: 0.4 });
-  mid.add(mesh(cached('snowscarf', () => { const t = new THREE.TorusGeometry(0.3, 0.11, 16, 48); t.rotateX(Math.PI / 2); return displace(t, 0.015, 12, 4, 2); }), scM, [0, 0.4, 0]));
-  const drape = cached('snowdrape' + long, () => { const R = 0.5; const pts: THREE.Vector3[] = []; const n = long ? 7 : 5;
+  mid.add(mesh(cached('snowscarf', () => { const t = tor(0.3, 0.11, 16, 48); t.rotateX(Math.PI / 2); return displace(t, 0.015, 12, 4, 2); }), scM, [0, 0.4, 0]));
+  const drape = cached('snowdrape' + long, () => { const R = 0.5; const pts: THREE.Vector3[] = []; const n = long ? 5 : 3;
     for (let i = 0; i < n; i++) { const a = 0.35 + i * 0.22; pts.push(V(0.13 + i * 0.012, Math.cos(a) * R + (i === 0 ? 0.04 : 0), Math.sin(a) * R)); }
     const g = taperedTube(pts, (t) => 0.1 * (1 - t * 0.1), 24, 14); g.scale(1.4, 1, 0.5); return g; });
   mid.add(mesh(drape, scM, [0, 0, 0.02]));
-  for (let i = 0; i < 5; i++) mid.add(mesh(cached('fringe2', () => taperedTube([V(0, 0, 0), V(0, -0.08, 0.01)], () => 0.018, 3, 5)), scM, [0.13 + (i - 2) * 0.05 + (long ? 0.08 : 0.06) * 0, (long ? -0.35 : -0.18), (long ? 0.42 : 0.5) ]));
   // arms
   const armL = new THREE.Group(); armL.position.set(0.36, 0.12, 0); armL.add(twigArm()); mid.add(armL);
   const armR = new THREE.Group(); armR.position.set(-0.36, 0.12, 0); const tr = twigArm(); tr.scale.x = -1; armR.add(tr); mid.add(armR);
@@ -92,7 +94,7 @@ export function buildSnowman(look: CharacterLook): SnowmanParts {
     headS.add(pot);
   }
   if (look.armor === 'pot_helmet' && look.accessory !== 'none') { const b = mesh(cached('potbelt', () => furRing(0.5, 0.06, 77)), M.darkSteel(), [0, 0.88, 0]); body.add(b); }
-  if (look.armor === 'holly_belt') { const w = mesh(cached('wreath', () => displace(xf(new THREE.TorusGeometry(0.5, 0.09, 12, 48), { r: [Math.PI / 2, 0, 0] }), 0.04, 9, 51)), M.holly(), [0, 0.86, 0]); body.add(w); for (let i = 0; i < 6; i++) { const a = i * 1.05; body.add(mesh(cached('berry', () => new THREE.SphereGeometry(0.055, 14, 10)), M.berry(), [Math.sin(a) * 0.56, 0.9, Math.cos(a) * 0.56])); } }
+  if (look.armor === 'holly_belt') { const w = mesh(cached('wreath', () => displace(xf(tor(0.5, 0.09, 12, 48), { r: [Math.PI / 2, 0, 0] }), 0.04, 9, 51)), M.holly(), [0, 0.86, 0]); body.add(w); for (let i = 0; i < 6; i++) { const a = i * 1.05; body.add(mesh(cached('berry', () => sph(0.055, 14, 10)), M.berry(), [Math.sin(a) * 0.56, 0.9, Math.cos(a) * 0.56])); } }
   // accessory
   if (look.accessory === 'top_hat') { const h = topHat(true); h.position.set(0.02, 0.26, -0.02); h.rotation.set(-0.12, 0, -0.12); h.scale.setScalar(0.7); headS.add(h); }
   if (look.accessory === 'santa_hat') { const h = santaHat('#c8202a'); h.position.set(0, 0.2, 0); h.scale.setScalar(0.58); headS.add(h); }
@@ -113,31 +115,31 @@ export function buildCannon(look: CharacterLook): CannonParts {
   const root = new THREE.Group();
   const carriage = new THREE.Group(); root.add(carriage);
   // base: a wrapped present box with gold ribbon cross
-  const boxM = mat({ color: '#c8102e', rough: 0.45, rim: 0.4, clearcoat: 0.5 });
+  const boxM = mat({ color: '#f4efe4', rough: 0.5, rim: 0.4, clearcoat: 0.4 });
   carriage.add(mesh(cached('giftbox2', () => rbox(0.98, 0.7, 1.4, 0.07, 3)), boxM, [0, 0.47, -0.12]));
   carriage.add(mesh(cached('giftlid2', () => rbox(1.04, 0.14, 1.46, 0.05, 3)), boxM, [0, 0.86, -0.12]));
-  const rib = mat({ color: '#f2b632', rough: 0.3, metal: 0.9 });
-  carriage.add(mesh(cached('giftribX2', () => rbox(1.07, 0.88, 0.16, 0.03, 2)), rib, [0, 0.5, -0.12]));
+  const rib = mat({ color: '#c8102e', rough: 0.35, rim: 0.4, sheen: 0.6, sheenColor: '#ff8a8a' });
+  carriage.add(mesh(cached('giftribX3', () => rbox(1.0, 0.88, 0.16, 0.02, 2)), rib, [0, 0.5, -0.12]));
   carriage.add(mesh(cached('giftribZ2', () => rbox(0.18, 0.88, 1.49, 0.03, 2)), rib, [0, 0.5, -0.12]));
   // ornament-bauble ammo stack on the lid
-  const bauble = cached('bauble', () => new THREE.SphereGeometry(0.13, 20, 14)); const cap = cached('baublecap', () => lathe([[0.0001, 0.06], [0.05, 0.06], [0.05, 0], [0.0001, 0]], 12));
-  for (const [x, y, z, c] of [[-0.2, 1.06, -0.62, '#d81b2c'], [0.14, 1.06, -0.65, '#1f8a3b'], [-0.03, 1.27, -0.63, '#f2b632']] as const) {
+  const bauble = cached('bauble', () => sph(0.13, 20, 14)); const cap = cached('baublecap', () => lathe([[0.0001, 0.06], [0.05, 0.06], [0.05, 0], [0.0001, 0]], 12));
+  for (const [x, y, z, c] of [[-0.3, 1.06, -0.6, '#d81b2c'], [0.3, 1.06, -0.6, '#1f8a3b'], [0.32, 1.06, -0.3, '#f2b632']] as const) {
     carriage.add(mesh(bauble, mat({ color: c, rough: 0.12, metal: 0.6, clearcoat: 1, rim: 0.3 }), [x, y, z]));
     carriage.add(mesh(cap, M.gold(), [x, y + 0.12, z]));
   }
   // axle + wheels
-  carriage.add(mesh(cached('axle', () => xf(taperedTube([V(-0.62, 0, 0), V(0.62, 0, 0)], () => 0.06, 4, 12), {})), metal, [0, 0.48, 0.25]));
+  carriage.add(mesh(cached('axle2', () => xf(taperedTube([V(-0.82, 0, 0), V(0.82, 0, 0)], () => 0.06, 4, 12), {})), metal, [0, 0.48, 0.25]));
   // wind-up key on the back
   const key = new THREE.Group(); key.position.set(0, 0.55, -0.8); key.userData.joint = true; carriage.add(key);
   key.add(mesh(cached('keyshaft', () => taperedTube([V(0, 0, 0.05), V(0, 0, -0.25)], () => 0.045, 4, 10)), M.gold()));
-  for (const sd of [1, -1]) key.add(mesh(cached('keyloop', () => { const t = new THREE.TorusGeometry(0.15, 0.05, 10, 28); t.scale(1, 0.75, 1); return t; }), M.gold(), [sd * 0.17, 0, -0.27], [0, Math.PI / 2, 0]));
-  key.add(mesh(cached('keyhub', () => new THREE.SphereGeometry(0.07, 14, 10)), M.gold(), [0, 0, -0.26]));
+  for (const sd of [1, -1]) key.add(mesh(cached('keyloop', () => { const t = tor(0.15, 0.05, 10, 28); t.scale(1, 0.75, 1); return t; }), M.gold(), [sd * 0.17, 0, -0.27], [0, Math.PI / 2, 0]));
+  key.add(mesh(cached('keyhub', () => sph(0.07, 14, 10)), M.gold(), [0, 0, -0.26]));
   const wheels: THREE.Group[] = [];
-  for (const x of [-0.68, 0.68]) {
+  for (const x of [-0.8, 0.8]) {
     const w = new THREE.Group(); w.position.set(x, 0.48, 0.25);
     const spin = new THREE.Group(); w.add(spin);
-    spin.add(mesh(cached('wheelrim', () => xf(displace(new THREE.TorusGeometry(0.42, 0.075, 14, 48), 0.002, 4, 1), { r: [0, Math.PI / 2, 0] })), paint));
-    spin.add(mesh(cached('wheeltyre', () => xf(new THREE.TorusGeometry(0.46, 0.04, 10, 48), { r: [0, Math.PI / 2, 0] })), metal));
+    spin.add(mesh(cached('wheelrim', () => xf(displace(tor(0.42, 0.075, 14, 48), 0.002, 4, 1), { r: [0, Math.PI / 2, 0] })), paint));
+    spin.add(mesh(cached('wheeltyre', () => xf(tor(0.46, 0.04, 10, 48), { r: [0, Math.PI / 2, 0] })), metal));
     spin.add(mesh(cached('hub', () => xf(lathe(smoothProfile([[0.0001, 0.12], [0.1, 0.11], [0.13, 0.05], [0.14, -0.05], [0.1, -0.11], [0.0001, -0.12]], 12), 24), { r: [0, 0, Math.PI / 2] })), metal));
     const spoke = cached('spoke', () => taperedTube([V(0, 0.08, 0), V(0, 0.22, 0), V(0, 0.38, 0)], (t) => 0.04 - t * 0.012, 8, 8));
     for (let i = 0; i < 8; i++) spin.add(mesh(spoke, M.gold(), [0, 0, 0], [(i / 8) * Math.PI * 2, 0, 0]));
@@ -154,9 +156,9 @@ export function buildCannon(look: CharacterLook): CannonParts {
   const stripe = look.outfit === 'candy_stripe';
   barrel.add(mesh(tube, stripe ? candyStripeMat() : paint));
   if (stripe) barrel.children[barrel.children.length - 1].traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.material = stripedPaint(O); });
-  barrel.add(mesh(cached('cascabel', () => new THREE.SphereGeometry(0.11, 16, 12)), metal, [0, 0, -0.6]));
+  barrel.add(mesh(cached('cascabel', () => sph(0.11, 16, 12)), metal, [0, 0, -0.6]));
   barrel.add(mesh(cached('cascneck', () => xf(lathe([[0.06, 0], [0.09, 0.05], [0.06, 0.1]], 14), { r: [Math.PI / 2, 0, 0] })), metal, [0, 0, -0.56]));
-  const bandAt = (z: number, r: number, m: THREE.Material, th = 0.04) => barrel.add(mesh(cached(`band${r.toFixed(3)}${th}`, () => new THREE.TorusGeometry(r, th, 10, 40)), m, [0, 0, z]));
+  const bandAt = (z: number, r: number, m: THREE.Material, th = 0.04) => barrel.add(mesh(cached(`band${r.toFixed(3)}${th}`, () => tor(r, th, 10, 40)), m, [0, 0, z]));
   const rAt = (z: number) => { const t = (z + 0.4) / (L - 0.62 + 0.4); return R0 * (0.98 - 0.2 * THREE.MathUtils.clamp(t, 0, 1)); };
   bandAt(-0.38, rAt(-0.38) + 0.005, metal, 0.05);
   bandAt(-0.1, rAt(-0.1), M.gold());
@@ -172,7 +174,7 @@ export function buildCannon(look: CharacterLook): CannonParts {
   for (const x of [-1, 1]) barrel.add(mesh(cached('trunnion', () => xf(lathe(smoothProfile([[0.0001, 0.0], [0.09, 0.0], [0.1, 0.1], [0.13, 0.12], [0.0001, 0.14]], 8), 20), { r: [0, 0, -Math.PI / 2] })), metal, [x * (R0 * 0.95), 0, -0.02], [0, 0, 0], [x, 1, 1]));
   const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0, L - 0.4); barrel.add(muzzle);
   // accessory
-  if (look.accessory === 'bow_ribbon') { const b = ribbonBow('#f2b632'); b.position.set(0, 0.55, 0.6); b.rotation.x = Math.PI / 2 - 0.1; b.scale.setScalar(1.8); carriage.add(b); }
+  if (look.accessory === 'bow_ribbon') { const b = ribbonBow('#c8102e'); b.position.set(0, 0.92, 0.42); b.rotation.set(0.25, 0, 0); b.scale.setScalar(1.25); carriage.add(b); }
   if (look.accessory === 'holly') { const h = holly(1.1); h.position.set(0, R0 * 0.95, 0.1); h.rotation.set(-1.2, 0, 0); barrel.add(h); }
   if (look.accessory === 'flag') {
     const pole = mesh(cached('flagpole', () => taperedTube([V(0, 0, 0), V(0, 0.9, 0)], () => 0.02, 4, 8)), M.gold(), [0.36, 0.8, -0.7]);
@@ -218,20 +220,20 @@ export function buildReindeer(look: CharacterLook): ReindeerParts {
     return displace(g, 0.015, 3, 61, 2);
   });
   body.add(mesh(torso, fur, [0, 1.0, 0], [0, 0, 0], [1, 1, 1.15]));
-  body.add(mesh(cached('rbelly', () => blob(0.36, 0.8, 0.5, 1.6, 24)), cream, [0, 0.8, 0.05]));
+  body.add(mesh(cached('rbelly2', () => blob(0.34, 0.72, 0.45, 1.7, 24)), cream, [0, 0.76, 0.05]));
   body.add(mesh(cached('rruff', () => displace(blob(0.32, 1.0, 1.1, 0.8, 28), 0.05, 7, 63)), cream, [0, 1.02, 0.62]));
   const tail = mesh(cached('rtail', () => displace(blob(0.12, 1, 0.8, 1.3, 16), 0.02, 9, 67)), cream, [0, 1.22, -0.8], [0.6, 0, 0]); body.add(tail);
   // neck + head
   const neck = new THREE.Group(); neck.position.set(0, 1.18, 0.68); body.add(neck);
   neck.add(mesh(cached('rneck2', () => taperedTube([V(0, -0.05, -0.08), V(0, 0.3, 0.1), V(0, 0.68, 0.3)], (t) => 0.25 - t * 0.09, 16, 20)), fur));
-  const head = new THREE.Group(); head.position.set(0, 0.8, 0.42); head.scale.setScalar(1.35); neck.add(head);
+  const head = new THREE.Group(); head.position.set(0, 0.8, 0.42); head.scale.setScalar(1.25); neck.add(head);
   head.add(mesh(cached('rhead', () => blob(0.25, 0.92, 0.95, 1.05, 28)), fur));
   head.add(mesh(cached('rmuzzle', () => blob(0.18, 1, 0.85, 1.25, 24)), cream, [0, -0.08, 0.26]));
   head.add(mesh(cached('rnose', () => blob(0.075, 1.2, 0.85, 0.9, 16)), mat({ color: '#1c1410', rough: 0.2, rim: 0.3 }), [0, -0.02, 0.47]));
-  const eye = cached('reye2', () => new THREE.SphereGeometry(0.075, 18, 14));
+  const eye = cached('reye2', () => sph(0.075, 18, 14));
   const eyeM = mat({ color: '#120c08', rough: 0.1, rim: 0.2 });
   head.add(mesh(eye, eyeM, [0.15, 0.07, 0.18]), mesh(eye, eyeM, [-0.15, 0.07, 0.18]));
-  const gl = cached('glint', () => new THREE.SphereGeometry(0.016, 8, 6));
+  const gl = cached('glint', () => sph(0.016, 8, 6));
   const glM = mat({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 1.5, rim: 0 }); head.add(mesh(gl, glM, [0.18, 0.11, 0.245], [0, 0, 0], 1.3), mesh(gl, glM, [-0.13, 0.11, 0.245], [0, 0, 0], 1.3));
   const ear = cached('rear', () => { const g = taperedTube([V(0, 0, 0), V(0.12, 0.03, 0), V(0.24, 0.02, -0.02)], (t) => 0.07 * Math.sin((t * 0.85 + 0.12) * Math.PI), 12, 10); g.scale(1, 1, 0.45); return g; });
   head.add(mesh(ear, fur, [0.18, 0.14, -0.02], [0.2, 0.3, 0.3]), mesh(ear, fur, [-0.18, 0.14, -0.02], [0.2, Math.PI - 0.3, 0.3]));
@@ -244,7 +246,7 @@ export function buildReindeer(look: CharacterLook): ReindeerParts {
     const t4 = taperedTube([V(0.3, 0.75, -0.32), V(0.42, 0.92, -0.36), V(0.46, 1.0, -0.33)], (t) => 0.04 * (1 - t * 0.7), 10, 8);
     return merge([main, t1, t2, t3, t4]);
   });
-  head.add(mesh(beam, antlerM, [0.1, 0.2, -0.06]), mesh(beam, antlerM, [-0.1, 0.2, -0.06], [0, 0, 0], [-1, 1, 1]));
+  head.add(mesh(beam, antlerM, [0.1, 0.2, -0.06], [-0.25, 0, 0]), mesh(beam, antlerM, [-0.1, 0.2, -0.06], [-0.25, 0, 0], [-1, 1, 1]));
   // legs (hip pivot → knee pivot → hoof)
   const legs: ReindeerParts['legs'] = [];
   const upper = cached('rlegU3', () => taperedTube([V(0, 0.12, 0), V(0, -0.15, 0.04), V(0, -0.38, 0)], (t) => (0.16 - t * 0.08) * 1.6, 12, 14));
@@ -261,22 +263,22 @@ export function buildReindeer(look: CharacterLook): ReindeerParts {
   // saddle blanket + saddle (colour slot = outfit colour), harness, bells
   const O = look.outfitColor;
   const saddle = new THREE.Group(); saddle.position.set(0, 1.4, -0.05); body.add(saddle);
-  saddle.add(mesh(cached('blanket', () => { const g = new THREE.SphereGeometry(0.48, 32, 12, 0, Math.PI * 2, 0, Math.PI * 0.32); g.scale(0.92, 0.5, 1.15); return g; }), mat({ color: '#c8102e', rough: 0.8, rim: 0.45 }), [0, -0.2, 0]));
-  saddle.add(mesh(cached('blanketTrim', () => xf(new THREE.TorusGeometry(0.4, 0.025, 8, 48), { r: [Math.PI / 2, 0, 0], s: [0.95, 1.4, 1] })), M.gold(), [0, -0.12, 0]));
+  saddle.add(mesh(cached('blanket', () => { const g = sph(0.48, 32, 12, 0, Math.PI * 2, 0, Math.PI * 0.32); g.scale(0.92, 0.5, 1.15); return g; }), mat({ color: '#c8102e', rough: 0.8, rim: 0.45 }), [0, -0.2, 0]));
+  saddle.add(mesh(cached('blanketTrim', () => xf(tor(0.4, 0.025, 8, 48), { r: [Math.PI / 2, 0, 0], s: [0.95, 1.4, 1] })), M.gold(), [0, -0.12, 0]));
   saddle.add(mesh(cached('saddleSeat', () => { const g = rbox(0.42, 0.14, 0.5, 0.06, 4); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i); p.setY(i, p.getY(i) + z * z * 0.8); } g.computeVertexNormals(); return g; }), mat({ color: '#7a2414', rough: 0.55, rim: 0.4 }), [0, -0.02, 0])); void O;
   saddle.add(mesh(cached('saddleHorn', () => lathe(smoothProfile([[0.0001, 0.12], [0.05, 0.1], [0.04, 0.02], [0.06, 0.0]], 8), 16)), M.gold(), [0, 0.02, 0.25]));
   // harness straps
   const strapM = mat({ color: '#b3141f', rough: 0.55, rim: 0.4 });
-  body.add(mesh(cached('girth', () => { const t = new THREE.TorusGeometry(0.43, 0.045, 8, 48); t.scale(0.84, 1, 1); t.rotateY(Math.PI / 2); return t; }), strapM, [0, 1.0, 0.18], [0, Math.PI / 2, 0]));
+  body.add(mesh(cached('girth', () => { const t = tor(0.43, 0.045, 8, 48); t.scale(0.84, 1, 1); t.rotateY(Math.PI / 2); return t; }), strapM, [0, 1.0, 0.18], [0, Math.PI / 2, 0]));
   const collar = new THREE.Group(); collar.position.set(0, 0.22, 0.1); collar.rotation.x = 0.55; neck.add(collar);
-  collar.add(mesh(cached('collar', () => { const t = new THREE.TorusGeometry(0.28, 0.06, 10, 40); t.rotateX(Math.PI / 2); t.scale(1, 1, 1.05); return t; }), strapM));
+  collar.add(mesh(cached('collar', () => { const t = tor(0.28, 0.06, 10, 40); t.rotateX(Math.PI / 2); t.scale(1, 1, 1.05); return t; }), strapM));
   if (look.accessory === 'bell_harness') {
     for (let i = 0; i < 3; i++) { const a = (i - 1) * 0.6; const b = bell(); b.scale.setScalar(1.1); b.position.set(Math.sin(a) * 0.33, -0.1, Math.cos(a) * 0.33); collar.add(b); }
     const h = holly(1.1); h.position.set(0.2, 0.05, 0.28); h.rotation.set(0.3, 0.5, 0); collar.add(h);
   }
   if (look.accessory === 'holly_garland') {
-    const gar = mesh(cached('garland', () => displace(xf(new THREE.TorusGeometry(0.3, 0.07, 10, 40), { r: [Math.PI / 2, 0, 0] }), 0.03, 10, 81)), M.holly(), [0, 0.0, 0]); collar.add(gar);
-    for (let i = 0; i < 6; i++) { const a = i * 1.05; collar.add(mesh(cached('berry', () => new THREE.SphereGeometry(0.055, 14, 10)), M.berry(), [Math.sin(a) * 0.33, 0.04, Math.cos(a) * 0.33])); }
+    const gar = mesh(cached('garland', () => displace(xf(tor(0.3, 0.07, 10, 40), { r: [Math.PI / 2, 0, 0] }), 0.03, 10, 81)), M.holly(), [0, 0.0, 0]); collar.add(gar);
+    for (let i = 0; i < 6; i++) { const a = i * 1.05; collar.add(mesh(cached('berry', () => sph(0.055, 14, 10)), M.berry(), [Math.sin(a) * 0.33, 0.04, Math.cos(a) * 0.33])); }
   }
   for (const j of [body, neck, head, saddle, collar, ...legs.flatMap((l) => [l.hip, l.knee])]) j.userData.joint = true; tail.userData.keep = true;
   root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
@@ -291,14 +293,16 @@ export function golemShell(look: CharacterLook): [string, THREE.Object3D][] {
   const amp = style === 'snowdrift' ? 0.08 : style === 'glacier' ? 0.035 : 0.05;
   const m = vcMat(0.9, '#1d5fa8', 0.05, false, 0.6);
   const part = (key: string, r: number, sc: [number, number, number], seed: number) => cached(`golem3${key}${style}${O}`, () => {
-    const g = new THREE.IcosahedronGeometry(r, 4); g.scale(...sc);
+    const g = ico(r, 4); g.scale(...sc);
     let d = displace(g, r * amp * 2, 2.6 / r, seed, 3);
-    d = displace(d, r * 0.03, 10 / r, seed + 7, 2); // soft frost-fur breakup
+    d = displace(d, r * 0.06, 7 / r, seed + 7, 2); // fur clumps
     // white/ice-blue fur on top, darker blue-grey underside for value contrast against snow
     const p = d.attributes.position, n = d.attributes.normal; const col = new Float32Array(p.count * 3);
     const top = new THREE.Color('#eef6ff'), mid = new THREE.Color(O).lerp(new THREE.Color('#4f86c8'), 0.75), under = new THREE.Color('#3d5a82'), c = new THREE.Color();
-    for (let i = 0; i < p.count; i++) { const up = n.getY(i) + fbm(p.getX(i) * 6, p.getY(i) * 6, p.getZ(i) * 6, seed, 2) * 0.35;
+    const cav = new THREE.Color('#2c4a78');
+    for (let i = 0; i < p.count; i++) { const nz = fbm(p.getX(i) * 7 / r, p.getY(i) * 7 / r, p.getZ(i) * 7 / r, seed + 7, 2); const up = n.getY(i) + nz * 0.35;
       if (up > 0) c.copy(mid).lerp(top, THREE.MathUtils.smoothstep(up, 0.45, 1.0) * 0.5); else c.copy(mid).lerp(under, THREE.MathUtils.smoothstep(-up, 0.05, 0.75));
+      c.lerp(cav, THREE.MathUtils.clamp(-nz * 1.6, 0, 0.55)); // darker cool-blue fur cavities
       col.set([c.r, c.g, c.b], i * 3); }
     d.setAttribute('color', new THREE.BufferAttribute(col, 3)); return d;
   });
@@ -310,13 +314,14 @@ export function golemShell(look: CharacterLook): [string, THREE.Object3D][] {
   // head pushed forward/up out of the shoulders: heavy brow ridge, big emissive eyes visible from the battle camera
   const head = new THREE.Group(); head.position.set(0, 0.08, 0.42);
   head.add(mesh(part('head', 0.3, [1.15, 0.9, 1.0], 113), m));
-  head.add(mesh(part('brow', 0.2, [2.0, 0.5, 0.8], 127), m, [0, 0.13, 0.17], [0.2, 0, 0]));
+  for (const x of [-1, 1]) head.add(mesh(part('brow2', 0.16, [1.5, 0.5, 0.8], 127), m, [x * 0.12, 0.13, 0.2], [0.3, 0, x * 0.35]));
   head.add(mesh(cached('golemface3', () => displace(blob(0.25, 1.25, 0.9, 0.55, 28), 0.012, 8, 141)), mat({ color: '#6f93c0', rough: 0.6, rim: 0.4 }), [0, -0.04, 0.2]));
   head.add(mesh(cached('golemmouth3', () => blob(0.12, 1.5, 0.55, 0.5, 18)), mat({ color: '#13213d', rough: 0.6 }), [0, -0.15, 0.32]));
   const eyeG = cached('golemeye3', () => blob(0.085, 1.5, 0.75, 0.5, 16));
   for (const x of [-1, 1]) head.add(mesh(eyeG, M.glowBlue(), [x * 0.12, 0.04, 0.34], [-0.35, x * 0.25, -x * 0.2]));
-  const fang = cached('fang', () => new THREE.ConeGeometry(0.035, 0.12, 6).toNonIndexed());
+  const fang = cached('fang', () => cone(0.035, 0.12, 6).toNonIndexed());
   for (const x of [-0.1, 0.1]) head.add(mesh(fang, M.crystal(), [x, -0.1, 0.38], [Math.PI, 0, 0]));
+  for (const x of [-0.17, 0.17]) head.add(mesh(cached('tusk', () => cone(0.045, 0.2, 8)), mat({ color: '#eaf6ff', rough: 0.3, clearcoat: 0.6 }), [x, -0.15, 0.32], [0.3, 0, -x * 1.2]));
   add('head', head);
   for (const sd of ['l', 'r'] as const) {
     const k = sd === 'l' ? 0 : 50;
@@ -324,20 +329,21 @@ export function golemShell(look: CharacterLook): [string, THREE.Object3D][] {
     add(`upperarm.${sd}`, mesh(part('uarm', 0.25, [1, 1.35, 1], 149), m, [0, 0.2, 0]));
     add(`lowerarm.${sd}`, mesh(part('farm', 0.31, [1.05, 1.3, 1.05], 151 + k), m, [0, 0.2, 0]));
     add(`hand.${sd}`, mesh(part('fist', 0.33, [1.08, 1.0, 1.1], 163 + k), m, [0, 0.14, 0]));
+    for (let q = 0; q < 4; q++) add(`hand.${sd}`, mesh(part('knuckle', 0.1, [1, 1, 1], 191 + q), m, [(q - 1.5) * 0.13 * (sd === 'l' ? 1 : -1), 0.38, 0.12]));
     add(`upperleg.${sd}`, mesh(part('thigh', 0.27, [1.05, 1.1, 1.05], 173), m, [0, 0.1, 0]));
     add(`lowerleg.${sd}`, mesh(part('shin', 0.26, [1.0, 0.9, 1.0], 179), m, [0, 0.08, 0]));
     add(`foot.${sd}`, mesh(part('foot', 0.25, [1.15, 0.72, 1.3], 181), m, [0, 0.02, 0.0]));
   }
   // white snow cap on the hunched back (behind the head, never over the eyes)
-  add('chest', mesh(cached('gsnowcap3' + style, () => { const g = new THREE.SphereGeometry(0.55, 32, 12, 0, Math.PI * 2, 0, Math.PI * 0.4); g.scale(1.0, 0.5, 0.8); return displace(g, 0.03, 5, 113); }), M.snow(), [0, 0.64, -0.36], [-0.25, 0, 0]));
+  const capMesh = mesh(cached('gsnowcap3' + style, () => { const g = sph(0.55, 32, 12, 0, Math.PI * 2, 0, Math.PI * 0.4); g.scale(1.0, 0.5, 0.8); return displace(g, 0.03, 5, 113); }), M.snow(), [0, 0.64, -0.36], [-0.25, 0, 0]); capMesh.userData.noOutline = true; add('chest', capMesh);
   if (look.armor === 'ice_crystals' || style === 'glacier') {
-    add('chest', place(crystalCluster(5, 0.7, 11), [0.7, 0.5, -0.1], [0, 0, -0.55], 1));
-    add('chest', place(crystalCluster(5, 0.7, 17), [-0.7, 0.5, -0.1], [0, 0, 0.55], 1));
-    add('chest', place(crystalCluster(6, 0.75, 23), [0, 0.72, -0.55], [-0.6, 0, 0], 1));
-    add('chest', place(crystalCluster(3, 0.5, 29), [0.35, 0.5, -0.62], [-1.0, 0, -0.5], 1));
-    add('chest', place(crystalCluster(3, 0.5, 31), [-0.35, 0.5, -0.62], [-1.0, 0, 0.5], 1));
-    add('lowerarm.l', place(crystalCluster(3, 0.36, 37), [0, 0.25, -0.24], [-1.2, 0, 0], 1));
-    add('lowerarm.r', place(crystalCluster(3, 0.36, 41), [0, 0.25, -0.24], [-1.2, 0, 0], 1));
+    add('chest', place(crystalCluster(5, 0.7, 11), [0.58, 0.42, -0.08], [0, 0, -0.55], 1));
+    add('chest', place(crystalCluster(5, 0.7, 17), [-0.58, 0.42, -0.08], [0, 0, 0.55], 1));
+    add('chest', place(crystalCluster(6, 0.75, 23), [0, 0.6, -0.45], [-0.6, 0, 0], 1));
+    add('chest', place(crystalCluster(3, 0.5, 29), [0.3, 0.4, -0.5], [-1.0, 0, -0.5], 1));
+    add('chest', place(crystalCluster(3, 0.5, 31), [-0.3, 0.4, -0.5], [-1.0, 0, 0.5], 1));
+    add('lowerarm.l', place(crystalCluster(3, 0.36, 37), [0, 0.22, -0.16], [-1.2, 0, 0], 1));
+    add('lowerarm.r', place(crystalCluster(3, 0.36, 41), [0, 0.22, -0.16], [-1.2, 0, 0], 1));
   }
   if (look.armor === 'chains') add('chest', chainLinks([V(0.75, 0.5, 0.3), V(0.3, 0.2, 0.62), V(-0.2, -0.15, 0.62), V(-0.75, -0.35, 0.3)], 0.08));
   if (look.accessory === 'crown') { const c = crown(0.3, { height: 0.24 }); add('head', place(c, [0, 0.2, 0.0], [-0.1, 0, 0], 1)); }

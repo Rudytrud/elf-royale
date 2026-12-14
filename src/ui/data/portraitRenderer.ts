@@ -7,7 +7,7 @@ import type { CharacterConfig } from '../../game/characterConfig';
 import { loadFactory } from './factory';
 
 export const PORTRAIT_ASPECT = 4 / 5; // card window (w/h)
-export const HEADROOM = 0.22; // extra image height above the window, as a fraction of window height
+export const HEADROOM = 0; // bust renders sit fully inside the card (8–10% headroom inside the frame)
 
 let R: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera } | null = null;
 async function rig() {
@@ -26,35 +26,45 @@ async function rig() {
   return R;
 }
 
-// Wide bodies (no single face to centre) get a fuller frame.
-const WIDE = new Set(['toy_cannon', 'reindeer_rider', 'frost_golem']);
+// Per-base bust presets. span = window height as a fraction of the full figure
+// height; pad = empty space above the tallest point (hat/crown/horns) as a fraction
+// of the window; dx shifts the frame sideways (fraction of window width).
+type Preset = { span: number; pad: number; dx?: number; full?: boolean };
+const PRESETS: Record<string, Preset> = {
+  elf: { span: 0.95, pad: 0.08, dx: 0.04 }, gingerbread: { span: 0.9, pad: 0.09 }, nutcracker: { span: 0.92, pad: 0.08 },
+  santa: { span: 0.94, pad: 0.08, dx: 0.06 }, grump: { span: 0.97, pad: 0.09 }, krampus: { span: 0.9, pad: 0.08 },
+  snowman: { span: 0.9, pad: 0.09 }, frost_golem: { span: 1.02, pad: 0.09 }, reindeer_rider: { span: 0.9, pad: 0.08 },
+  toy_cannon: { span: 1, pad: 0.1, full: true },
+};
 
 export async function renderSitePortrait(c: CharacterConfig, width = 256): Promise<string | null> {
   const f = await loadFactory();
   if (!f?.buildCharacter) return null;
   const P = await rig();
   const win = { w: width, h: Math.round(width / PORTRAIT_ASPECT) };
-  const imgH = Math.round(win.h * (1 + HEADROOM));
+  const imgH = win.h; // no breakout: the whole bust (with headroom) sits inside the card
   const r = await f.buildCharacter(c);
   try { r.play?.('idle'); r.update?.(0.6); } catch { /* ignore */ }
   P.scene.add(r.root);
-  r.root.rotation.y = 0.42; r.root.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(r.root);
+  r.root.rotation.y = 0.38; r.root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(r.root, true); // precise: follows the skinned pose
+  if (box.isEmpty()) { P.scene.remove(r.root); r.dispose?.(); return null; }
   const h = box.max.y - box.min.y, cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
-  let head: THREE.Object3D | undefined;
-  r.root.traverse((o) => { if (!head && /^head$|head$/i.test(o.name) && !/headgear|hat/i.test(o.name)) head = o; });
-  const wide = WIDE.has(c.look.base);
-  let faceY: number, span: number;
-  if (wide) { span = Math.max(h, (box.max.x - box.min.x) * 1.0) * 1.0; faceY = box.min.y + h * 0.62; }
-  else if (head) { const p = new THREE.Vector3(); head.getWorldPosition(p); faceY = p.y + h * 0.05; span = h * 0.82; }
-  else { faceY = box.min.y + h * 0.7; span = h * 0.85; }
-  // window: face at 40% from the top -> centre of window is 10% of span below the face
-  const winCenter = faceY - span * 0.1;
-  const fullSpan = span * (1 + HEADROOM);
-  const imgCenter = winCenter + (span * HEADROOM) / 2;
+  const pr = PRESETS[c.look.base] ?? { span: 0.66, pad: 0.09 };
+  let span: number, winCenter: number;
+  if (pr.full) {
+    span = Math.max(h, (box.max.x - box.min.x) / PORTRAIT_ASPECT) * 0.92;
+    winCenter = (box.min.y + box.max.y) / 2;
+  } else {
+    span = h * pr.span;
+    const winTop = box.max.y + span * pr.pad;
+    winCenter = winTop - span / 2;
+  }
+  const fullSpan = span, imgCenter = winCenter;
+  const x = cx + (pr.dx ?? 0) * span * PORTRAIT_ASPECT;
   P.cam.fov = 24; P.cam.aspect = win.w / imgH; P.cam.updateProjectionMatrix();
   const dist = fullSpan / (2 * Math.tan(THREE.MathUtils.degToRad(P.cam.fov / 2)));
-  P.cam.position.set(cx, imgCenter + fullSpan * 0.04, cz + dist); P.cam.lookAt(cx, imgCenter, cz);
+  P.cam.position.set(x, imgCenter, cz + dist); P.cam.lookAt(x, imgCenter, cz);
   P.renderer.setPixelRatio(1); P.renderer.setSize(win.w, imgH, false);
   P.renderer.render(P.scene, P.cam);
   const url = P.renderer.domElement.toDataURL('image/png');

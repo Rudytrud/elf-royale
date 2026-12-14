@@ -298,11 +298,6 @@ function backdrop() {
 function foreground() {
   const W = 2400, H = 320;
   let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${DEFS}`;
-  // gifts first (behind the front drift)
-  s += gift(40, 300, 190, 150, '#c4241f', '#f2c255', '#a11a15');
-  s += gift(200, 300, 120, 96, '#1f7a3a', '#e8463f', '#155a2a');
-  s += gift(2190, 300, 170, 140, '#c4241f', '#f2c255', '#a11a15');
-  s += gift(2080, 300, 110, 84, '#e0a93b', '#c4241f', '#b77d1f');
   // drifts
   s += `<path d="M0 230 C 120 170, 260 220, 380 200 S 640 240, 820 225 S 1100 250, 1300 232 S 1600 215, 1800 236 S 2100 205, 2260 215 S 2380 190, 2400 205 L2400 320 L0 320Z" fill="url(#snowG)"/>`;
   s += `<path d="M0 230 C 120 170, 260 220, 380 200 S 640 240, 820 225 S 1100 250, 1300 232 S 1600 215, 1800 236 S 2100 205, 2260 215 S 2380 190, 2400 205" fill="none" stroke="#fff" stroke-width="3"/>`;

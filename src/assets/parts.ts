@@ -96,7 +96,7 @@ export const BASES: Record<BaseModelId, BaseDef> = {
     defaultLook: { outfit: 'tunic', outfitColor: '#1f7a3a', armor: 'leather', weapon: 'sword_shield', accessory: 'crown' },
   },
   gingerbread: {
-    id: 'gingerbread', label: 'Gingerbread', kaykit: 'rogue', rig: 'humanoid', scale: 1.1, defaultClass: 'archer', classes: HUMANOID_CLASSES,
+    id: 'gingerbread', label: 'Gingerbread', kaykit: 'rogue', rig: 'humanoid', scale: 1.25, defaultClass: 'archer', classes: HUMANOID_CLASSES,
     outfits: [{ id: 'icing', label: 'Icing Trims', desc: 'Piped icing cuffs and gumdrop buttons' }, ...generic({ id: 'icing', label: '' }).slice(1)],
     armors: HUMAN_ARMOR, accessories: fit(['none', 'crown', 'santa_hat', 'top_hat', 'holly']), colorSlots: ['icing'],
     defaultLook: { outfit: 'icing', outfitColor: '#ffffff', armor: 'none', weapon: 'candy_bow', accessory: 'none' },

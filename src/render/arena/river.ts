@@ -4,7 +4,7 @@ import { StaticBatcher, rbox, mat } from '../batcher';
 import type { Mats } from '../materials';
 import { mulberry32 } from '../textures';
 
-export const RIVER = { z0: -1.0, z1: 1.0, waterY: -0.32, extent: 15.9 };
+export const RIVER = { z0: -1.45, z1: 1.45, waterY: -0.3, extent: 9.9 };
 
 export function buildRiver(parent: THREE.Object3D, b: StaticBatcher, M: Mats) {
   const len = RIVER.extent * 2;
@@ -18,8 +18,8 @@ export function buildRiver(parent: THREE.Object3D, b: StaticBatcher, M: Mats) {
 
   const uniforms = {
     uTime: { value: 0 },
-    uDeep: { value: new THREE.Color(0x1c7fd0) },
-    uShallow: { value: new THREE.Color(0x6fd6ff) },
+    uDeep: { value: new THREE.Color(0x05607e) },
+    uShallow: { value: new THREE.Color(0x1fb3c9) },
     uIce: { value: new THREE.Color(0xe8f7ff) },
   };
   const water = new THREE.Mesh(
@@ -47,17 +47,19 @@ export function buildRiver(parent: THREE.Object3D, b: StaticBatcher, M: Mats) {
           vec3 col = mix(uShallow, uDeep, smoothstep(0.0, 0.45, edge) * 0.85);
           col += (r1 - 0.5) * 0.18 + (r2 - 0.5) * 0.10;
           // glints
-          float gl = smoothstep(0.78, 0.92, r2) * 0.55;
+          float gl = smoothstep(0.74, 0.9, fbm(p * vec2(1.2, 3.0) + vec2(uTime * 0.6, uTime * 0.1))) * 0.5;
           col += vec3(gl);
           // ice sheets (frozen patches)
           float iceN = fbm(p * 0.55 + vec2(3.1, 7.7));
-          float ice = smoothstep(0.56, 0.62, iceN);
+          float ice = smoothstep(0.6, 0.66, iceN) * 0.8;
           col = mix(col, uIce * (0.86 + r1 * 0.2), ice * 0.82);
           // foam along the banks
           float foamN = fbm(p * vec2(3.0, 6.0) + vec2(flow * 2.0, 0.0));
           float foam = smoothstep(0.16 + foamN * 0.14, 0.04, edge);
           col = mix(col, vec3(0.96, 0.99, 1.0), foam);
-          float alpha = mix(0.82, 0.97, max(ice, foam));
+          vec3 V = normalize(cameraPosition - vW); float fres = pow(1.0 - clamp(V.y, 0.0, 1.0), 3.0);
+          col = mix(col, vec3(0.85, 0.95, 1.0), fres * 0.35);
+          float alpha = mix(0.86, 0.98, max(ice, foam));
           gl_FragColor = vec4(col, alpha);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -78,14 +80,14 @@ export function buildRiver(parent: THREE.Object3D, b: StaticBatcher, M: Mats) {
   }
   // ice floes
   const r = mulberry32(77);
-  const floeGeo = new THREE.IcosahedronGeometry(0.5, 0);
-  const floes = new THREE.InstancedMesh(floeGeo, M.ice, 18);
+  const floeGeo = new THREE.CylinderGeometry(0.5, 0.56, 0.16, 7);
+  const floes = new THREE.InstancedMesh(floeGeo, M.ice, 12);
   const m4 = new THREE.Matrix4();
   for (let i = 0; i < floes.count; i++) {
     let x: number;
-    do { x = (r() - 0.5) * 2 * 14.5; } while (Math.abs(Math.abs(x) - 5.5) < 1.9); // keep clear of bridges
+    do { x = (r() - 0.5) * 2 * 8.8; } while (Math.abs(Math.abs(x) - 5.5) < 2.0); // keep clear of bridges
     const s = 0.35 + r() * 0.55;
-    m4.copy(mat(x, RIVER.waterY + 0.02, (r() - 0.5) * 1.3, 0, r() * 6, 0, s * (1 + r() * 0.6), s * 0.32, s));
+    m4.copy(mat(x, RIVER.waterY + 0.01, (r() - 0.5) * 2.0, 0, r() * 6, 0, s * (1 + r() * 0.6), 1, s));
     floes.setMatrixAt(i, m4);
   }
   floes.castShadow = false;

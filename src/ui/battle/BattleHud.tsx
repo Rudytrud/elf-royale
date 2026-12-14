@@ -17,7 +17,7 @@ interface Props {
   onPlayAgain: () => void;
 }
 
-const fmt = (s: number) => { const t = Math.max(0, Math.ceil(s)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+const fmt = (s: number) => { const t = Math.max(0, Math.round(s)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 
 export function BattleHud({ ctl, aiLabel, demo, onPlayAgain }: Props) {
   const [snap, setSnap] = useState<HudSnapshot>(() => ctl.snapshot());
@@ -174,7 +174,7 @@ export function BattleHud({ ctl, aiLabel, demo, onPlayAgain }: Props) {
   const x2 = s.phase === 'double' || s.phase === 'overtime';
 
   return (
-    <div className={`er-hud${drag ? ' dragging' : ''}`}>
+    <div className={`er-hud${drag ? ' dragging' : ''}${result ? ' ended' : ''}`}>
       <div className="er-top">
         <Link to="/" className="er-crest" aria-label="Elf Royale home"><LogoCrest width={150} /></Link>
         <div className="er-top-right">
@@ -183,17 +183,21 @@ export function BattleHud({ ctl, aiLabel, demo, onPlayAgain }: Props) {
             <span className="val">{fmt(s.timeLeft)}</span>
             {x2 && <span className="x2">x2 Spirit</span>}
           </div>
+          <div className="er-top-row">
+          <div className="er-crowns" aria-label={`Crowns: you ${s.crowns[0]}, enemy ${s.crowns[1]}`}>
+            <div className="er-crownbox ally" title="Your crowns"><span className="who">{demo ? 'Blue' : 'You'}</span><CrownIcon /><b>{s.crowns[0]}</b></div>
+            <div className="er-crownbox enemy" title="Enemy crowns"><span className="who">{demo ? 'Red' : 'Enemy'}</span><CrownIcon /><b>{s.crowns[1]}</b></div>
+          </div>
           <button className="er-iconbtn" onClick={togglePause} aria-label="Pause and settings"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2" /><rect x="14" y="5" width="4" height="14" rx="1.2" /></svg></button>
+          </div>
         </div>
-      </div>
-      <div className="er-crowns" aria-label={`Crowns: you ${s.crowns[0]}, opponent ${s.crowns[1]}`}>
-        <div className="er-crownbox enemy"><span className="who">{demo ? 'AI' : aiLabel}</span><CrownIcon /><b>{s.crowns[1]}</b></div>
-        <div className="er-crownbox ally"><b>{s.crowns[0]}</b><CrownIcon /><span className="who">{demo ? 'AI' : 'You'}</span></div>
       </div>
       {demo && <div className="er-demo-tag">Demo · AI vs AI</div>}
 
       {toast && <div key={toast.id} className="er-toast" role="status">{toast.text}</div>}
       {emote && <div key={emote.id} className="er-emote" aria-live="polite">{emote.text}</div>}
+
+      <div className="er-tray" onContextMenu={(e) => e.preventDefault()}>
       <div className="er-chat">
         {chatOpen && (
           <div className="er-chat-menu" role="menu" aria-label="Emotes">
@@ -207,10 +211,8 @@ export function BattleHud({ ctl, aiLabel, demo, onPlayAgain }: Props) {
           <svg viewBox="0 0 32 28" width="30" height="26" aria-hidden><path d="M4 3h24a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H14l-7 5v-5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" fill="#fff" stroke="#12204a" strokeWidth="2.4" strokeLinejoin="round" /><circle cx="10" cy="12" r="2.2" fill="#12204a" /><circle cx="16" cy="12" r="2.2" fill="#12204a" /><circle cx="22" cy="12" r="2.2" fill="#12204a" /></svg>
         </button>
       </div>
-
-      <div className="er-tray" onContextMenu={(e) => e.preventDefault()}>
         <div className="er-tray-cards">
-          <NextCard config={ctl.configOf(s.next)} cost={s.nextCost} />
+          <NextCard config={ctl.configOf(s.next)} cost={s.nextCost} spirit={s.spirit} />
           {s.hand.map((id, i) => (
             <BattleCard key={i + ':' + id} index={i} config={ctl.configOf(id)} cost={s.costs[i]} spirit={s.spirit} selected={selected === i} shake={shake === i} onPointerDown={onCardDown} />
           ))}
@@ -246,7 +248,8 @@ export function BattleHud({ ctl, aiLabel, demo, onPlayAgain }: Props) {
         </div>
       )}
 
-      {result && <ResultScreen r={result} demo={demo} onPlayAgain={onPlayAgain} />}
+      <div className="er-bough tl" aria-hidden /><div className="er-bough tr" aria-hidden />
+      {result && <ResultScreen r={result} demo={demo} onPlayAgain={onPlayAgain} stats={{ towers: ctl.state.towers.filter((t) => t.team === 1 && t.destroyedTick >= 0).length, enemyTowers: ctl.state.towers.filter((t) => t.team === 0 && t.destroyedTick >= 0).length, time: result.durationTicks / 20, spirit: Math.round(ctl.state.players[0].spiritSpent) }} />}
     </div>
   );
 }
@@ -261,28 +264,34 @@ function CrownIcon({ lit = true, big = false }: { lit?: boolean; big?: boolean }
   );
 }
 
-function ResultScreen({ r, demo, onPlayAgain }: { r: MatchResult; demo: boolean; onPlayAgain: () => void }) {
+function ResultScreen({ r, demo, onPlayAgain, stats }: { r: MatchResult; demo: boolean; onPlayAgain: () => void; stats: { towers: number; enemyTowers: number; time: number; spirit: number } }) {
   const outcome = r.winner === null ? 'draw' : r.winner === 0 ? 'win' : 'loss';
   useEffect(() => { audio.play(outcome === 'loss' ? 'defeat' : 'victory'); }, [outcome]);
-  const title = outcome === 'win' ? 'Victory!' : outcome === 'loss' ? 'Defeat' : 'Draw';
+  const title = demo ? (outcome === 'win' ? 'Blue Wins!' : outcome === 'loss' ? 'Red Wins!' : 'Draw') : outcome === 'win' ? 'Victory!' : outcome === 'loss' ? 'Defeat' : 'Draw';
   const reason: Record<string, string> = { castle: 'Castle destroyed', crowns: 'More crowns at the final whistle', overtime_tower: 'First tower in overtime', tiebreak_hp: 'Tiebreak: lowest tower health', draw: 'Even match' };
   return (
     <div className="er-modal-wrap result" role="dialog" aria-modal="true" aria-label={title}>
       {outcome === 'win' && (
         <div className="er-confetti" aria-hidden>
-          {Array.from({ length: 44 }, (_, i) => (
+          {Array.from({ length: 48 }, (_, i) => (
             <i key={i} style={{ left: `${(i * 37) % 100}%`, background: ['#ffd34a', '#e8463f', '#45c25a', '#7fc0ff', '#ffffff'][i % 5], animationDuration: `${2.4 + ((i * 7) % 10) / 6}s`, animationDelay: `${-((i * 13) % 20) / 8}s` }} />
           ))}
         </div>
       )}
       <div className={`er-result ${outcome}`}>
+        {(outcome !== 'loss' || demo) && <div className="er-burst-clip" aria-hidden><div className="er-burst" /></div>}
         <h1>{title}</h1>
         <p className="why">{reason[r.reason] ?? ''}</p>
         <div className="er-result-crowns">
-          <div className="side"><span className="who">{demo ? 'Blue AI' : 'You'}</span><div>{[0, 1, 2].map((i) => <CrownIcon key={i} big lit={i < r.crowns[0]} />)}</div></div>
+          <div className="side"><span className="who">{demo ? 'Blue AI' : 'You'}</span><div>{[0, 1, 2].map((i) => <span key={i} className="pop" style={{ animationDelay: `${0.35 + i * 0.22}s` }}><CrownIcon big lit={i < r.crowns[0]} /></span>)}</div></div>
           <span className="vs">vs</span>
-          <div className="side"><span className="who">{demo ? 'Red AI' : 'AI'}</span><div>{[0, 1, 2].map((i) => <CrownIcon key={i} big lit={i < r.crowns[1]} />)}</div></div>
+          <div className="side"><span className="who">{demo ? 'Red AI' : 'AI'}</span><div>{[0, 1, 2].map((i) => <span key={i} className="pop" style={{ animationDelay: `${0.35 + i * 0.22}s` }}><CrownIcon big lit={i < r.crowns[1]} /></span>)}</div></div>
         </div>
+        <dl className="er-result-stats">
+          <div><dt>Towers destroyed</dt><dd>{stats.towers}</dd></div>
+          <div><dt>Match time</dt><dd>{fmt(stats.time)}</dd></div>
+          <div><dt>{demo ? 'Blue Spirit spent' : 'Spirit spent'}</dt><dd>{stats.spirit}</dd></div>
+        </dl>
         <div className="er-modal-btns">
           <button className="er-btn green" onClick={() => { audio.play('click'); onPlayAgain(); }}><Icon name="cycle" size={18} /> Play Again</button>
           <Link className="er-btn navy" to="/" onClick={() => audio.play('click')}>Home</Link>

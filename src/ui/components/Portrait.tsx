@@ -20,7 +20,7 @@ export function Portrait({ entry, className = '', eager, breakout }: { entry: Ro
       <span className="portrait__bg" aria-hidden="true" />
       {url
         ? <span className="portrait__clip"><img src={url} alt="" loading={eager ? 'eager' : 'lazy'} draggable={false} /></span>
-        : <span className="portrait__emblem" aria-hidden="true"><Icon name={CLASS_ICON[cls]} size={48} /></span>}
+        : <span className="portrait__wait" aria-hidden="true"><Icon name={CLASS_ICON[cls]} size={48} /></span>}
     </div>
   );
 }

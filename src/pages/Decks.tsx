@@ -5,6 +5,7 @@ import { GoldTitle, Panel, CandyButton, ClassChip, SpiritDrop, StatRow, Badge, E
 import { Icon, CLASS_ICON } from '../ui/components/Icon';
 import { Portrait } from '../ui/components/Portrait';
 import { CharacterTile } from '../ui/components/CharacterTile';
+import { ScrollRow } from '../ui/components/ScrollRow';
 import { toast } from '../ui/components/Toast';
 import { useRosterSafe } from '../ui/data/sources';
 import { useDecks, DECK_SIZE, HAND_SIZE, isComplete, type Deck } from '../ui/data/decks';
@@ -76,6 +77,36 @@ function DeckList({ decks, activeId, dirty, onPick, onCreate }: { decks: Deck[];
       </ul>
       <p className="dk-decks__note">Decks are saved on this device. No wallet needed.</p>
     </Panel>
+  );
+}
+
+function MobileDeckBar({ activeId, onPick, onCreate, onRename }: { activeId: string; onPick: (id: string) => void; onCreate: () => void; onRename: () => void }) {
+  const { decks, duplicate, remove } = useDecks();
+  const [confirm, setConfirm] = useState(false);
+  const cur = decks.find((d) => d.id === activeId);
+  return (
+    <div className="dk-mbar">
+      <label className="field dk-mbar__pick">
+        <span className="sr-only">Choose deck</span>
+        <Icon name="crown" size={18} />
+        <select className="select" value={activeId} onChange={(e) => onPick(e.target.value)}>
+          {decks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        </select>
+      </label>
+      {confirm ? (
+        <span className="dk-mbar__confirm" role="alert">
+          <button type="button" className="candy candy--red candy--sm" onClick={() => { remove(activeId); setConfirm(false); toast(`Deleted ${cur?.name ?? 'deck'}`, 'info'); }}><span>Delete</span></button>
+          <button type="button" className="candy candy--navy candy--sm" onClick={() => setConfirm(false)}><span>Keep</span></button>
+        </span>
+      ) : (
+        <span className="dk-mbar__tools">
+          <button type="button" className="mini-btn" aria-label="Rename deck" onClick={onRename}><Icon name="pencil" size={15} /></button>
+          <button type="button" className="mini-btn" aria-label="New deck" onClick={onCreate}><Icon name="plus" size={16} /></button>
+          <button type="button" className="mini-btn" aria-label="Copy deck" onClick={() => { duplicate(activeId); toast('Deck copied'); }}><Icon name="duplicate" size={15} /></button>
+          <button type="button" className="mini-btn" aria-label="Delete deck" onClick={() => setConfirm(true)}><Icon name="trash" size={15} /></button>
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -161,12 +192,13 @@ export default function Decks() {
     <SiteShell className="page-decks">
       <header className="page-head">
         <GoldTitle icon="swords">Deck Builder</GoldTitle>
-        <p>Build your battle lineup, configure your rotation, and dominate the arena.</p>
+        <p>Pick eight characters and set your battle rotation.</p>
       </header>
       <div className="dk">
         <DeckList decks={store.decks} activeId={saved.id} dirty={dirty} onPick={pick} onCreate={() => { if (dirty) { toast('Save or reset your changes first.', 'info'); return; } store.create(); toast('New deck created. Add 8 characters.'); }} />
 
         <Panel className="dk-main">
+          <MobileDeckBar activeId={saved.id} onPick={pick} onRename={() => setEditing(true)} onCreate={() => { if (dirty) { toast('Save or reset your changes first.', 'info'); return; } store.create(); toast('New deck created. Add 8 characters.'); }} />
           {pending && (
             <div className="dk-banner" role="alert">
               <span>Unsaved changes in “{name}”.</span>
@@ -184,11 +216,7 @@ export default function Decks() {
             ) : (
               <button type="button" className="dk-name" onClick={() => setEditing(true)} aria-label={`Rename deck ${name}`}><span>{name}</span><Icon name="pencil" size={22} /></button>
             )}
-            <div className={`dk-valid ${err ? 'is-warn' : dirty ? 'is-dirty' : 'is-ok'}`} role="status">
-            <Icon name={err ? 'info' : dirty ? 'save' : 'check'} size={18} />
-            <span>{err ?? (dirty ? 'Deck is ready. Save it to use it in battle.' : 'Deck is ready for battle.')}</span>
-          </div>
-            <span className="dk-avg"><Icon name="drop" size={22} className="dk-avg__drop" /><span>Avg. Spirit Cost: <b className="num">{avg ? avg.toFixed(1) : '0.0'}</b></span></span>
+            <span className="dk-avg"><Icon name="drop" size={22} className="dk-avg__drop" /><span><span className="dk-avg__long">Avg. Spirit Cost: </span><span className="dk-avg__short">Avg </span><b className="num">{avg ? avg.toFixed(1) : '0.0'}</b></span></span>
           </div>
 
           <ol className="dk-slots" aria-label="Deck cards, in rotation order">
@@ -218,6 +246,10 @@ export default function Decks() {
               );
             })}
           </ol>
+          <div className={`dk-valid ${err ? 'is-warn' : dirty ? 'is-dirty' : 'is-ok'}`} role="status">
+            <Icon name={err ? 'info' : dirty ? 'save' : 'check'} size={18} />
+            <span>{err ?? (dirty ? 'Deck is ready. Save it to use it in battle.' : 'Deck is ready for battle.')}</span>
+          </div>
 
           <section className="dk-rot inset" aria-labelledby="rot-title">
             <h3 id="rot-title" className="dk-rot__title">Battle Rotation <span>(Active in Battle)</span></h3>
@@ -226,8 +258,8 @@ export default function Decks() {
               <div className="dk-rot__hand">
                 {draft.slice(0, HAND_SIZE).map((id, i) => { const e = id ? byId.get(id) : undefined; return e ? <CharacterTile key={i} entry={e} nameless selected size="sm" onClick={() => setSelId(id!)} /> : <div key={i} className="dk-empty dk-empty--sm" aria-label="Empty"><Icon name="plus" size={18} /></div>; })}
                 <div className="dk-rot__next">
+                  {draft[HAND_SIZE] && byId.get(draft[HAND_SIZE]!) ? <CharacterTile entry={byId.get(draft[HAND_SIZE]!)!} nameless size="sm" onClick={() => setSelId(draft[HAND_SIZE]!)} /> : <div className="dk-empty dk-empty--sm"><Icon name="plus" size={18} /></div>}
                   <span className="dk-rot__nextk">Next</span>
-                  {draft[HAND_SIZE] && byId.get(draft[HAND_SIZE]!) ? <CharacterTile entry={byId.get(draft[HAND_SIZE]!)!} nameless size="sm" dim onClick={() => setSelId(draft[HAND_SIZE]!)} /> : <div className="dk-empty dk-empty--sm"><Icon name="plus" size={18} /></div>}
                 </div>
               </div>
               <div className="dk-rot__text">
@@ -238,6 +270,22 @@ export default function Decks() {
             </div>
           </section>
 
+          <div className="dk-actions">
+            <CandyButton tone="navy" size="lg" icon="reset" onClick={() => { setDraft(saved.cards); setName(saved.name); setSlotSel(null); toast('Changes reset', 'info'); }} disabled={!dirty}>Reset Deck</CandyButton>
+            {!dirty && name === saved.name
+              ? <button type="button" className="candy candy--green candy--lg is-saved" disabled><Icon name="check" size={24} /><span>Saved</span></button>
+              : <CandyButton tone="green" size="lg" icon="save" onClick={doSave}>Save Deck</CandyButton>}
+            {saveAs === null
+              ? <CandyButton tone="navy" size="lg" icon="duplicate" onClick={() => setSaveAs(`${name} 2`.slice(0, 24))}>Save As…</CandyButton>
+              : (
+                <form className="dk-saveas" onSubmit={(e) => { e.preventDefault(); const n = saveAs.trim(); if (!n) return; store.create(n, draft); setSaveAs(null); toast(`Saved as ${n}`); }}>
+                  <label className="sr-only" htmlFor="save-as">New deck name</label>
+                  <input id="save-as" className="input" value={saveAs} maxLength={24} autoFocus onChange={(e) => setSaveAs(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setSaveAs(null); }} />
+                  <button type="submit" className="candy candy--green candy--md"><Icon name="check" size={18} /><span>Save</span></button>
+                  <button type="button" className="icon-btn" aria-label="Cancel save as" onClick={() => setSaveAs(null)}><Icon name="close" size={18} /></button>
+                </form>
+              )}
+          </div>
 
           <div className="dk-filter">
             <div className="dk-filter__top">
@@ -248,10 +296,10 @@ export default function Decks() {
                 <input className="input" type="search" placeholder="Search characters…" value={q} onChange={(e) => setQ(e.target.value)} />
               </label>
             </div>
-            <div className="dk-filter__pills" role="tablist" aria-label="Filter by class">
+            <ScrollRow className="dk-filter__pills" label="Filter by class">
               <button type="button" role="tab" aria-selected={cls === 'all'} className={`pill ${cls === 'all' ? 'is-active' : ''}`} onClick={() => setCls('all')}><Icon name="grid" size={18} /><span>All Characters</span></button>
               {classes.map((c) => <button key={c} type="button" role="tab" aria-selected={cls === c} className={`pill ${cls === c ? 'is-active' : ''}`} onClick={() => setCls(c)}><Icon name={CLASS_ICON[c]} size={18} /><span>{CLASS_LABEL[c]}</span></button>)}
-            </div>
+            </ScrollRow>
           </div>
           {collection.length ? (
             <div className="dk-coll" aria-label="Collection">
@@ -270,20 +318,6 @@ export default function Decks() {
             </div>
           ) : <EmptyState icon="search" title="No characters match">Try another name or class.</EmptyState>}
 
-          <div className="dk-actions">
-            <CandyButton tone="navy" size="lg" icon="reset" onClick={() => { setDraft(saved.cards); setName(saved.name); setSlotSel(null); toast('Changes reset', 'info'); }} disabled={!dirty}>Reset Deck</CandyButton>
-            <CandyButton tone="green" size="lg" icon="save" onClick={doSave} disabled={!dirty && name === saved.name}>Save Deck</CandyButton>
-            {saveAs === null
-              ? <CandyButton tone="navy" size="lg" icon="duplicate" onClick={() => setSaveAs(`${name} 2`.slice(0, 24))}>Save As…</CandyButton>
-              : (
-                <form className="dk-saveas" onSubmit={(e) => { e.preventDefault(); const n = saveAs.trim(); if (!n) return; store.create(n, draft); setSaveAs(null); toast(`Saved as ${n}`); }}>
-                  <label className="sr-only" htmlFor="save-as">New deck name</label>
-                  <input id="save-as" className="input" value={saveAs} maxLength={24} autoFocus onChange={(e) => setSaveAs(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setSaveAs(null); }} />
-                  <button type="submit" className="candy candy--green candy--md"><Icon name="check" size={18} /><span>Save</span></button>
-                  <button type="button" className="icon-btn" aria-label="Cancel save as" onClick={() => setSaveAs(null)}><Icon name="close" size={18} /></button>
-                </form>
-              )}
-          </div>
         </Panel>
 
         <Detail entry={sel} inDeck={!!selId && draft.includes(selId)} full={full} slotSelected={slotSel !== null}

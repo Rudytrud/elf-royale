@@ -294,7 +294,8 @@ export function buildFallbackCharacter(config: CharacterConfig): CharacterRig {
       }
       L.extra?.(t, moving);
     },
-    setTeamTint(team: Team | number) {
+    setTeamTint(team: Team | number | null) {
+      if (team === null) return;
       if (L.belt) L.belt.material = m(team === 0 ? 0x2f6fd8 : 0xc4241f, 0.5);
     },
     dispose() { root.removeFromParent(); },

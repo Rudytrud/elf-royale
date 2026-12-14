@@ -8,13 +8,22 @@ import type { CharacterRig } from '../data/factory';
 
 // [id, x, z, height, yaw]
 const SLOTS: [string, number, number, number, number][] = [
-  ['starter:snowman', -3.45, -0.25, 1.45, 0.45],
-  ['starter:nutcracker', -2.45, -0.5, 1.75, 0.35],
-  ['starter:gingerbread-archer', -1.4, 0.15, 1.3, 0.25],
-  ['starter:royal-elf', 0, 0.7, 2.6, 0],
-  ['starter:santa-king', 1.45, -0.9, 1.75, -0.25],
-  ['starter:reindeer-rider', 2.55, -0.35, 1.75, -0.35],
-  ['starter:krampus', 3.5, -0.6, 1.85, -0.6],
+  ['starter:snowman', -3.7, -0.7, 1.4, 0.5],
+  ['starter:nutcracker', -2.7, -0.15, 1.7, 0.4],
+  ['starter:gingerbread-archer', -1.65, 0.35, 1.25, 0.3],
+  ['starter:royal-elf', 0, 0.85, 2.1, 0.05],
+  ['starter:santa-king', 1.6, 0.3, 1.7, -0.3],
+  ['starter:the-grump', 2.6, -0.25, 1.3, -0.35],
+  ['starter:reindeer-rider', 3.55, -0.85, 1.65, -0.55],
+  ['starter:krampus', 4.5, -1.5, 1.75, 0.2],
+];
+// Phones: large hero Elf flanked by four characters (r6 composition).
+const MOBILE_SLOTS: [string, number, number, number, number][] = [
+  ['starter:nutcracker', -2.0, -0.4, 1.6, 0.45],
+  ['starter:gingerbread-archer', -1.15, 0.15, 1.2, 0.3],
+  ['starter:royal-elf', 0, 0.8, 2.45, 0.05],
+  ['starter:santa-king', 1.2, 0.15, 1.6, -0.3],
+  ['starter:reindeer-rider', 2.05, -0.45, 1.55, -0.5],
 ];
 
 export default function HomeLineup({ roster, onFail, onReady }: { roster: RosterEntry[]; onFail: () => void; onReady?: () => void }) {
@@ -28,9 +37,10 @@ export default function HomeLineup({ roster, onFail, onReady }: { roster: Roster
     const scene = new THREE.Scene();
     const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
     const lit = stageLighting(scene, renderer);
+    const back = new THREE.DirectionalLight(0x9fd4ff, 2.4); back.position.set(0, 4, -6); scene.add(back);
     const warm = new THREE.PointLight(0xffb060, 6, 9, 1.6); warm.position.set(0, 2.2, 2.5); scene.add(warm);
 
-    const wall = snowyWall(24, 2.6, 1.6); wall.position.set(0, 0, -0.1); scene.add(wall);
+    const wall = snowyWall(24, 2.6, 3.0); wall.position.set(0, 0, -0.55); scene.add(wall);
     // banners on the wall's back edge, waving above the lineup
     const flags = [wavingFlag(), wavingFlag()];
     flags[0].group.position.set(-3.1, 0, -1.4); flags[1].group.position.set(3.0, 0, -1.4);
@@ -45,15 +55,15 @@ export default function HomeLineup({ roster, onFail, onReady }: { roster: Roster
       // hero first so the focal point appears earliest
       const narrowAtMount = window.innerWidth <= 1100;
       // phones: the five central characters, spaced wider, read better than seven tiny ones
-      const slots = narrowAtMount ? SLOTS.filter(([id]) => id !== 'starter:snowman' && id !== 'starter:krampus').map(([id, x, z, h, yaw]) => [id, x * 1.2, z, id === 'starter:royal-elf' ? h * 1.25 : h, yaw] as typeof SLOTS[number]) : SLOTS;
+      const slots = narrowAtMount ? MOBILE_SLOTS : SLOTS;
       const order = [...slots].sort((a, b) => (a[0] === 'starter:royal-elf' ? -1 : b[0] === 'starter:royal-elf' ? 1 : 0));
       await lit;
       for (const [id, x, z, h, yaw] of order) {
         const entry = byId.get(id); if (!entry || dead) continue;
         const rig = await buildRig(entry.config); if (dead) { rig.dispose?.(); return; }
         const holder = new THREE.Group();
-        holder.add(rig.root); normalize(rig.root, h);
-        holder.position.set(x * 0.83, 0.1, z); holder.rotation.y = yaw;
+        holder.add(rig.root); normalize(rig.root, h * 1.15);
+        holder.position.set(narrowAtMount ? x : x * 0.95, 0.1, z); holder.rotation.y = yaw;
         holder.add(blobShadow(h * 0.34));
         if (id === 'starter:royal-elf') holder.add(groundGlow(1.1, 0.7));
         scene.add(holder);
@@ -67,7 +77,7 @@ export default function HomeLineup({ roster, onFail, onReady }: { roster: Roster
       renderer.setSize(w, h, false); cam.aspect = w / h;
       // keep the whole lineup in frame on narrow screens
       const narrow = window.innerWidth <= 1100;
-      cam.fov = narrow ? 32 : 30;
+      cam.fov = narrow ? 34 : 30;
       // desktop: the canvas spans the whole hero; shift the lineup into the left ~60%
       if (narrow) cam.clearViewOffset(); else cam.setViewOffset(w, h, w * 0.2, 0, w, h);
       cam.updateProjectionMatrix();
@@ -79,8 +89,8 @@ export default function HomeLineup({ roster, onFail, onReady }: { roster: Roster
       t += dt;
       const narrow = window.innerWidth <= 1100;
       const dx = reduce ? 0 : Math.sin(t * 0.18) * 0.4, dy = reduce ? 0 : Math.sin(t * 0.13) * 0.12;
-      cam.position.set(dx * 0.6, (narrow ? 1.5 : 1.95) + dy, narrow ? 8.4 : 11.6);
-      cam.lookAt(dx * 0.2, narrow ? 1.25 : 1.25, 0);
+      cam.position.set(dx * (narrow ? 0.2 : 0.6), (narrow ? 1.7 : 2.0) + dy, narrow ? 6.6 : 13.4);
+      cam.lookAt(dx * 0.2, narrow ? 1.15 : 1.35, 0);
       for (const r of rigs) {
         r.rig.update?.(dt);
         const k = Math.min(1, (t - r.born) / 0.45); const s = 0.85 + 0.15 * (1 - Math.pow(1 - k, 3));

@@ -37,6 +37,7 @@ export function LogoCrest({ width = 220, className, title = 'Elf Royale' }: { wi
         <linearGradient id={id('green')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2f9a45" /><stop offset="1" stopColor="#135a24" /></linearGradient>
         <linearGradient id={id('snow')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffffff" /><stop offset="1" stopColor="#c7d6f2" /></linearGradient>
         <radialGradient id={id('gem')} cx=".4" cy=".35"><stop offset="0" stopColor="#ff8a7a" /><stop offset=".5" stopColor="#d41f1a" /><stop offset="1" stopColor="#6e0806" /></radialGradient>
+        <linearGradient id={id('hi')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".75" /><stop offset=".42" stopColor="#fff" stopOpacity=".12" /><stop offset=".5" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity=".18" /></linearGradient>
         <filter id={id('ds')} x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="4" stdDeviation="3" floodColor="#1a0a02" floodOpacity=".55" /></filter>
       </defs>
       <title>{title}</title>
@@ -53,7 +54,8 @@ export function LogoCrest({ width = 220, className, title = 'Elf Royale' }: { wi
         </g>
         {/* ribbon main */}
         <path d="M34 120 C100 104 200 104 266 120 L262 184 C200 170 100 170 38 184Z" fill={url('red')} stroke={url('rim')} strokeWidth="7" strokeLinejoin="round" />
-        <path d="M46 130 C104 117 196 117 254 130" fill="none" stroke="#ff9a7a" strokeOpacity=".35" strokeWidth="3" />
+        <path d="M46 130 C104 117 196 117 254 130" fill="none" stroke="#ffb59a" strokeOpacity=".55" strokeWidth="3" />
+        <path d="M44 176 C104 163 196 163 256 176" fill="none" stroke="#3a0705" strokeOpacity=".55" strokeWidth="3" />
         {snow('M40 121 C60 108 78 116 92 112 C110 106 124 112 140 108 C126 118 112 116 96 120 C80 124 62 118 46 128Z')}
         {snow('M260 121 C240 108 222 116 208 112 C190 106 176 112 160 108 C174 118 188 116 204 120 C220 124 238 118 254 128Z')}
         {/* wooden board */}
@@ -73,9 +75,12 @@ export function LogoCrest({ width = 220, className, title = 'Elf Royale' }: { wi
         {/* ELF */}
         <text x="150" y="121" textAnchor="middle" fontFamily="'Lilita One', system-ui" fontSize="68" letterSpacing="3" fill="#2e1606" transform="translate(0 4)">ELF</text>
         <text x="150" y="121" textAnchor="middle" fontFamily="'Lilita One', system-ui" fontSize="68" letterSpacing="3" fill={url('cream')} stroke="#3a1d08" strokeWidth="4" paintOrder="stroke" strokeLinejoin="round">ELF</text>
+        <text x="150" y="121" textAnchor="middle" fontFamily="'Lilita One', system-ui" fontSize="68" letterSpacing="3" fill={url('hi')}>ELF</text>
         {/* ROYALE */}
         <text x="150" y="171" textAnchor="middle" fontFamily="'Lilita One', system-ui" fontSize="50" letterSpacing="1" fill="#3a1503" transform="translate(0 5)">ROYALE</text>
         <text x="150" y="171" textAnchor="middle" fontFamily="'Lilita One', system-ui" fontSize="50" letterSpacing="1" fill={url('gold')} stroke="#3a1503" strokeWidth="5" paintOrder="stroke" strokeLinejoin="round">ROYALE</text>
+        <text x="150" y="171" textAnchor="middle" fontFamily="'Lilita One', system-ui" fontSize="50" letterSpacing="1" fill={url('hi')}>ROYALE</text>
+        <text x="150" y="169.5" textAnchor="middle" fontFamily="'Lilita One', system-ui" fontSize="50" letterSpacing="1" fill="none" stroke="#fff6cc" strokeOpacity=".55" strokeWidth="1">ROYALE</text>
         {holly(30, 150, false)}{holly(270, 150, true)}
       </g>
     </svg>

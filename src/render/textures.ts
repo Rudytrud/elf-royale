@@ -80,70 +80,62 @@ function cached<T>(key: string, make: () => T): T {
 export interface FloorOpts { cols: number; rows: number; px: number; lanes: { x0: number; x1: number; y0: number; y1: number }[]; riverY0: number; riverY1: number }
 
 /**
- * The battlefield floor: rounded cobblestones (jittered Voronoi cells) in light grey-blue stone with
- * darker grout + baked AO, lanes a shade lighter, snow drifting in from the edges and river banks.
+ * The battlefield floor: large pale lavender-grey flagstones (one per tile, some merged 2x1),
+ * subtle light grout, per-stone tint variation; lanes a touch warmer/darker; snow drifts by mask.
  * Canvas y=0 corresponds to sim y = rows (top / enemy side).
  */
 export function floorTextures(o: FloorOpts) {
   return cached('floor', () => {
     const W = o.cols * o.px, H = o.rows * o.px;
-    const cell = o.px * 0.55; // cobble size ~half a tile
-    const gw = Math.ceil(W / cell) + 2, gh = Math.ceil(H / cell) + 2;
     const rnd = mulberry32(1337);
-    const px = new Float32Array(gw * gh), py = new Float32Array(gw * gh), tone = new Float32Array(gw * gh), warmA = new Float32Array(gw * gh);
-    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
-      const k = j * gw + i;
-      px[k] = (i - 1 + 0.5 + (rnd() - 0.5) * 0.7) * cell;
-      py[k] = (j - 1 + 0.5 + (rnd() - 0.5) * 0.7) * cell;
-      tone[k] = (rnd() - 0.5) * 0.12;
-      warmA[k] = (rnd() - 0.5) * 0.05;
-    }
-    const inLane = (sx: number, sy: number) => o.lanes.some((l) => sx >= l.x0 && sx <= l.x1 && sy >= l.y0 && sy <= l.y1);
     const fbm = fbmFactory(7, 32);
     const snowN = fbmFactory(99, 32);
     const height = new Float32Array(W * H);
     const img = new Uint8ClampedArray(W * H * 4);
-    const grout = 2.2, bevel = 7;
-    for (let y = 0; y < H; y++) {
-      const cj = Math.floor(y / cell) + 1;
-      for (let x = 0; x < W; x++) {
-        const ci = Math.floor(x / cell) + 1;
-        let f1 = 1e9, f2 = 1e9, best = 0;
-        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-          const k = (cj + dj) * gw + (ci + di);
-          if (k < 0 || k >= px.length) continue;
-          const d = Math.hypot(x - px[k], y - py[k]);
-          if (d < f1) { f2 = f1; f1 = d; best = k; } else if (d < f2) f2 = d;
-        }
-        const edge = (f2 - f1) * 0.5;
-        const i = y * W + x;
-        const n = fbm(x / 20, y / 20);
-        let hgt: number;
-        if (edge < grout) hgt = 0.05;
-        else if (edge < grout + bevel) hgt = 0.05 + Math.sin(((edge - grout) / bevel) * Math.PI / 2) * 0.8;
-        else hgt = 0.85 + Math.min(0.1, (edge - grout - bevel) * 0.01);
-        hgt += (n - 0.5) * 0.18;
-        const sx = x / o.px, sy = o.rows - y / o.px;
+    const inLane = (sx: number, sy: number) => o.lanes.some((l) => sx >= l.x0 && sx <= l.x1 && sy >= l.y0 && sy <= l.y1);
+    // stone layout: rows of 1x1 tiles with random horizontal 2x1 merges
+    const used = new Uint8Array(o.cols * o.rows);
+    const stones: { x0: number; y0: number; w: number; h: number; tone: number; warm: number }[] = [];
+    for (let ty = 0; ty < o.rows; ty++) for (let tx = 0; tx < o.cols; tx++) {
+      if (used[ty * o.cols + tx]) continue;
+      const wide = tx + 1 < o.cols && !used[ty * o.cols + tx + 1] && rnd() < 0.28;
+      const tall = !wide && ty + 1 < o.rows && rnd() < 0.12;
+      const w = wide ? 2 : 1, h = tall ? 2 : 1;
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) used[(ty + j) * o.cols + tx + i] = 1;
+      stones.push({ x0: tx * o.px, y0: ty * o.px, w: w * o.px, h: h * o.px, tone: (rnd() - 0.5) * 0.13, warm: (rnd() - 0.5) * 0.03 });
+    }
+    const grout = 1.6, bevel = 5;
+    for (const st of stones) {
+      const tilt = (rnd() - 0.5) * 0.12;
+      for (let y = 0; y < st.h; y++) for (let x = 0; x < st.w; x++) {
+        const px = st.x0 + x, py = st.y0 + y;
+        if (px >= W || py >= H) continue;
+        const ex = Math.min(x, st.w - 1 - x), ey = Math.min(y, st.h - 1 - y);
+        let e = Math.min(ex, ey);
+        const cr = 6;
+        if (ex < cr && ey < cr) e = cr - Math.hypot(cr - ex, cr - ey);
+        const i = py * W + px;
+        const n = fbm(px / 30, py / 30);
+        let hgt = e < grout ? 0.1 : e < grout + bevel ? 0.1 + Math.sin(((e - grout) / bevel) * Math.PI / 2) * 0.8 : 0.9;
+        hgt += (n - 0.5) * 0.08 + tilt * (x / st.w - 0.5);
+        const sx = px / o.px, sy = o.rows - py / o.px;
         const lane = inLane(sx, sy);
-        // stone colour: light grey-blue, lanes a shade lighter & warmer
-        let r = 0.77 + tone[best] + warmA[best], g = 0.80 + tone[best], bl = 0.87 + tone[best] - warmA[best];
-        if (lane) { r += 0.07; g += 0.065; bl += 0.04; }
-        const ao = edge < grout ? 0.42 : edge < grout + bevel ? 0.62 + 0.38 * ((edge - grout) / bevel) : 1;
-        const sh = ao * (0.93 + (n - 0.5) * 0.22);
+        let r = 0.74 + st.tone + st.warm, g = 0.77 + st.tone, bl = 0.84 + st.tone - st.warm;
+        if (lane) { r -= 0.06; g -= 0.08; bl -= 0.1; }
+        const chip = e < grout + bevel + 3 && fbm(px / 5, py / 5) > 0.68 ? 0.8 : 1;
+        const sh = (e < grout ? 0.62 : e < grout + bevel ? 0.8 + 0.2 * ((e - grout) / bevel) : 1) * (0.95 + (n - 0.5) * 0.14) * chip;
         r *= sh; g *= sh; bl *= sh;
-        if (edge < grout) { r = 0.30; g = 0.33; bl = 0.42; }
-        // snow: drifts at the outer edges and river banks, dust in the grout, a few patches
         const dEdge = Math.min(sx, o.cols - sx, sy, o.rows - sy);
         const dRiver = Math.min(Math.abs(sy - o.riverY0), Math.abs(sy - o.riverY1));
-        const sn = snowN(x / 40, y / 40);
-        let snow = Math.max(1 - dEdge / (0.8 + sn * 1.4), (1 - dRiver / (0.45 + sn * 0.7)) * 0.9, (sn - 0.7) * 3);
-        if (edge < grout + 1) snow = Math.max(snow, 0.25 + sn * 0.25);
+        const sn = snowN(px / 46, py / 46);
+        let snow = Math.max(1 - dEdge / (0.7 + sn * 1.3), (1 - dRiver / (0.35 + sn * 0.6)) * 0.85, (sn - 0.74) * 3);
+        if (e < grout + 1) snow = Math.max(snow, 0.18);
         if (lane) snow *= 0.5;
         snow = Math.max(0, Math.min(1, snow));
         const sm = snow * snow * (3 - 2 * snow);
-        r = r * (1 - sm) + 0.94 * sm; g = g * (1 - sm) + 0.97 * sm; bl = bl * (1 - sm) + 1.0 * sm;
+        r = r * (1 - sm) + 0.95 * sm; g = g * (1 - sm) + 0.97 * sm; bl = bl * (1 - sm) + 1.0 * sm;
         img[i * 4] = Math.min(1, r) * 255; img[i * 4 + 1] = Math.min(1, g) * 255; img[i * 4 + 2] = Math.min(1, bl) * 255; img[i * 4 + 3] = 255;
-        height[i] = hgt * (1 - sm) + (0.9 + sn * 0.2) * sm;
+        height[i] = hgt * (1 - sm) + (0.95 + sn * 0.1) * sm;
       }
     }
     const cA = canvas(W, H);
@@ -151,8 +143,7 @@ export function floorTextures(o: FloorOpts) {
     const id = ctxA.createImageData(W, H);
     id.data.set(img);
     ctxA.putImageData(id, 0, 0);
-    const map = tex(cA, true), normalMap = tex(heightToNormal(height, W, H, 3.0, false), false);
-    return { map, normalMap };
+    return { map: tex(cA, true), normalMap: tex(heightToNormal(height, W, H, 2.2, false), false) };
   });
 }
 

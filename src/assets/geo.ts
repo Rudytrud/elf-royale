@@ -7,8 +7,19 @@ import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferG
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 const geoCache = new Map<string, THREE.BufferGeometry>();
-/** Cache a geometry builder result by key (geometry is shared, never disposed per instance). */
+/** Geometry detail factor: 1 = full (portraits/creator), 0.5 = battle LOD. Set by the factory around each build. */
+let DETAIL = 1;
+export function setDetail(d: number) { DETAIL = d; }
+export function getDetail() { return DETAIL; }
+/** Scale a segment count by the current detail factor. */
+export const L = (n: number, min = 3) => Math.max(min, Math.round(n * DETAIL));
+export const sph = (r: number, ws = 32, hs = 16, ...rest: number[]) => new THREE.SphereGeometry(r, L(ws, 6), L(hs, 4), ...rest);
+export const tor = (R: number, r: number, rs = 12, ts = 48, arc?: number) => new THREE.TorusGeometry(R, r, L(rs, 4), L(ts, 8), arc);
+export const ico = (r: number, detail = 0) => new THREE.IcosahedronGeometry(r, DETAIL < 1 ? Math.max(0, Math.round(detail * DETAIL + 0.49) - (detail >= 4 ? 1 : 0)) : detail);
+export const cone = (r: number, h: number, rs = 8, hs = 1) => new THREE.ConeGeometry(r, h, L(rs, 4), hs);
+/** Cache a geometry builder result by key + detail (geometry is shared, never disposed per instance). */
 export function cached(key: string, build: () => THREE.BufferGeometry): THREE.BufferGeometry {
+  key = key + '|d' + DETAIL;
   let g = geoCache.get(key);
   if (!g) { g = build(); g.computeBoundingSphere(); geoCache.set(key, g); }
   return g;
@@ -54,7 +65,7 @@ export function displace(g: THREE.BufferGeometry, amp: number, freq: number, see
 
 /** Smooth-shaded sphere-ish blob with per-axis scale. */
 export function blob(r: number, sx = 1, sy = 1, sz = 1, seg = 28): THREE.BufferGeometry {
-  const g = new THREE.SphereGeometry(r, seg, Math.round(seg * 0.75));
+  const g = new THREE.SphereGeometry(r, L(seg, 8), L(Math.round(seg * 0.75), 6));
   g.scale(sx, sy, sz);
   return g;
 }
@@ -63,19 +74,21 @@ export function blob(r: number, sx = 1, sy = 1, sz = 1, seg = 28): THREE.BufferG
 export function lathe(pts: [number, number][], seg = 32): THREE.BufferGeometry {
   // LatheGeometry faces outward when the profile runs bottom → top; normalise authoring order.
   const P = pts[0][1] > pts[pts.length - 1][1] ? [...pts].reverse() : pts;
-  const g = new THREE.LatheGeometry(P.map(([r, y]) => new THREE.Vector2(Math.max(r, 0.0001), y)), seg);
+  const g = new THREE.LatheGeometry(P.map(([r, y]) => new THREE.Vector2(Math.max(r, 0.0001), y)), L(seg, 6));
   g.computeVertexNormals();
   return g;
 }
 
 /** Smooth a profile: Catmull-Rom resample of [r,y] control points. */
 export function smoothProfile(pts: [number, number][], n = 24): [number, number][] {
+  n = L(n, 6);
   const c = new THREE.SplineCurve(pts.map(([r, y]) => new THREE.Vector2(r, y)));
   return c.getPoints(n).map((v) => [v.x, v.y] as [number, number]);
 }
 
 /** Tube along a curve whose radius follows radius(t), closed with rounded caps. */
 export function taperedTube(points: THREE.Vector3[], radius: (t: number) => number, tubular = 24, radial = 10, cap = true): THREE.BufferGeometry {
+  tubular = L(tubular, 3); radial = L(radial, 5);
   const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.5);
   const frames = curve.computeFrenetFrames(tubular, false);
   const pos: number[] = [], idx: number[] = [];
@@ -106,24 +119,24 @@ export function taperedTube(points: THREE.Vector3[], radius: (t: number) => numb
 }
 
 export function rbox(w: number, h: number, d: number, r: number, seg = 3): THREE.BufferGeometry {
-  return new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4));
+  return new RoundedBoxGeometry(w, h, d, L(seg, 1), Math.min(r, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4));
 }
 
 /** Torus helper (rounded ring), e.g. fur trims, bands, rims. */
 export function ring(R: number, r: number, radialSeg = 12, tubeSeg = 40, arc = Math.PI * 2): THREE.BufferGeometry {
-  return new THREE.TorusGeometry(R, r, radialSeg, tubeSeg, arc);
+  return tor(R, r, radialSeg, tubeSeg, arc);
 }
 
 /** Fluffy fur ring: torus displaced by noise so it reads as soft fur. */
 export function furRing(R: number, r: number, seed = 3, sx = 1, sz = 1): THREE.BufferGeometry {
-  const g = new THREE.TorusGeometry(R, r, 14, 56);
+  const g = tor(R, r, 14, 56);
   g.rotateX(Math.PI / 2); g.scale(sx, 1, sz);
   return displace(g, r * 0.35, 6 / Math.max(r, 0.02) * 0.06, seed, 3);
 }
 
 /** Extrude a 2D shape with bevel (smooth-looking flat parts: emblems, leaves, plates). */
 export function extrudeShape(shape: THREE.Shape, depth: number, bevel: number, curveSeg = 8): THREE.BufferGeometry {
-  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: curveSeg });
+  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: L(3, 1), curveSegments: L(curveSeg, 3) });
   g.translate(0, 0, -depth / 2);
   g.computeVertexNormals();
   return g;

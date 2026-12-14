@@ -9,7 +9,7 @@ import { RIVER } from './river';
 const SNOW = 0xf6f9ff;
 
 export function bridgeDeckY(z: number): number {
-  const half = 1.75;
+  const half = 2.1;
   if (Math.abs(z) > half) return 0;
   return 0.06 + 0.12 * Math.cos((z / half) * Math.PI / 2);
 }
@@ -17,7 +17,7 @@ export function bridgeDeckY(z: number): number {
 export function buildBridge(b: StaticBatcher, M: Mats, cx: number, halfWidth: number, seed: number): GlowSpot[] {
   const r = mulberry32(seed);
   const w = halfWidth * 2 + 0.7;
-  const half = 1.75;
+  const half = 2.1;
   // support beams
   for (const sx of [-1, 1]) {
     b.add(rbox(0.28, 0.32, half * 2 + 0.6, 0.08), mat(cx + sx * (w / 2 - 0.1), -0.08, 0), M.wood, { color: 0x6e4628, worldUV: 0.6 });

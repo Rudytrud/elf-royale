@@ -4,6 +4,7 @@ import { SiteShell } from '../ui/shell/SiteShell';
 import { GoldTitle, Panel, Pills, EmptyState, CandyLink, Skeleton } from '../ui/components/kit';
 import { Icon } from '../ui/components/Icon';
 import { Portrait } from '../ui/components/Portrait';
+import { ScrollRow } from '../ui/components/ScrollRow';
 import { useRosterSafe } from '../ui/data/sources';
 import { readPractice } from '../ui/data/practiceStats';
 import { charPath } from '../ui/data/routes';
@@ -45,7 +46,7 @@ function OnlineEmpty({ board, icon }: { board: Board; icon: string }) {
       <button type="button" className="candy candy--gold candy--sm" onClick={board.retry}><Icon name="reset" size={16} /><span>Retry</span></button>
     </div>
   );
-  return <EmptyState icon={icon} title="Rankings open with online battles">Only server-verified matches count.</EmptyState>;
+  return <EmptyState icon={icon} title="Rankings open with online battles" action={<CandyLink to="/play" tone="green" size="md" icon="gamepad">Practice vs AI</CandyLink>}>Only server-verified matches count.</EmptyState>;
 }
 
 function Medal({ n }: { n: number }) {
@@ -63,7 +64,7 @@ const pctTxt = (v?: number) => (v === undefined || !Number.isFinite(v) ? '—' :
 const intTxt = (v?: number) => (v === undefined || !Number.isFinite(v) ? '—' : v.toLocaleString('en-US'));
 
 function GhostRows({ cols }: { cols: number }) {
-  return <>{[1, 2, 3, 4, 5].map((n) => <tr key={n} className="lb-ghost" aria-hidden="true"><td><Medal n={n} /></td>{Array.from({ length: cols - 1 }, (_, i) => <td key={i}><span className="lb-dash" /></td>)}</tr>)}</>;
+  return <>{[1, 2, 3, 4].map((n) => <tr key={n} className="lb-ghost" aria-hidden="true"><td><Medal n={n} /></td>{Array.from({ length: cols - 1 }, (_, i) => <td key={i}><span className="lb-dash" /></td>)}</tr>)}</>;
 }
 
 function PlayerPanel({ scope, board, hero }: { scope: Scope; board: Board; hero?: RosterEntry }) {
@@ -84,8 +85,8 @@ function PlayerPanel({ scope, board, hero }: { scope: Scope; board: Board; hero?
         {hero && <div className="lb-panel__art" aria-hidden="true"><Portrait entry={hero} size={256} className="portrait--bare" /></div>}
       </header>
       {scope === 'online' && (
-        <Pills<PSort> size="sm" className="pills--gold lb-pills" label="Sort players" value={sort} onChange={setSort} options={[
-          { value: 'victories', label: 'Total Victories' }, { value: 'winRate', label: 'Win Rate', title: `Players with at least ${board.minSample} matches` }, { value: 'points', label: 'Ranking Points' }, { value: 'streak', label: 'Winning Streak' }]} />
+        <ScrollRow className="lb-pills-row"><Pills<PSort> size="sm" className="pills--gold lb-pills" label="Sort players" value={sort} onChange={setSort} options={[
+          { value: 'victories', label: 'Total Victories' }, { value: 'winRate', label: 'Win Rate', title: `Players with at least ${board.minSample} matches` }, { value: 'points', label: 'Ranking Points' }, { value: 'streak', label: 'Winning Streak' }]} /></ScrollRow>
       )}
       <div className="lb-table-wrap inset">
         <table className="lb-table">
@@ -138,8 +139,8 @@ function CharPanel({ scope, board, roster, art }: { scope: Scope; board: Board; 
         <div><h2 className="lb-panel__title">Character Rankings</h2><p>{scope === 'online' ? 'Most used and highest performing characters' : 'Your characters against the AI on this device'}</p></div>
         <div className="lb-panel__art lb-panel__art--duo" aria-hidden="true">{art.map((a) => <Portrait key={a.config.id} entry={a} size={256} className="portrait--bare" />)}</div>
       </header>
-      <Pills<CSort> size="sm" className="pills--gold lb-pills" label="Sort characters" value={sort} onChange={setSort} options={[
-        { value: 'battles', label: 'Total Battles' }, { value: 'winRate', label: 'Win Rate', title: `Characters with at least ${min} battles` }, { value: 'deploy', label: 'Deployment Freq.' }, { value: 'players', label: scope === 'online' ? 'Most Popular' : 'Deployments' }]} />
+      <ScrollRow className="lb-pills-row"><Pills<CSort> size="sm" className="pills--gold lb-pills" label="Sort characters" value={sort} onChange={setSort} options={[
+        { value: 'battles', label: 'Total Battles' }, { value: 'winRate', label: 'Win Rate', title: `Characters with at least ${min} battles` }, { value: 'deploy', label: 'Deployment Freq.' }, { value: 'players', label: scope === 'online' ? 'Most Popular' : 'Deployments' }]} /></ScrollRow>
       <div className="lb-table-wrap inset">
         <table className="lb-table">
           <thead><tr><th scope="col">#</th><th scope="col">Character</th><th scope="col">Battles</th><th scope="col">Win Rate</th><th scope="col">Deploy Freq.</th><th scope="col">{scope === 'online' ? 'Players' : 'Deploys'}</th></tr></thead>
@@ -203,23 +204,28 @@ export default function Leaderboard() {
           <GoldTitle>Leaderboard</GoldTitle>
           <Laurel right />
         </div>
-        <p>Top Players and Characters in Elf Royale</p>
-        <Pills<Scope> className="lb-scope" label="Ranking type" value={scope} onChange={setScope} options={[{ value: 'online', label: 'Competitive (online)', icon: 'trophy' }, { value: 'practice', label: 'AI Practice (this device)', icon: 'gamepad' }]} />
+        <p>Top players and characters in Elf Royale.</p>
+        <Pills<Scope> size="sm" className="lb-scope seg" label="Ranking type" value={scope} onChange={setScope} options={[{ value: 'online', label: 'Competitive', icon: 'trophy', title: 'Server-verified online matches' }, { value: 'practice', label: 'AI Practice (this device)', icon: 'gamepad' }]} />
       </header>
       <div className="lb">
         <PlayerPanel scope={scope} board={board} hero={hero} />
         <CharPanel scope={scope} board={board} roster={roster} art={duo} />
       </div>
-      <p className="lb-foot">Win rate is ranked only after {scope === 'online' ? board.minSample : 5} battles, so one lucky win can't top the table. Token price, market cap and volume never affect rankings.</p>
       <Panel className="lb-season">
         <div className="lb-season__name"><Icon name="trophy" size={46} /><div><b>Season 1 · Winter Royale</b><span>Starts with online battles</span></div></div>
         <span className="lb-season__div" aria-hidden="true" />
         <div className="lb-season__rewards" aria-label="Season rewards to be announced">
           <span>Top Rewards</span>
-          <div>{['crown', 'star', 'cards'].map((i) => <span key={i} className="lb-reward"><Icon name={i} size={26} /></span>)}</div>
+          <div>{[0, 1, 2].map((i) => (
+            <span key={i} className="lb-reward">
+              <svg viewBox="0 0 40 36" aria-hidden="true"><path d="M5 15h30v18H5zM3 10h34v7H3zM18 10h4v23h-4zM20 10c-5-8-12-6-9-1 2 2 6 1 9 1Zm0 0c5-8 12-6 9-1-2 2-6 1-9 1Z" /></svg>
+              <i><Icon name="lock" size={12} /></i>
+            </span>
+          ))}</div>
           <small>To be announced</small>
         </div>
       </Panel>
+      <p className="lb-foot">Win rate is ranked only after {scope === 'online' ? board.minSample : 5} battles, so one lucky win can't top the table. Token price, market cap and volume never affect rankings.</p>
     </SiteShell>
   );
 }

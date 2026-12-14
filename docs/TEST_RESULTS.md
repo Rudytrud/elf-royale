@@ -74,3 +74,52 @@ Issues: stuck units (>8s no progress while moving) 0, invalid targeting 0, river
 - `sim.test.ts` (44): match setup; tampered costs ignored; Spirit regen, cap, double rate and spending; insufficient Spirit; invalid deploys (river, enemy half, out of bounds, tower, NaN); team-1 zone; pocket after a tower falls; bad hand index; one deploy per tick; duplicate `clientSeq`; match over; rotation order; spawn delay; per-step events; targeting priorities (structures / any / low-hp / sight / retarget on death); damage and every ability (shield_wall, elf_charge with knockback, backstab, cleave, mage projectile splash, frostbite slow, cavalry charge, frost_slam, volley); tower shooting; tower destruction, crown and castle activation; castle activation on damage; castle win; crowns win; overtime first-tower win; hp tiebreak and draw; bridge-only river crossing; crowd overlap; determinism.
 - `ai.test.ts` (8): legal commands only for all three levels; determinism; Hard defends a threatened lane; Easy reacts slower than Hard; never spends Spirit it doesn't have; Hard beats Easy in most matches.
 - `deck.test.ts` (8): starter deck valid; size, duplicate and unknown-id errors; average cost (including tampered costs and the empty deck); rotation preview matches the sim exactly; random decks are unique.
+
+## Performance (characters)
+
+Measured with `node scripts/char-perf.mjs http://127.0.0.1:5174 full,battle`, which opens `/dev/chars?view=perf`. Each starter is rendered alone in a 256² view through `renderer.info`, with shadows off and the team ring hidden. Every part is counted, including the inverted-hull outline. Renderer: headless Chrome with SwiftShader.
+
+### Before (per-bone static merge, one outline per part; every page used the same detail)
+| starter | draw calls | triangles (incl. outlines) |
+|---|---|---|
+| snowman | 38 | 40096 |
+| nutcracker | 51 | 54626 |
+| gingerbread-archer | 54 | 63332 |
+| frost-golem | 46 | 35440 |
+| royal-elf | 61 | 70020 |
+| santa-king | 54 | 67102 |
+| reindeer-rider | 110 | 108296 |
+| krampus | 50 | 63766 |
+| the-grump | 48 | 38524 |
+| toy-cannon | 37 | 48536 |
+
+### After (whole-rig skinned merge by material class, one outline hull per rig, `lod` option)
+| starter | lod | draw calls (incl. outline) | triangles total | mesh tris | outline tris | build ms |
+|---|---|---|---|---|---|---|
+| snowman | full | 4 | 39112 | 20408 | 18704 | 373 |
+| nutcracker | full | 5 | 51490 | 30773 | 20717 | 325 |
+| gingerbread-archer | full | 5 | 54020 | 27180 | 26840 | 278 |
+| frost-golem | full | 3 | 35440 | 18592 | 16848 | 93 |
+| royal-elf | full | 5 | 70020 | 37872 | 32148 | 162 |
+| santa-king | full | 6 | 67102 | 35939 | 31163 | 250 |
+| reindeer-rider | full | 6 | 107528 | 56864 | 50664 | 157 |
+| krampus | full | 4 | 62870 | 37321 | 25549 | 175 |
+| the-grump | full | 6 | 38204 | 21956 | 16248 | 172 |
+| toy-cannon | full | 3 | 48536 | 24376 | 24160 | 35 |
+| snowman | battle | 4 | 6150 | 4298 | 1852 | 18 |
+| nutcracker | battle | 5 | 16198 | 9835 | 6363 | 34 |
+| gingerbread-archer | battle | 5 | 15784 | 8476 | 7308 | 13 |
+| frost-golem | battle | 3 | 6576 | 3862 | 2714 | 26 |
+| royal-elf | battle | 5 | 20096 | 11002 | 9094 | 32 |
+| santa-king | battle | 6 | 20098 | 10569 | 9529 | 24 |
+| reindeer-rider | battle | 6 | 19338 | 11114 | 8224 | 26 |
+| krampus | battle | 4 | 18694 | 10943 | 7751 | 16 |
+| the-grump | battle | 6 | 13536 | 7448 | 6088 | 10 |
+| toy-cannon | battle | 3 | 8052 | 5032 | 3020 | 11 |
+
+Targets:
+- Draw calls: ≤8 per rig plus the outline. Every rig is now 3–6 draw calls including the outline, at both LODs (before: 37–110). The previous battle measurement of ~1.3k calls for 10 units should drop to about 50, plus shadow passes and team rings.
+- Triangles: ≤12k per unit at battle LOD. The mesh triangles are 3.9k–11.1k for every starter. The outline hull adds another 1.9k–9.5k at battle LOD. It covers only the KayKit bodies and parts at least 0.07 tile thick; turn it off with `{ outline: false }` if needed.
+- Build time: the first build of a look+LOD bakes the merge. Later instances reuse the cached geometry, so a battle spawn only resolves its joints and binds (about 10–30 ms in SwiftShader, mostly object creation).
+
+Visual checks after the change: `shots/chars/perf-lineup.png` (full LOD; matches r6), `shots/chars/perf-battle.png` (battle LOD at about 80 px per tile, colour and grayscale; matches r6), and `shots/chars/perf-attacks.png` (swords in hand during attacks, Santa's staff upright, snowball hidden mid-throw).

@@ -209,7 +209,7 @@ function BattleSheet() {
     let alive = true;
     (async () => {
       scene.environment = await characterEnvironment(renderer); scene.environmentIntensity = 0.55;
-      const rigs = await Promise.all(ORDER.map((id) => buildCharacter(findConfig(id))));
+      const rigs = await Promise.all(ORDER.map((id) => buildCharacter(findConfig(id), { lod: 'battle' })));
       rigs.forEach((r, i) => { r.root.position.set((i - 4.5) * 1.75, 0, 0); r.root.rotation.y = 0.25; r.setTeamTint(i % 2 ? 1 : 0); r.update(0.4); scene.add(r.root); });
       renderer.render(scene, cam);
       if (alive) setGray(renderer.domElement.toDataURL('image/png'));
@@ -227,11 +227,41 @@ function BattleSheet() {
   );
 }
 
+
+function PerfView() {
+  const [rows, setRows] = useState<string[]>([]);
+  useEffect(() => {
+    (async () => {
+      const renderer = new THREE.WebGLRenderer({ antialias: false }); renderer.setSize(256, 256);
+      const scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight('#fff', '#444', 1));
+      const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50); cam.position.set(0, 1, 6); cam.lookAt(0, 0.5, 0);
+      const lods = (Q.get('lods') ?? 'full,battle').split(',');
+      const out: any[] = [];
+      for (const lod of lods) for (const id of ORDER) {
+        const cfg = findConfig(id);
+        const t0 = performance.now();
+        const rig = await (buildCharacter as any)(cfg, { lod });
+        const ms = performance.now() - t0;
+        rig.setTeamTint(null); rig.update(0.1); scene.add(rig.root);
+        renderer.info.reset(); renderer.info.autoReset = false; renderer.render(scene, cam);
+        let meshes = 0, outlineTris = 0; rig.root.traverse((o: any) => { if (o.isMesh && o.visible) { meshes++; if (o.userData.outline) outlineTris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; } });
+        out.push({ id, lod, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, meshTris: renderer.info.render.triangles - outlineTris, outlineTris, meshes, buildMs: Math.round(ms) });
+        scene.remove(rig.root); rig.dispose();
+      }
+      (window as any).__perf = out; (window as any).__labReady = true;
+      setRows(out.map((r) => JSON.stringify(r)));
+      renderer.dispose();
+    })();
+  }, []);
+  return <pre style={{ color: '#fff', font: '12px monospace' }}>{rows.join('\n')}</pre>;
+}
+
 export default function CharLab() {
   const view = Q.get('view');
   if (view === 'portraits') return <Portraits />;
   if (view === 'variants') return <Variants />;
   if (view === 'battle') return <BattleSheet />;
+  if (view === 'perf') return <PerfView />;
   if (Q.get('char')) return <Single />;
   return <Lineup />;
 }

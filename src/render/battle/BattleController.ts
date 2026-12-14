@@ -21,7 +21,8 @@ const GradeShader = {
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
     void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; float l = dot(c, vec3(0.299, 0.587, 0.114));
-      c = mix(vec3(l), c, 1.15);
+      c = mix(vec3(l), c, 1.2);
+      c = (c - 0.5) * 1.08 + 0.5;
       c += vec3(0.035, 0.018, -0.02) * smoothstep(0.55, 1.0, l);
       c += vec3(-0.02, 0.012, 0.03) * (1.0 - smoothstep(0.0, 0.45, l));
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }`,
@@ -75,7 +76,7 @@ export class BattleController {
     r.shadowMap.enabled = this.quality.shadows;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 1.1;
+    r.toneMappingExposure = 0.9;
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.domElement.className = 'er-canvas';
     host.appendChild(r.domElement);
@@ -84,6 +85,7 @@ export class BattleController {
     for (const e of [...opts.deck, ...opts.aiDeck]) this.configs.set(e.config.id, e.config);
     this.arena = new ArenaScene({ quality: this.quality });
     this.view = new BattleRenderer(this.arena, overlay, (id) => this.configs.get(id), (n: SfxName, v?: number) => audio.play(n, v));
+    this.view.unitShadows = this.quality.name === 'high';
     this.state = createMatch({ seed: opts.seed, decks: [opts.deck.map(cardFromRoster), opts.aiDeck.map(cardFromRoster)], shuffle: true });
     this.ais = [opts.demo ? createAI('hard', 0, { seed: opts.seed + 1 }) : null, createAI(opts.demo ? 'hard' : opts.aiLevel, 1, { seed: opts.seed + 2 })];
     this.buildComposer();
@@ -133,7 +135,7 @@ export class BattleController {
     this.bloom?.resolution.set(this.w / 2, this.h / 2);
     const ins = this.opts.hudInsets?.() ?? (this.w / this.h < 0.9 ? { top: 0.085, bottom: 0.235 } : { top: 0.01, bottom: 0.15 });
     this.arena.frame(this.w, this.h, ins);
-    this.view.unitScaleMul = this.w / this.h < 0.9 ? 1.15 : 1;
+    this.view.unitScaleMul = this.w / this.h < 0.9 ? 1.05 : 1;
     this.view.fx.setScale(this.h / (2 * Math.tan(THREE.MathUtils.degToRad(this.arena.camera.fov) / 2)));
   }
 
@@ -197,6 +199,12 @@ export class BattleController {
       this.endAt = performance.now();
       const r = s.result;
       const loser: Team | null = r.winner === null ? null : r.winner === 0 ? 1 : 0;
+      // show the true end state: every destroyed tower collapsed; a fallen castle takes its side towers with it (3 crowns)
+      for (const t of s.towers) {
+        const tv = this.arena.towerAt(t.team, t.slot);
+        if (!tv || tv.destroyed) continue;
+        if (t.destroyedTick >= 0 || (r.reason === 'castle' && t.team === loser)) tv.collapse();
+      }
       const castleDown = s.towers.find((t) => t.kind === 'castle' && t.destroyedTick >= 0);
       const focus = castleDown ? castleDown : loser !== null ? s.towers.find((t) => t.kind === 'castle' && t.team === loser)! : null;
       if (focus) this.arena.pushIn(simToWorld(focus.pos.x, focus.pos.y));
@@ -228,7 +236,7 @@ export class BattleController {
     const s = this.state, p = s.players[0];
     return {
       tick: s.tick, spirit: p.spirit, maxSpirit: MATCH.maxSpirit, hand: p.hand.map((c) => c.characterId), next: p.next.characterId,
-      costs: p.hand.map((c) => c.cost), nextCost: p.next.cost, timeLeft: s.timeLeftSec, phase: s.phase,
+      costs: p.hand.map((c) => c.cost), nextCost: p.next.cost, timeLeft: s.result ? endTimeLeft(s.result.durationTicks) : s.timeLeftSec, phase: s.phase,
       crowns: [s.players[0].crowns, s.players[1].crowns], result: s.result, paused: this.paused,
     };
   }
@@ -243,4 +251,10 @@ export class BattleController {
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
+}
+
+/** Remaining clock at the end of a match, derived from the same durationTicks the result stats use. */
+export function endTimeLeft(durationTicks: number): number {
+  const t = durationTicks / MATCH.tickRate;
+  return t <= MATCH.durationSec ? MATCH.durationSec - t : Math.max(0, MATCH.durationSec + MATCH.overtimeSec - t);
 }

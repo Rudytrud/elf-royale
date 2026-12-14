@@ -299,3 +299,135 @@ Fixed:
   - Shimmering ghost rows with medals at 35%, equal panel heights, footnote moved outside the panels.
   - Season banner reads "Season 1 · Winter Royale — Starts with online battles", with greyed reward placeholders and no countdown.
   - Header art about 1.6x, overflowing the panel tops; mobile sort chips scroll horizontally at 36px.
+
+### Independent critic round 3 (judged from the r5 shots)
+Elf 6 · Snowman 6 · Gingerbread 5.5 · Toy Cannon 5.5 · Rider 5 · Krampus 5 · Grump 5 · Nutcracker 4.5 · Golem 4 · Santa 4.
+
+### Final fix round (round 4 of 4): shots/chars/r6-lineup.png, r6-portraits.png, r6-battle.png
+Beards:
+- Santa's beard now ends at mid-chest, so the red coat, black belt and gold buckle show; gloves are white instead of floating black mitts.
+- The Nutcracker now has a black moustache, a gold nose, short white side tufts, a narrow beard on a jaw with teeth, and no chin strap (the gold sliver).
+
+Weapons:
+- New hybrid grip: swords are carried raised to the side when idle or running and follow the hand during attacks (no more blades through the face or pedestal).
+- Nutcracker sword is about 0.6 tile.
+- Elf shield turned to 3/4 with a clean 6-spoke snowflake emblem (shared with the staff head).
+- Lance points forward and down past the deer's head; antlers tilted back; rider moved back and scaled 0.8.
+- Recurve candy bow with a visible white string; the arrow is nocked on the string.
+- Krampus has a thick bevelled steel axe head; his mane was moved off the horn bases and the fur tips are desaturated.
+
+Golem: fur clumps with dark cool-blue cavities, separate angry brow ridges, lower-jaw tusks, knuckled fists, crystals sunk into the body, no outline on the snow cap.
+
+Snowman: clean white-to-pale-blue shading (no blotches), eyes above a centred carrot, a spread 5-dot coal smile, no waist fringe, shorter draped tail.
+
+Toy Cannon: white gift box with a red satin ribbon, a looped red bow on the lid front, wheels moved out clear of the box.
+
+Grump: neck scarf (it no longer passes through the face), smaller darker cap, centred; smooth coal lumps; smaller coal in his hand.
+
+Others: Gingerbread 1.25x; Elf irises reduced so the white of the eye and the pupil show; atlas gold cells brightened.
+
+Still weak:
+- The Gingerbread bow is hidden behind the body in front and 3/4 views.
+- The Golem is still a light value at battle scale.
+- The KayKit hands and bodies are still blocky compared with the painted reference.
+- The rider's goggle cap is still a large blob seen from above.
+
+### Independent critic round 2 (coordinator, on round-5 shots)
+Env 5 · Materials 3 · Lighting 3 · Readability 4 · HUD 5 · Polish 4 · Mobile 6 · Desktop 4 · Result screen 6.
+
+### Round 6 (fix round for independent round 3) — `shots/arena/round6-desktop.png`, `round6-mobile.png`, `round6-collapse.png`, `round6-result-mobile.png`
+Bugs fixed:
+- Camera: fitted to a safe rect (viewport minus tray and top HUD band, 8–10% side margins). The fit points include both king towers with their kings and both back walls.
+- Demo pill moved under the crest.
+- River ends at the side walls in stone culverts with dark outlet arches; the snow terrace fills the channel outside.
+- Crown plates read You/Enemy (Blue/Red in demo) and sit beside the timer on every layout.
+- Cards are greyed and darkened exactly when cost > Spirit, with a purple fill sweep that rises as Spirit accrues. The Spirit number is about 1.5× larger.
+- Stale red rings: they came from the factory's own team ring, which stayed visible during death animations. It is now disabled (the renderer's disc hides on death), and transient FX are skipped during fast-forward.
+- Destroyed towers: pale rubble with team-coloured debris, banner scraps, gold bits and a lighter scorch. Smoke is a burst lasting about 2.5 s, with a shorter shake.
+- Unit bars: brighter fill with a light top edge and a minimum visible width.
+- Result screen: the real end state is shown (a fallen castle collapses the loser's remaining towers, matching 3 crowns), the tray slides out behind the modal, confetti is capped at 48, crowns pop in staggered, and light rays sit behind "Victory!".
+- Mobile: Next-card badge moved clear of the Spirit drop; side margins added.
+
+Look changes:
+- Floor: large pale lavender-grey flagstones (one per tile, some 2×1/1×2) with light grout and per-stone tint. The princess-tower-to-bridge lanes are slightly darker and warmer; snow drifts are masked at the edges.
+- River: about 1.45× wider and recessed, with a deep-to-light cyan gradient, fake fresnel and fewer ice chunks. Bridges are longer to match.
+- Lighting: key #ffd6a0 at 2.4, hemisphere #8fa2ff / #5b4a6e, purple-blue fog and background. The orange ground-pool smudges are deleted and halos are smaller; bloom stays on the high tier only.
+- Towers: shorter and chunkier, with gold-capped crenellations and team crest shields on the front. Occupants are about 1.2× bigger.
+- Periphery: 3 pine variants with fewer trees, bigger and closer cottages (6), and gift piles near the corners.
+- Units: presentation scale 2.2 (portrait ×1.05).
+- Tray hugs its content; cards about 15% larger; snow lip runs the full tray width; portraits brightened with CSS.
+
+Performance (measured): about 1.3k draw calls and 2.6M triangles with 10 units plus 6 tower occupants, against the <150 target. The arena itself is about 50 draws. The rest is character rigs (about 50 meshes and 35k triangles each from the factory). Unit rigs no longer cast real shadows (blob decals instead), and outlines are limited to the 5 largest meshes per rig.
+
+### Website: independent critic round 2 (on r5)
+Home 7/6, Explore 6/5, Character 6/5.5, Deck builder 5.5/4.5, Leaderboard 6/5, Logo 6.5 (desktop/mobile).
+
+### Website: fix round r6 (independent round 3), shots `shots/site/r6-*.png`
+- **Deck builder:**
+  - Reset / Save / Save As now sit under the rotation on desktop (not sticky). On mobile they are a fixed opaque bar with a top fade, and the page is padded to clear it.
+  - Hat breakout is a uniform 12px on every card, with 12px top padding on the slot row.
+  - The status line sits under the deck row.
+  - The NEXT card is the same size at 50% opacity, with a gold NEXT chip on its top edge and bottoms aligned.
+  - Class chips are one horizontally scrolling row with edge fades.
+  - When nothing has changed, Save shows a dimmed "Saved ✓".
+  - My Decks column is a fixed 224px and fits its content.
+  - Mobile: the deck picker is a dropdown with rename / new / copy / delete buttons, Main Deck comes first, and the label is shortened to "Avg 3.8".
+- **Explore:**
+  - With no coins launched, New Launches shows a "No launches yet — be the first" banner with a Create Character button. Starters appear under a separate "Starter Roster" label.
+  - The FREE STARTER box uses a dashed divider instead of the 100% bar.
+  - Names have a fixed two-line height, and starter cards no longer show the GAME CHARACTER chip.
+  - Placeholder is "Search…", panels with few results hug their content, and the footer is a dark readable strip.
+- **Character:**
+  - The chart's price tag comes from the same market price as the header (the last candle's own tag is hidden), and volume is capped at 20% of the chart height.
+  - MC / Vol / Liq sit in a two-column grid. Created By has a copy button.
+  - Starter centre panel stretches to the right column's height, with a "How it fights" block.
+  - Character switcher thumbnails sit under the pedestal, the current one ringed in gold.
+  - A stone/gold plinth sits under the pedestal.
+  - Practice label is 12px at 70% opacity.
+  - Mobile stage is 45svh.
+- **Leaderboard:**
+  - No shimmer: placeholder rows are static and faint, under a "Rankings open with online battles" card with a "Practice vs AI" button.
+  - Header art fades out at its bottom edge, so it only overflows upward.
+  - The Season 1 banner is visible in the first viewport at 1600×900, with greyed reward icons.
+  - Competitive / AI Practice is one compact segmented control. Mobile sort chips scroll with an edge fade.
+- **Global:**
+  - Nav, tabs and pills share one active style (red with a gold rim).
+  - Subtitles use text-wrap: balance with max-width 60ch, and the copy is shorter.
+  - "color" / "armor" spelling on the site pages.
+  - Gift boxes are removed from the page-bottom strip.
+  - Home: stronger dark scrim behind the title block and a pill behind the subtitle. The cast is 15% bigger, with an added cool back light.
+  - Home mobile: headline 52px, cast of 7 fully in frame under the buttons, with a scroll cue.
+  - Logo: bevel highlights on ELF and ROYALE, and a shading line on the ribbon.
+  - Portraits and the Home poster were regenerated against the current models.
+
+### Independent critic round 3 (coordinator, on round-6 shots)
+Env 5 · Materials 4 · Lighting 4 · Readability 5 · HUD 6 · Characters 3 · Polish 4 · Mobile 6.5 · Desktop 4.5 · Result 5. The framing was approved and kept.
+
+### Round 7 (final; independent round 4) — `shots/arena/round7-desktop.png`, `round7-mobile.png`, `round7-collapse.png`, `round7-result-mobile.png`
+- Rigs: battle units use `buildCharacter(config, { lod: 'battle' })` with the factory's own outlines. Unit rigs cast real shadows on the high tier. Measured with 10 units, 6 tower occupants and shadows on: **415 draw calls in total** (main + shadow pass), 1.8M triangles (previously 1.3k calls). A see-through ghosting fix forces near-opaque transparent rig materials opaque with depth write.
+- Cards: the magenta line is removed. Spirit progress is now a thin bar at the card bottom. Unaffordable cards (and the Next card) use grayscale 0.7 with brightness about 0.75. The x2 Spirit pill sits below the timer border.
+- Light: exposure 0.9; sun #ffe2b8 at 2.6; hemisphere #9fc4ff / #5a6b8a; blue-grey fog; grade at saturation 1.2 with contrast 1.08. Warm lamp ground pools are restored as instanced additive decals; windows are brighter.
+- Floor: wider stone value range, grout AO, edge chips, darker worn lanes. River: darker teal with a scrolling sheen, flat bevelled floe slabs at water level.
+- Towers: snow caps seated on gold-capped merlons; wreath and team pennants on the princess towers. The king is a 3D Santa with crown, gold epaulettes and a sword (the staff halo is gone). Defenders are raised 0.3.
+- Units: render-only crowd separation (soft repulsion plus a per-unit spawn jitter) so bridge clumps spread out.
+- Sides: Santa's workshop and a reindeer stable (sculpted reindeer) on the red side, a big decorated tree and gifts on the blue side, ice-crystal clusters at the river ends, and snowy pine-bough corners on desktop.
+- Tray: gold trim with a wood frame ring. Result: "Blue Wins!"/"Red Wins!" in spectator mode, the sunburst clipped to the panel, and a stats row (towers destroyed, match time, Spirit spent).
+
+### Website — independent critic round 3 (on r6): Home 6.5/6, Explore 6/6, Character starter 5.5/5.5, Character launched 6, Decks 6.5/5.5, Leaderboard 6.5/5.5
+### Website — final fix round r7 (independent round 4), shots `shots/site/r7-*.png`
+- **Portraits:** per-base bust presets (span/pad/dx) framed from the precise skinned bounding box, 8–10% headroom inside the frame, no breakout layer (nothing cropped by card edges); Toy Cannon full-body; shimmer placeholder until the snapshot is ready; one cached snapshot used by Explore, deck, character strip and leaderboard (cache p7).
+- **Explore:** FREE STARTER ribbon on the portrait corner; HP/DMG/Range glance in the card body; ticker directly under the name; "Market data unavailable" as a styled pill; balanced empty-state title.
+- **Character:** HOW IT FIGHTS is top-aligned and filled (blurb, ability with icon, HP/damage/Spirit callouts); thumbnail strip with full roster, scroll-snap, 24px mask fades, active centred, above the snow cap; adaptive single price precision; volume bottom 18% at 40% opacity; mock candles are a seeded random walk ending at the live price.
+- **Decks:** left column 252px, Copy/Delete on their own nowrap row; tighter header/rotation/action spacing so the first collection row shows at 900px; mobile deck select fits "Main Deck", content padded for the fixed bar + safe area, NEXT card 0.8 width.
+- **Leaderboard:** mascots in gold arched frames overflowing the panel tops (no flat cuts); gutter between panels filled; 24px above the Season bar; 16px footnote padding; locked gift silhouettes with lock badges; mobile sort tabs scroll-snap with right fade.
+- **Home:** 8-character cast (Grump added), Elf ~85%, staggered depth outward; deeper snowy wall; mobile cast fully in frame with 2x2 features below. Poster regenerated (crown fix had not landed in src/assets at shoot time — rerun `node scripts/site-poster.mjs` after it does).
+
+### Round 8 — bugs-only pass (`shots/arena/round8-desktop.png`, `round8-mobile.png`, plus `round8-collapse.png`, `round8-result-mobile.png`)
+Fixed: the result timer is derived from `result.durationTicks`, like the stats, so the two always add up to 3:00; the result push-in is gentle and clamped inside the arena; unaffordable cards use saturate(.55) and brightness(.74) plus a light overlay, and the Next card stays full colour; display-only separation is stronger, with units clamped between the bridge rails; rubble is rebuilt from the tower's own textured stone with team trim, snow and a scorch decal; tower HP plates sit higher (mobile offset too); the desktop safe rect includes the outer south walkway with a larger tray margin, and the chat button is docked beside the tray; unit HP bars are about 70% taller and never frustum-culled.
+
+### Bugs-only pass after final critic (7 / 6.5, step 4: 7) — shots/create/r5-desktop.png, r5-mobile.png, r5-step4.png
+- Base Model: all 10 bases visible (2×5, no scrolling); mobile 5×2 icon grid (names via aria-label/title), no orphan tile.
+- Outfit strip: whole items only (exactly 4 per view desktop, 3 mobile, snap scrolling) — 4th item fully visible.
+- Stage: model raised 0.085 above the snow and drift lumps flattened/pushed outward, so feet and weapon no longer sink into the pedestal.
+- Disclaimer moved inside the workbench panel (spans all columns) on every step.
+- Mobile tabs: icon-only with the active tab showing its label; no clipping.

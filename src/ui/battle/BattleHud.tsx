@@ -1,0 +1,294 @@
+// React HUD overlay for a battle: crest, timer, crowns, card tray + Spirit bar, drag/tap deploy,
+// pause/settings, result screen. Reads the sim through BattleController snapshots (~15 Hz).
+import { useCallback, useEffect, useRef, useState, type PointerEvent as RPE } from 'react';
+import { Link } from 'react-router-dom';
+import type { BattleController, HudSnapshot } from '../../render/battle/BattleController';
+import { LogoCrest } from '../components/LogoCrest';
+import { Icon } from '../components/Icon';
+import { audio } from '../../audio/audio';
+import { BattleCard, NextCard, CostDrop } from './CardTray';
+import { CLASS_STATS } from '../../sim/config';
+import type { MatchResult } from '../../sim/types';
+
+interface Props {
+  ctl: BattleController;
+  aiLabel: string;
+  demo: boolean;
+  onPlayAgain: () => void;
+}
+
+const fmt = (s: number) => { const t = Math.max(0, Math.ceil(s)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+
+export function BattleHud({ ctl, aiLabel, demo, onPlayAgain }: Props) {
+  const [snap, setSnap] = useState<HudSnapshot>(() => ctl.snapshot());
+  const [selected, setSelected] = useState<number | null>(null);
+  const [shake, setShake] = useState<number | null>(null);
+  const [spiritFlash, setSpiritFlash] = useState(false);
+  const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
+  const [menu, setMenu] = useState(false);
+  const [result, setResult] = useState<MatchResult | null>(null);
+  const [vol, setVol] = useState(audio.settings);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [emote, setEmote] = useState<{ text: string; id: number } | null>(null);
+  const [drag, setDrag] = useState<{ i: number; x: number; y: number; over: boolean; valid: boolean } | null>(null);
+  const dragRef = useRef<{ i: number; sx: number; sy: number; moved: boolean; pid: number } | null>(null);
+  const snapRef = useRef(snap);
+  snapRef.current = snap;
+
+  useEffect(() => {
+    let raf = 0, lastT = 0;
+    const tick = (t: number) => {
+      raf = requestAnimationFrame(tick);
+      if (t - lastT < 66) return;
+      lastT = t;
+      setSnap(ctl.snapshot());
+    };
+    raf = requestAnimationFrame(tick);
+    ctl.onShowResult = (r) => { setResult(r); setSelected(null); };
+    requestAnimationFrame(() => ctl.resize());
+    // re-frame the camera whenever the HUD bands change size (fonts/portraits loading, rotation)
+    const ro = new ResizeObserver(() => { ctl.resize(); const t = document.querySelector('.er-tray'); const b = document.querySelector('.er-battle') as HTMLElement | null; if (t && b) b.style.setProperty('--tray-h', `${Math.round(t.getBoundingClientRect().height)}px`); });
+    const tray = document.querySelector('.er-tray');
+    if (tray) ro.observe(tray);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); };
+  }, [ctl]);
+
+  // keep the selected card index valid & zones visible while a card is armed
+  useEffect(() => {
+    const armed = (selected !== null || drag !== null) && !snap.result;
+    ctl.view.setDeployZones(armed ? ctl.zones() : null);
+    if (!armed) ctl.view.setDeployPreview(null, true);
+  }, [selected, drag !== null, snap.result, snap.crowns[0], ctl]);
+
+  const say = useCallback((text: string) => setToast({ text, id: Date.now() }), []);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 1600); return () => clearTimeout(t); }, [toast]);
+
+  const fail = useCallback((i: number, reason: string) => {
+    audio.play('error');
+    setShake(i); setTimeout(() => setShake(null), 420);
+    if (reason === 'insufficient_spirit') { say('Not enough Spirit'); setSpiritFlash(true); setTimeout(() => setSpiritFlash(false), 500); }
+    else if (reason === 'invalid_position') say('Deploy on your side of the river');
+    else if (reason === 'match_over') say('Match is paused');
+  }, [say]);
+
+  const deployAt = useCallback((i: number, clientX: number, clientY: number) => {
+    const rect = ctl.renderer.domElement.getBoundingClientRect();
+    const pos = ctl.view.pick(clientX, clientY, rect);
+    if (!pos) return false;
+    const r = ctl.tryDeploy(i, pos);
+    if (!r.ok) { fail(i, r.reason); return false; }
+    setSelected(null);
+    return true;
+  }, [ctl, fail]);
+
+  const previewAt = useCallback((i: number, clientX: number, clientY: number) => {
+    const rect = ctl.renderer.domElement.getBoundingClientRect();
+    const pos = ctl.view.pick(clientX, clientY, rect);
+    if (!pos) { ctl.view.setDeployPreview(null, false); return false; }
+    const cls = ctl.configOf(snapRef.current.hand[i])?.combatClass;
+    const valid = ctl.validPos(pos);
+    ctl.view.setDeployPreview(pos, valid, cls ? CLASS_STATS[cls].radius * (CLASS_STATS[cls].count > 1 ? 1.8 : 1) : 0.6);
+    return valid;
+  }, [ctl]);
+
+  // ---- card pointer handling (drag OR tap-to-select)
+  const onCardDown = (e: RPE<HTMLButtonElement>, i: number) => {
+    audio.unlock(); audio.startMusic();
+    if (snapRef.current.result || ctl.paused) return;
+    e.preventDefault();
+    dragRef.current = { i, sx: e.clientX, sy: e.clientY, moved: false, pid: e.pointerId };
+    audio.play('cardSelect', 0.7);
+  };
+  useEffect(() => {
+    const move = (e: PointerEvent) => {
+      const d = dragRef.current;
+      if (!d || e.pointerId !== d.pid) return;
+      if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 10) { d.moved = true; setSelected(d.i); }
+      if (!d.moved) return;
+      const tray = document.querySelector('.er-tray')?.getBoundingClientRect();
+      const over = !tray || e.clientY < tray.top;
+      const valid = over ? previewAt(d.i, e.clientX, e.clientY) : false;
+      if (!over) ctl.view.setDeployPreview(null, true);
+      setDrag({ i: d.i, x: e.clientX, y: e.clientY, over, valid });
+    };
+    const up = (e: PointerEvent) => {
+      const d = dragRef.current;
+      if (!d || e.pointerId !== d.pid) return;
+      dragRef.current = null;
+      if (d.moved) {
+        const tray = document.querySelector('.er-tray')?.getBoundingClientRect();
+        const over = !tray || e.clientY < tray.top;
+        if (over) deployAt(d.i, e.clientX, e.clientY);
+        setDrag(null);
+        setSelected(null);
+        ctl.view.setDeployPreview(null, true);
+      } else {
+        // tap: toggle selection
+        setSelected((cur) => (cur === d.i ? null : d.i));
+        const cost = snapRef.current.costs[d.i];
+        if (snapRef.current.spirit < cost) { setSpiritFlash(true); setTimeout(() => setSpiritFlash(false), 400); }
+      }
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); };
+  }, [ctl, deployAt, previewAt]);
+
+  // tap on the arena while a card is selected
+  useEffect(() => {
+    const cv = ctl.renderer.domElement;
+    const down = (e: PointerEvent) => {
+      audio.unlock(); audio.startMusic();
+      if (selected === null || dragRef.current) return;
+      e.preventDefault();
+      deployAt(selected, e.clientX, e.clientY);
+    };
+    const hover = (e: PointerEvent) => { if (selected !== null && !dragRef.current && e.pointerType === 'mouse') previewAt(selected, e.clientX, e.clientY); };
+    cv.addEventListener('pointerdown', down);
+    cv.addEventListener('pointermove', hover);
+    return () => { cv.removeEventListener('pointerdown', down); cv.removeEventListener('pointermove', hover); };
+  }, [ctl, selected, deployAt, previewAt]);
+
+  // keyboard: 1-4 select, Esc cancel / menu
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { if (selected !== null) setSelected(null); else togglePause(); }
+      const n = Number(e.key);
+      if (n >= 1 && n <= 4) setSelected((c) => (c === n - 1 ? null : n - 1));
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  });
+
+  const togglePause = () => {
+    audio.unlock(); audio.play('click');
+    const next = !menu;
+    setMenu(next);
+    ctl.paused = next;
+  };
+
+  const s = snap;
+  const spiritInt = Math.floor(s.spirit + 1e-6);
+  const timeLabel = s.phase === 'overtime' ? 'Overtime' : 'Time Left:';
+  const x2 = s.phase === 'double' || s.phase === 'overtime';
+
+  return (
+    <div className={`er-hud${drag ? ' dragging' : ''}`}>
+      <div className="er-top">
+        <Link to="/" className="er-crest" aria-label="Elf Royale home"><LogoCrest width={150} /></Link>
+        <div className="er-top-right">
+          <div className={`er-timer${s.phase === 'overtime' ? ' ot' : ''}${s.timeLeft <= 10 && !s.result ? ' urgent' : ''}`} role="timer" aria-live="off">
+            <span className="lbl">{timeLabel}</span>
+            <span className="val">{fmt(s.timeLeft)}</span>
+            {x2 && <span className="x2">x2 Spirit</span>}
+          </div>
+          <button className="er-iconbtn" onClick={togglePause} aria-label="Pause and settings"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2" /><rect x="14" y="5" width="4" height="14" rx="1.2" /></svg></button>
+        </div>
+      </div>
+      <div className="er-crowns" aria-label={`Crowns: you ${s.crowns[0]}, opponent ${s.crowns[1]}`}>
+        <div className="er-crownbox enemy"><span className="who">{demo ? 'AI' : aiLabel}</span><CrownIcon /><b>{s.crowns[1]}</b></div>
+        <div className="er-crownbox ally"><b>{s.crowns[0]}</b><CrownIcon /><span className="who">{demo ? 'AI' : 'You'}</span></div>
+      </div>
+      {demo && <div className="er-demo-tag">Demo · AI vs AI</div>}
+
+      {toast && <div key={toast.id} className="er-toast" role="status">{toast.text}</div>}
+      {emote && <div key={emote.id} className="er-emote" aria-live="polite">{emote.text}</div>}
+      <div className="er-chat">
+        {chatOpen && (
+          <div className="er-chat-menu" role="menu" aria-label="Emotes">
+            {['Ho ho ho!', 'Well played!', 'Oops!', 'Merry Christmas!'].map((t) => (
+              <button key={t} role="menuitem" onClick={() => { audio.play('click'); setEmote({ text: t, id: Date.now() }); setChatOpen(false); }}>{t}</button>
+            ))}
+            <small>Emotes show on your screen only (vs AI).</small>
+          </div>
+        )}
+        <button className="er-chat-btn" aria-label="Emotes" aria-expanded={chatOpen} onClick={() => { audio.unlock(); audio.play('click'); setChatOpen((o) => !o); }}>
+          <svg viewBox="0 0 32 28" width="30" height="26" aria-hidden><path d="M4 3h24a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H14l-7 5v-5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" fill="#fff" stroke="#12204a" strokeWidth="2.4" strokeLinejoin="round" /><circle cx="10" cy="12" r="2.2" fill="#12204a" /><circle cx="16" cy="12" r="2.2" fill="#12204a" /><circle cx="22" cy="12" r="2.2" fill="#12204a" /></svg>
+        </button>
+      </div>
+
+      <div className="er-tray" onContextMenu={(e) => e.preventDefault()}>
+        <div className="er-tray-cards">
+          <NextCard config={ctl.configOf(s.next)} cost={s.nextCost} />
+          {s.hand.map((id, i) => (
+            <BattleCard key={i + ':' + id} index={i} config={ctl.configOf(id)} cost={s.costs[i]} spirit={s.spirit} selected={selected === i} shake={shake === i} onPointerDown={onCardDown} />
+          ))}
+        </div>
+        <div className={`er-spirit${spiritFlash ? ' flash' : ''}${s.spirit >= s.maxSpirit - 1e-6 ? ' max' : ''}`} aria-label={`Spirit ${spiritInt} of ${s.maxSpirit}`}>
+          <span className="er-spirit-drop"><CostDrop cost={spiritInt} /></span>
+          <div className="er-spirit-bar">
+            {Array.from({ length: s.maxSpirit }, (_, i) => {
+              const f = Math.max(0, Math.min(1, s.spirit - i));
+              return <span key={i} className={`seg${f >= 1 ? ' full' : ''}`}><i style={{ width: `${f * 100}%` }} /></span>;
+            })}
+            <span className="max">Max: {s.maxSpirit}</span>
+          </div>
+        </div>
+      </div>
+
+      {drag && drag.over && (
+        <div className={`er-drag-ghost${drag.valid ? '' : ' bad'}`} style={{ transform: `translate(${drag.x}px, ${drag.y}px)` }} />
+      )}
+
+      {menu && !result && (
+        <div className="er-modal-wrap" role="dialog" aria-modal="true" aria-label="Paused">
+          <div className="er-modal">
+            <h2>Paused</h2>
+            <label className="er-slider">Music<input type="range" min={0} max={1} step={0.05} value={vol.music} onChange={(e) => { const v = { ...vol, music: +e.target.value }; setVol(v); audio.setVolumes(v); }} /><span>{Math.round(vol.music * 100)}</span></label>
+            <label className="er-slider">Sound effects<input type="range" min={0} max={1} step={0.05} value={vol.sfx} onChange={(e) => { const v = { ...vol, sfx: +e.target.value }; setVol(v); audio.setVolumes(v); audio.play('click'); }} /><span>{Math.round(vol.sfx * 100)}</span></label>
+            <div className="er-modal-btns">
+              <button className="er-btn green" onClick={togglePause}>Resume</button>
+              <Link className="er-btn red" to="/play" onClick={() => audio.play('click')}>Quit battle</Link>
+            </div>
+            <p className="er-note">Practice vs AI · results are saved on this device only and are never ranked.</p>
+          </div>
+        </div>
+      )}
+
+      {result && <ResultScreen r={result} demo={demo} onPlayAgain={onPlayAgain} />}
+    </div>
+  );
+}
+
+function CrownIcon({ lit = true, big = false }: { lit?: boolean; big?: boolean }) {
+  return (
+    <svg className={`er-crown${lit ? '' : ' off'}${big ? ' big' : ''}`} viewBox="0 0 24 20" aria-hidden>
+      <path d="M2 17 L1 5 L7 10 L12 2 L17 10 L23 5 L22 17 Z" fill={lit ? '#ffd34a' : '#3a4670'} stroke={lit ? '#7d5212' : '#1a2350'} strokeWidth="1.6" strokeLinejoin="round" />
+      <rect x="2" y="15.5" width="20" height="3.5" rx="1" fill={lit ? '#e0a93b' : '#2b3766'} stroke={lit ? '#7d5212' : '#1a2350'} strokeWidth="1.2" />
+      {lit && <circle cx="12" cy="11" r="1.8" fill="#e8463f" />}
+    </svg>
+  );
+}
+
+function ResultScreen({ r, demo, onPlayAgain }: { r: MatchResult; demo: boolean; onPlayAgain: () => void }) {
+  const outcome = r.winner === null ? 'draw' : r.winner === 0 ? 'win' : 'loss';
+  useEffect(() => { audio.play(outcome === 'loss' ? 'defeat' : 'victory'); }, [outcome]);
+  const title = outcome === 'win' ? 'Victory!' : outcome === 'loss' ? 'Defeat' : 'Draw';
+  const reason: Record<string, string> = { castle: 'Castle destroyed', crowns: 'More crowns at the final whistle', overtime_tower: 'First tower in overtime', tiebreak_hp: 'Tiebreak: lowest tower health', draw: 'Even match' };
+  return (
+    <div className="er-modal-wrap result" role="dialog" aria-modal="true" aria-label={title}>
+      {outcome === 'win' && (
+        <div className="er-confetti" aria-hidden>
+          {Array.from({ length: 44 }, (_, i) => (
+            <i key={i} style={{ left: `${(i * 37) % 100}%`, background: ['#ffd34a', '#e8463f', '#45c25a', '#7fc0ff', '#ffffff'][i % 5], animationDuration: `${2.4 + ((i * 7) % 10) / 6}s`, animationDelay: `${-((i * 13) % 20) / 8}s` }} />
+          ))}
+        </div>
+      )}
+      <div className={`er-result ${outcome}`}>
+        <h1>{title}</h1>
+        <p className="why">{reason[r.reason] ?? ''}</p>
+        <div className="er-result-crowns">
+          <div className="side"><span className="who">{demo ? 'Blue AI' : 'You'}</span><div>{[0, 1, 2].map((i) => <CrownIcon key={i} big lit={i < r.crowns[0]} />)}</div></div>
+          <span className="vs">vs</span>
+          <div className="side"><span className="who">{demo ? 'Red AI' : 'AI'}</span><div>{[0, 1, 2].map((i) => <CrownIcon key={i} big lit={i < r.crowns[1]} />)}</div></div>
+        </div>
+        <div className="er-modal-btns">
+          <button className="er-btn green" onClick={() => { audio.play('click'); onPlayAgain(); }}><Icon name="cycle" size={18} /> Play Again</button>
+          <Link className="er-btn navy" to="/" onClick={() => audio.play('click')}>Home</Link>
+        </div>
+        <p className="er-note">AI practice match — saved on this device only, never ranked.</p>
+      </div>
+    </div>
+  );
+}

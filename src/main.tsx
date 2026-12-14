@@ -14,6 +14,7 @@ const Explore = lazy(() => import('./pages/Explore'));
 const Character = lazy(() => import('./pages/Character'));
 const Decks = lazy(() => import('./pages/Decks'));
 const Leaderboard = lazy(() => import('./pages/Leaderboard'));
+const CharLab = lazy(() => import('./pages/dev/CharLab'));
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode><BrowserRouter><Suspense fallback={<div className="route-loading" />}>
     <Routes>
@@ -25,5 +26,6 @@ createRoot(document.getElementById('root')!).render(
       <Route path="/character/:id" element={<Character />} />
       <Route path="/decks" element={<Decks />} />
       <Route path="/leaderboard" element={<Leaderboard />} />
+      <Route path="/dev/chars" element={<CharLab />} />
     </Routes>
   </Suspense></BrowserRouter></React.StrictMode>);

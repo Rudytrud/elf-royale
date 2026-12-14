@@ -1,0 +1,246 @@
+// Owns the WebGL renderer, the arena, the battle renderer, the deterministic sim and the AI.
+// Fixed 20 Hz simulation via an accumulator, decoupled from the render frame rate.
+import * as THREE from 'three';
+import { createMatch, applyCommand, step, canDeploy, deployZones, isValidDeployPos, cardFromRoster, DT } from '../../sim/sim';
+import { createAI, type AIController, type AILevel } from '../../ai/ai';
+import type { SimState, Team, Command, CommandResult, Vec2 } from '../../sim/types';
+import { MATCH } from '../../sim/config';
+import type { RosterEntry, CharacterConfig } from '../../game/characterConfig';
+import { ArenaScene } from '../arena/ArenaScene';
+import { BattleRenderer, type SfxName } from './BattleRenderer';
+import { preloadRigs } from './adapters';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+
+/** Cheap colour grade in display space: saturation 1.15, warm highlights, teal shadows. */
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+    void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; float l = dot(c, vec3(0.299, 0.587, 0.114));
+      c = mix(vec3(l), c, 1.15);
+      c += vec3(0.035, 0.018, -0.02) * smoothstep(0.55, 1.0, l);
+      c += vec3(-0.02, 0.012, 0.03) * (1.0 - smoothstep(0.0, 0.45, l));
+      gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }`,
+};
+import { pickQuality, PerfMonitor, isMobileDevice, type QualityTier } from '../quality';
+import { audio } from '../../audio/audio';
+import { simToWorld } from '../coords';
+
+export interface BattleOptions {
+  deck: RosterEntry[]; // 8 entries, player
+  aiDeck: RosterEntry[]; // 8 entries, opponent
+  roster: RosterEntry[];
+  aiLevel: AILevel;
+  seed: number;
+  demo?: boolean; // both sides controlled by AI (screenshots / attract mode)
+  freezeAt?: number | null; // seconds: fast-forward then pause the sim at this time
+  quality?: string | null;
+  hudInsets?: () => { top: number; bottom: number };
+}
+
+export interface HudSnapshot {
+  tick: number; spirit: number; maxSpirit: number; hand: string[]; next: string; costs: number[]; nextCost: number;
+  timeLeft: number; phase: SimState['phase']; crowns: [number, number]; result: SimState['result']; paused: boolean;
+}
+
+export class BattleController {
+  renderer: THREE.WebGLRenderer;
+  arena: ArenaScene;
+  view: BattleRenderer;
+  state: SimState;
+  private ais: (AIController | null)[];
+  private acc = 0;
+  private last = 0;
+  private raf = 0;
+  private quality: QualityTier;
+  private perf: PerfMonitor;
+  private configs = new Map<string, CharacterConfig>();
+  paused = false;
+  private endHandled = false;
+  private endAt = 0;
+  private seq = 1;
+  private w = 1; private h = 1;
+  onEnd: ((r: NonNullable<SimState['result']>) => void) | null = null;
+  onShowResult: ((r: NonNullable<SimState['result']>) => void) | null = null;
+  deploymentsByChar: Record<string, number> = {};
+
+  constructor(private host: HTMLElement, private overlay: HTMLElement, private opts: BattleOptions) {
+    this.quality = pickQuality(opts.quality);
+    const r = new THREE.WebGLRenderer({ antialias: this.quality.antialias, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+    r.setPixelRatio(this.quality.pixelRatio);
+    r.shadowMap.enabled = this.quality.shadows;
+    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.1;
+    r.outputColorSpace = THREE.SRGBColorSpace;
+    r.domElement.className = 'er-canvas';
+    host.appendChild(r.domElement);
+    this.renderer = r;
+    for (const e of opts.roster) this.configs.set(e.config.id, e.config);
+    for (const e of [...opts.deck, ...opts.aiDeck]) this.configs.set(e.config.id, e.config);
+    this.arena = new ArenaScene({ quality: this.quality });
+    this.view = new BattleRenderer(this.arena, overlay, (id) => this.configs.get(id), (n: SfxName, v?: number) => audio.play(n, v));
+    this.state = createMatch({ seed: opts.seed, decks: [opts.deck.map(cardFromRoster), opts.aiDeck.map(cardFromRoster)], shuffle: true });
+    this.ais = [opts.demo ? createAI('hard', 0, { seed: opts.seed + 1 }) : null, createAI(opts.demo ? 'hard' : opts.aiLevel, 1, { seed: opts.seed + 2 })];
+    this.buildComposer();
+    this.perf = new PerfMonitor(this.quality.name, () => this.downgrade(), !opts.quality);
+    this.resize();
+    this.view.onStep(this.state);
+  }
+
+  private composer: EffectComposer | null = null;
+  private bloom: UnrealBloomPass | null = null;
+  private buildComposer() {
+    this.composer?.dispose();
+    this.composer = null; this.bloom = null;
+    if (this.quality.name === 'low') return;
+    const c = new EffectComposer(this.renderer);
+    c.addPass(new RenderPass(this.arena.scene, this.arena.camera));
+    if (this.quality.name === 'high') {
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.5, 0.85);
+      c.addPass(this.bloom);
+    }
+    c.addPass(new OutputPass());
+    c.addPass(new ShaderPass(GradeShader));
+    this.composer = c;
+  }
+
+  private downgrade() {
+    const order = ['high', 'medium', 'low'];
+    const i = order.indexOf(this.quality.name);
+    if (i >= order.length - 1) return;
+    const q = pickQuality(order[i + 1]);
+    this.quality = q;
+    this.perf.setTier(q.name);
+    this.renderer.setPixelRatio(q.pixelRatio);
+    this.renderer.shadowMap.enabled = q.shadows;
+    this.arena.key.castShadow = q.shadows;
+    if (q.shadows) { this.arena.key.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize); this.arena.key.shadow.map?.dispose(); this.arena.key.shadow.map = null as unknown as THREE.WebGLRenderTarget; }
+    this.arena.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m) m.needsUpdate = true; });
+    this.buildComposer();
+    this.resize();
+  }
+
+  resize() {
+    const rect = this.host.getBoundingClientRect();
+    this.w = Math.max(1, rect.width); this.h = Math.max(1, rect.height);
+    this.renderer.setSize(this.w, this.h, false);
+    if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(this.w, this.h); }
+    this.bloom?.resolution.set(this.w / 2, this.h / 2);
+    const ins = this.opts.hudInsets?.() ?? (this.w / this.h < 0.9 ? { top: 0.085, bottom: 0.235 } : { top: 0.01, bottom: 0.15 });
+    this.arena.frame(this.w, this.h, ins);
+    this.view.unitScaleMul = this.w / this.h < 0.9 ? 1.15 : 1;
+    this.view.fx.setScale(this.h / (2 * Math.tan(THREE.MathUtils.degToRad(this.arena.camera.fov) / 2)));
+  }
+
+  /** Preload character assets (shows the loading screen meanwhile). */
+  async prepare() {
+    const cfgs = [...this.opts.deck, ...this.opts.aiDeck].map((e) => e.config);
+    // render the arena while assets stream in
+    this.renderer.render(this.arena.scene, this.arena.camera);
+    await preloadRigs(cfgs);
+  }
+
+  start() {
+    this.last = performance.now();
+    const loop = (now: number) => {
+      this.raf = requestAnimationFrame(loop);
+      const dtMs = Math.min(250, now - this.last);
+      this.last = now;
+      this.perf.frame(now, dtMs);
+      this.frame(dtMs / 1000);
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+
+  private freezeTick() { return this.opts.freezeAt != null ? Math.round(this.opts.freezeAt * MATCH.tickRate) : Infinity; }
+
+  private simStep() {
+    const s = this.state;
+    for (const ai of this.ais) {
+      if (!ai) continue;
+      const cmd = ai.decide(s);
+      if (cmd) {
+        const card = s.players[cmd.team].hand[cmd.handIndex];
+        const r = applyCommand(s, cmd);
+        if (r.ok && card && cmd.team === 0) this.deploymentsByChar[card.characterId] = (this.deploymentsByChar[card.characterId] ?? 0) + 1;
+      }
+    }
+    step(s);
+    this.view.onStep(s);
+  }
+
+  private frame(dt: number) {
+    const s = this.state;
+    const ft = this.freezeTick();
+    if (!this.paused && !s.result) {
+      if (s.tick < ft && ft !== Infinity && s.tick < ft - 2) {
+        // deterministic fast-forward for screenshots
+        const t0 = performance.now();
+        this.view.fastForward = true;
+        while (s.tick < ft && !s.result && performance.now() - t0 < 120) this.simStep();
+        this.view.fastForward = s.tick < ft - 30;
+        this.acc = 0;
+      } else if (s.tick < ft) {
+        this.acc += dt;
+        let n = 0;
+        while (this.acc >= DT && n < 5 && !s.result && s.tick < ft) { this.simStep(); this.acc -= DT; n++; }
+        if (n === 5) this.acc = 0; // spiral-of-death guard
+      }
+    }
+    if (s.result && !this.endHandled) {
+      this.endHandled = true;
+      this.endAt = performance.now();
+      const r = s.result;
+      const loser: Team | null = r.winner === null ? null : r.winner === 0 ? 1 : 0;
+      const castleDown = s.towers.find((t) => t.kind === 'castle' && t.destroyedTick >= 0);
+      const focus = castleDown ? castleDown : loser !== null ? s.towers.find((t) => t.kind === 'castle' && t.team === loser)! : null;
+      if (focus) this.arena.pushIn(simToWorld(focus.pos.x, focus.pos.y));
+      this.view.celebrate(r.winner);
+      this.onEnd?.(r);
+      window.setTimeout(() => this.onShowResult?.(r), 2600);
+    }
+    const alpha = this.paused || s.result || s.tick >= ft ? 1 : Math.min(1, this.acc / DT);
+    this.arena.update(this.paused ? 0 : dt);
+    this.view.render(alpha, this.paused ? 0 : dt, this.w, this.h);
+    if (this.composer) this.composer.render(); else this.renderer.render(this.arena.scene, this.arena.camera);
+  }
+
+  // ---------------------------------------------------------------- player input
+  tryDeploy(handIndex: number, pos: Vec2): CommandResult {
+    const s = this.state;
+    if (this.paused) return { ok: false, reason: 'match_over' };
+    const cmd: Command = { type: 'deploy', team: 0, handIndex, pos, clientSeq: this.seq++ };
+    const card = s.players[0].hand[handIndex];
+    const r = applyCommand(s, cmd);
+    if (r.ok && card) this.deploymentsByChar[card.characterId] = (this.deploymentsByChar[card.characterId] ?? 0) + 1;
+    return r;
+  }
+  check(handIndex: number, pos: Vec2): CommandResult { return canDeploy(this.state, { type: 'deploy', team: 0, handIndex, pos }); }
+  validPos(pos: Vec2) { return isValidDeployPos(this.state, 0, pos); }
+  zones() { return deployZones(this.state, 0); }
+
+  snapshot(): HudSnapshot {
+    const s = this.state, p = s.players[0];
+    return {
+      tick: s.tick, spirit: p.spirit, maxSpirit: MATCH.maxSpirit, hand: p.hand.map((c) => c.characterId), next: p.next.characterId,
+      costs: p.hand.map((c) => c.cost), nextCost: p.next.cost, timeLeft: s.timeLeftSec, phase: s.phase,
+      crowns: [s.players[0].crowns, s.players[1].crowns], result: s.result, paused: this.paused,
+    };
+  }
+  configOf(id: string) { return this.configs.get(id); }
+  isMobile() { return isMobileDevice(); }
+
+  dispose() {
+    cancelAnimationFrame(this.raf);
+    this.view.dispose();
+    this.arena.dispose();
+    this.composer?.dispose();
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
+  }
+}

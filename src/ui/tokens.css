@@ -1,0 +1,18 @@
+/* Elf Royale design tokens — see docs/DESIGN_SYSTEM.md. Midnight blue panels, forest green + royal red accents, antique gold detail. */
+:root{
+  --night-900:#060c1f; --night-800:#0b1530; --night-700:#12204a; --night-600:#1a2d63; --night-500:#24407f;
+  --panel:#0f1d42; --panel-edge:#2b437f; --panel-inner:#0a1636;
+  --gold-300:#ffe7a3; --gold-400:#f7cf6b; --gold-500:#e0a93b; --gold-600:#b77d1f; --gold-700:#7d5212;
+  --green-400:#45c25a; --green-500:#2a9d3f; --green-600:#1d7a30; --green-700:#125220;
+  --red-400:#e8463f; --red-500:#c4241f; --red-600:#951a16; --red-700:#5f0f0c;
+  --spirit-400:#d05cf2; --spirit-500:#a832d8; --spirit-600:#7a1fa8;
+  --snow:#f4f8ff; --ice:#bfe6ff; --ink:#0a1230; --text:#f2f5ff; --text-dim:#b9c3e6; --text-mute:#7f8ab3;
+  --up:#3fd16b; --down:#ff5a5a;
+  --font-display:'Lilita One','Luckiest Guy',system-ui,sans-serif;
+  --font-ui:'Nunito','Trebuchet MS',system-ui,sans-serif;
+  --r-sm:8px; --r-md:14px; --r-lg:20px;
+  --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box} html,body,#root{margin:0;min-height:100%;background:var(--night-900);color:var(--text);font-family:var(--font-ui)}
+.route-loading{min-height:100vh;background:var(--night-900)}
+.placeholder{padding:4rem;font-family:var(--font-display);font-size:2rem}

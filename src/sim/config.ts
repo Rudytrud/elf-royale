@@ -1,0 +1,95 @@
+// Centralized, versioned balance configuration. Combat stats NEVER depend on
+// token price, market cap, volume or holdings. Bump BALANCE_VERSION on any change.
+export const BALANCE_VERSION = '1.0.0';
+
+// ---- Arena (tile units; 1 tile = 1 world unit). Team 0 = player (bottom), team 1 = enemy (top).
+export const ARENA = {
+  width: 18,
+  height: 32,
+  riverY0: 15, // river occupies y in [15,17]
+  riverY1: 17,
+  bridges: [
+    { x: 3.5, halfWidth: 1.25 },
+    { x: 14.5, halfWidth: 1.25 },
+  ],
+  // deployable: own half only (team0: y in [0.5, 14.5]); extended to enemy pocket when that side tower falls
+  deployMarginY: 0.5,
+} as const;
+
+export const MATCH = {
+  tickRate: 20, // fixed simulation timestep (Hz)
+  durationSec: 180,
+  doubleSpiritAtSec: 120, // final minute
+  overtimeSec: 60, // sudden death: first tower destroyed wins
+  maxSpirit: 10,
+  startSpirit: 5,
+  spiritRegenSec: 2.8, // 1 spirit per 2.8s; halved during final minute & overtime
+  handSize: 4,
+  deckSize: 8,
+  deployCooldownTicks: 1, // anti-spam: one deploy per player per tick
+} as const;
+
+export type TowerKind = 'castle' | 'tower';
+export const TOWERS = {
+  tower: { hp: 2400, damage: 90, interval: 0.8, range: 7.5, radius: 1.5 },
+  castle: { hp: 4000, damage: 110, interval: 1.0, range: 7, radius: 2.0 },
+  // positions for team 0; team 1 mirrored (y -> height - y)
+  layout: [
+    { id: 'L', kind: 'tower' as TowerKind, x: 3.5, y: 6.5 },
+    { id: 'R', kind: 'tower' as TowerKind, x: 14.5, y: 6.5 },
+    { id: 'C', kind: 'castle' as TowerKind, x: 9, y: 3 },
+  ],
+} as const;
+
+export type CombatClass =
+  | 'warrior' | 'archer' | 'knight' | 'tank' | 'cavalry' | 'mage'
+  | 'siege' | 'assassin' | 'heavy' | 'support';
+
+export type TargetPriority = 'any' | 'structures' | 'ground-units-first' | 'low-hp';
+
+export type AbilityId =
+  | 'elf_charge'      // warrior: dash + 180% dmg + knockback on first hit
+  | 'volley'          // archer: every 4th shot fires 2 arrows
+  | 'shield_wall'     // knight: 30% damage reduction while above 50% hp
+  | 'frost_slam'      // tank: structure hits slow nearby enemies
+  | 'charge'          // cavalry: after 2.5 tiles of uninterrupted movement, 2x dmg on next hit + speed boost
+  | 'starfall'        // mage: area damage splash r=1.5
+  | 'cannonball'      // siege: long-range splash vs structures
+  | 'backstab'        // assassin: +100% dmg vs units below 50% hp
+  | 'cleave'          // heavy: area melee r=1.2
+  | 'frostbite';      // support: attacks slow target 35% for 2s; aura slows enemies
+
+export interface ClassStats {
+  hp: number;
+  damage: number;
+  interval: number; // seconds between attacks
+  speed: number; // tiles per second
+  range: number; // tiles (melee ~0.8)
+  radius: number; // collision radius
+  cost: number; // Spirit 2..7
+  count: number; // units spawned per card
+  targets: TargetPriority;
+  projectile: null | { speed: number; kind: 'arrow' | 'magic' | 'cannonball' | 'snowball' };
+  splash: number; // 0 = single target
+  ability: AbilityId;
+  abilityName: string;
+  abilityText: string;
+}
+
+export const CLASS_STATS: Record<CombatClass, ClassStats> = {
+  warrior: { hp: 450, damage: 85, interval: 1.2, speed: 1.5, range: 0.8, radius: 0.45, cost: 2, count: 1, targets: 'any', projectile: null, splash: 0, ability: 'elf_charge', abilityName: 'Elf Charge', abilityText: 'Dashes at its first target, dealing 180% damage and knocking it back.' },
+  archer: { hp: 260, damage: 70, interval: 1.0, speed: 1.2, range: 5.5, radius: 0.4, cost: 3, count: 2, targets: 'any', projectile: { speed: 10, kind: 'arrow' }, splash: 0, ability: 'volley', abilityName: 'Candy Volley', abilityText: 'Every fourth shot looses two candy-cane arrows.' },
+  knight: { hp: 1100, damage: 120, interval: 1.2, speed: 1.0, range: 0.9, radius: 0.55, cost: 4, count: 1, targets: 'any', projectile: null, splash: 0, ability: 'shield_wall', abilityName: 'Nutcracker Guard', abilityText: 'Takes 30% less damage while above half health.' },
+  tank: { hp: 3200, damage: 160, interval: 1.6, speed: 0.75, range: 1.0, radius: 0.85, cost: 6, count: 1, targets: 'structures', projectile: null, splash: 0, ability: 'frost_slam', abilityName: 'Frost Slam', abilityText: 'Marches on towers. Each slam slows enemies within 2 tiles.' },
+  cavalry: { hp: 900, damage: 150, interval: 1.3, speed: 2.0, range: 0.9, radius: 0.6, cost: 4, count: 1, targets: 'any', projectile: null, splash: 0, ability: 'charge', abilityName: 'Sleigh Charge', abilityText: 'After running 2.5 tiles it charges: faster, and its next hit deals double damage.' },
+  mage: { hp: 520, damage: 140, interval: 1.6, speed: 1.0, range: 5.0, radius: 0.45, cost: 5, count: 1, targets: 'any', projectile: { speed: 8, kind: 'magic' }, splash: 1.5, ability: 'starfall', abilityName: 'Starfall', abilityText: 'Magic bolts burst on impact, damaging everything nearby.' },
+  siege: { hp: 700, damage: 260, interval: 2.5, speed: 0.6, range: 6.5, radius: 0.6, cost: 5, count: 1, targets: 'structures', projectile: { speed: 7, kind: 'cannonball' }, splash: 1.0, ability: 'cannonball', abilityName: 'Toy Barrage', abilityText: 'Rolls toward towers and shells them from long range.' },
+  assassin: { hp: 420, damage: 95, interval: 0.7, speed: 1.8, range: 0.8, radius: 0.4, cost: 3, count: 1, targets: 'low-hp', projectile: null, splash: 0, ability: 'backstab', abilityName: 'Mischief', abilityText: 'Hunts weakened units and deals double damage to targets below half health.' },
+  heavy: { hp: 1800, damage: 220, interval: 1.7, speed: 0.9, range: 1.1, radius: 0.75, cost: 7, count: 1, targets: 'any', projectile: null, splash: 1.2, ability: 'cleave', abilityName: 'Chain Cleave', abilityText: 'Every swing hits all enemies in front of it.' },
+  support: { hp: 700, damage: 55, interval: 1.2, speed: 0.9, range: 4.5, radius: 0.55, cost: 3, count: 1, targets: 'any', projectile: { speed: 9, kind: 'snowball' }, splash: 0, ability: 'frostbite', abilityName: 'Frostbite', abilityText: 'Snowballs slow their target by 35% for 2 seconds.' },
+};
+
+export const CLASS_LABEL: Record<CombatClass, string> = {
+  warrior: 'Warrior', archer: 'Archer', knight: 'Knight', tank: 'Tank', cavalry: 'Cavalry',
+  mage: 'Mage', siege: 'Siege', assassin: 'Assassin', heavy: 'Heavy', support: 'Support',
+};

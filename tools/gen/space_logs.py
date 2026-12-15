@@ -26,3 +26,10 @@ for sp in sys.argv[1:]:
                 except Exception: lines.append(l[5:])
         print(f"===== {sp} {kind} log (last 80 lines) =====")
         print("\n".join(lines[-80:]))
+
+print("===== gated access check =====")
+for m in ("facebook/dinov3-vitl16-pretrain-lvd1689m",):
+    req = urllib.request.Request(f"https://huggingface.co/{m}/resolve/main/config.json", headers=H, method="HEAD")
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r: print(m, "ACCESS OK", r.status)
+    except Exception as e: print(m, "NO ACCESS", getattr(e, "code", ""), str(e)[:120])

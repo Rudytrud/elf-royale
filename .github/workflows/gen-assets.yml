@@ -23,7 +23,7 @@ jobs:
         if: always()
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
-        run: python tools/gen/space_logs.py Rudytrud/elf-image-edit Rudytrud/elf-trellis2
+        run: python tools/gen/space_logs.py Rudytrud/elf-trellis2
       - name: commit outputs
         if: always()
         run: |

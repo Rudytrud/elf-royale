@@ -4,6 +4,8 @@ on:
     branches: [gen]
     paths: ['gen/jobs/**']
 concurrency: gen-assets
+permissions:
+  contents: write
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -22,6 +24,24 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: python tools/gen/space_logs.py Rudytrud/elf-image-edit Rudytrud/elf-trellis2
+      - name: commit outputs
+        if: always()
+        run: |
+          python - <<'PY'
+          import json, os
+          log = json.load(open('gen/out/log.json')) if os.path.exists('gen/out/log.json') else []
+          ok = [l['id'] for l in log if l.get('ok')]
+          with open('gen/done.txt', 'a') as f:
+              for i in ok: f.write(i + '\n')
+          os.makedirs('gen/results', exist_ok=True)
+          for fn in os.listdir('gen/out'):
+              os.replace(os.path.join('gen/out', fn), os.path.join('gen/results', fn if fn != 'log.json' else f'log_{os.environ["GITHUB_RUN_NUMBER"]}.json'))
+          PY
+          git config user.name "elf-gen-bot"
+          git config user.email "elf-gen-bot@users.noreply.github.com"
+          git add gen/results gen/done.txt
+          git commit -m "gen: results run ${GITHUB_RUN_NUMBER} [skip ci]" || exit 0
+          git pull --rebase -q origin gen && git push -q origin HEAD:gen
       - uses: actions/upload-artifact@v4
         if: always()
         with:

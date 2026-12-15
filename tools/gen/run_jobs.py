@@ -19,6 +19,19 @@ def client(space):
         clients[space] = Client(space, token=tok, verbose=False)
     return clients[space]
 log = []
+import urllib.request, urllib.parse
+HOSTS = {"edit": "https://rudytrud-elf-image-edit.hf.space", "glb": "https://rudytrud-elf-trellis2.hf.space"}
+def fetch(p, job, dst):
+    if isinstance(p, dict):
+        p = p.get("path") or p.get("url")
+    if isinstance(p, str) and os.path.exists(p):
+        shutil.copy(p, dst); return
+    url = p if str(p).startswith("http") else HOSTS[job["type"]] + "/gradio_api/file=" + urllib.parse.quote(str(p))
+    req = urllib.request.Request(url, headers={"x-hf-authorization": f"Bearer {tok}", "User-Agent": "elf-royale"})
+    with urllib.request.urlopen(req, timeout=120) as r, open(dst, "wb") as f:
+        shutil.copyfileobj(r, f)
+    if os.path.getsize(dst) < 1000:
+        raise RuntimeError(f"download too small from {url}")
 for path in sorted(glob.glob(os.path.join(jobs_dir, "*.json"))):
     job = json.load(open(path))
     jid = job["id"]
@@ -36,7 +49,7 @@ for path in sorted(glob.glob(os.path.join(jobs_dir, "*.json"))):
               p = client("Rudytrud/elf-trellis2").predict(job["image_url"], int(job.get("seed", 42)), str(job.get("resolution", "1024")),
                   int(job.get("decimation_target", 300000)), int(job.get("texture_size", 2048)), api_name="/make_glb")
               ext = ".glb"
-          shutil.copy(p, os.path.join(out_dir, jid + ext))
+          fetch(p, job, os.path.join(out_dir, jid + ext))
           log.append({"id": jid, "ok": True, "secs": round(time.time() - t0)})
           print(json.dumps(log[-1]), flush=True)
           break

@@ -1,0 +1,7 @@
+{
+ "id": "toy_cannon_ref",
+ "type": "edit",
+ "image_urls": "https://elf-royale-overhaul.vercel.app/ref/royal_elf_ref.png,https://elf-royale-overhaul.vercel.app/ref/src_toy_cannon.png",
+ "prompt": "Using the 3D cartoon render art style of picture 1, create a clean full view of the toy cannon from picture 2: the whole cannon visible including wheels and base, three-quarter front view, plain pure white background, single object only, no characters or scenery, same design, colors and proportions as picture 2.",
+ "seed": 42
+}

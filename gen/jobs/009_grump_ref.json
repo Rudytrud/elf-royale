@@ -1,0 +1,7 @@
+{
+ "id": "grump_ref",
+ "type": "edit",
+ "image_urls": "https://elf-royale-overhaul.vercel.app/ref/royal_elf_ref.png",
+ "prompt": "Using the 3D cartoon render art style, proportions and material quality of picture 1, create a brand-new original character called the Grump: a short, stocky, grumpy coal-collector gnome with slate-grey skin, a big bushy charcoal-grey beard and bushy eyebrows, a scowl, a droopy patched dark-red-and-brown nightcap with a soot-stained pompom, a frayed mustard-yellow scarf, a soot-smudged dark brown work apron over a patched grey coat, heavy black boots, carrying a lumpy burlap sack of coal over one shoulder and holding a small coal shovel. Full body, standing upright, entire body visible from head to feet, three-quarter front view, plain pure white background, single character only. He must not be green and must not be furry; he is a gnome.",
+ "seed": 42
+}

@@ -1,0 +1,7 @@
+{
+ "id": "nutcracker_ref",
+ "type": "edit",
+ "image_urls": "https://elf-royale-overhaul.vercel.app/ref/royal_elf_ref.png,https://elf-royale-overhaul.vercel.app/ref/src_nutcracker.png",
+ "prompt": "Using the 3D cartoon render art style of picture 1, create a clean full-body view of the nutcracker soldier from picture 2: standing upright, entire body visible from head to feet, three-quarter front view, plain pure white background, single character only, no other characters or scenery, same design, colors, outfit, accessories and proportions as picture 2.",
+ "seed": 42
+}

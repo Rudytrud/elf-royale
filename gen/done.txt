@@ -19,3 +19,5 @@ krampus_glb
 frost_golem_glb
 toy_cannon_glb
 grump_glb
+elf_body
+elf_sword

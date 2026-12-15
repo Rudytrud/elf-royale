@@ -1,0 +1,19 @@
+[
+ {
+  "id": "elf_body",
+  "ok": true,
+  "secs": 65
+ },
+ {
+  "id": "elf_sword",
+  "ok": true,
+  "secs": 54
+ },
+ {
+  "id": "elf_shield",
+  "ok": false,
+  "attempt": 1,
+  "secs": 42,
+  "error": "aise self._exception\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/concurrent/futures/thread.py\", line 59, in run\n    result = self.fn(*self.args, **self.kwargs)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 1077, in _inner\n    predictions = _predict(*data, **kwargs)\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 1185, in _predict\n    result = self._sse_fn_v1plus(helper, event_id, self.protocol)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 1385, in _sse_fn_v1plus\n    return utils.get_pred_from_sse_v1plus(\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/utils.py\", line 386, in get_pred_from_sse_v1plus\n    raise exception\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/concurrent/futures/thread.py\", line 59, in run\n    result = self.fn(*self.args, **self.kwargs)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/utils.py\", line 502, in stream_sse_v1plus\n    raise concurrent.futures.CancelledError()\nconcurrent.futures._base.CancelledError\n"
+ }
+]

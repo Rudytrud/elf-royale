@@ -25,19 +25,24 @@ for path in sorted(glob.glob(os.path.join(jobs_dir, "*.json"))):
     if jid in done:
         continue
     t0 = time.time()
-    try:
-        if job["type"] == "edit":
-            p = client("Rudytrud/elf-image-edit").predict(job["image_urls"], job["prompt"], int(job.get("seed", 42)),
-                int(job.get("steps", 40)), float(job.get("guidance", 4.0)), int(job.get("width", 1024)), int(job.get("height", 1024)),
-                api_name="/edit_reference")
-            ext = ".png"
-        else:
-            p = client("Rudytrud/elf-trellis2").predict(job["image_url"], int(job.get("seed", 42)), str(job.get("resolution", "1024")),
-                int(job.get("decimation_target", 300000)), int(job.get("texture_size", 2048)), api_name="/make_glb")
-            ext = ".glb"
-        shutil.copy(p, os.path.join(out_dir, jid + ext))
-        log.append({"id": jid, "ok": True, "secs": round(time.time() - t0)})
-    except Exception as e:
-        log.append({"id": jid, "ok": False, "secs": round(time.time() - t0), "error": clean(e)[:600]})
-    print(json.dumps(log[-1]), flush=True)
+    for attempt in (1, 2):
+      try:
+          if job["type"] == "edit":
+              p = client("Rudytrud/elf-image-edit").predict(job["image_urls"], job["prompt"], int(job.get("seed", 42)),
+                  int(job.get("steps", 40)), float(job.get("guidance", 4.0)), int(job.get("width", 1024)), int(job.get("height", 1024)),
+                  api_name="/edit_reference")
+              ext = ".png"
+          else:
+              p = client("Rudytrud/elf-trellis2").predict(job["image_url"], int(job.get("seed", 42)), str(job.get("resolution", "1024")),
+                  int(job.get("decimation_target", 300000)), int(job.get("texture_size", 2048)), api_name="/make_glb")
+              ext = ".glb"
+          shutil.copy(p, os.path.join(out_dir, jid + ext))
+          log.append({"id": jid, "ok": True, "secs": round(time.time() - t0)})
+          print(json.dumps(log[-1]), flush=True)
+          break
+      except Exception as e:
+        err = "".join(traceback.format_exception(e))[-1500:]
+        log.append({"id": jid, "ok": False, "attempt": attempt, "secs": round(time.time() - t0), "error": clean(err)})
+        print(json.dumps(log[-1]), flush=True)
+        time.sleep(20)
 json.dump(log, open(os.path.join(out_dir, "log.json"), "w"), indent=1)

@@ -10,3 +10,12 @@ grump_ref
 nutcracker_ref2
 krampus_ref2
 santa_ref2
+snowman_glb
+nutcracker_glb
+gingerbread_glb
+santa_glb
+reindeer_glb
+krampus_glb
+frost_golem_glb
+toy_cannon_glb
+grump_glb

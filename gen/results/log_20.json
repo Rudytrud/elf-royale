@@ -1,0 +1,47 @@
+[
+ {
+  "id": "snowman_glb",
+  "ok": true,
+  "secs": 67
+ },
+ {
+  "id": "nutcracker_glb",
+  "ok": true,
+  "secs": 32
+ },
+ {
+  "id": "gingerbread_glb",
+  "ok": true,
+  "secs": 55
+ },
+ {
+  "id": "santa_glb",
+  "ok": true,
+  "secs": 60
+ },
+ {
+  "id": "reindeer_glb",
+  "ok": true,
+  "secs": 45
+ },
+ {
+  "id": "krampus_glb",
+  "ok": true,
+  "secs": 48
+ },
+ {
+  "id": "frost_golem_glb",
+  "ok": true,
+  "secs": 68
+ },
+ {
+  "id": "toy_cannon_glb",
+  "ok": true,
+  "secs": 79
+ },
+ {
+  "id": "grump_glb",
+  "ok": true,
+  "secs": 101
+ }
+]

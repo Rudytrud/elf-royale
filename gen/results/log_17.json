@@ -1,0 +1,9 @@
+[
+ {
+  "id": "snowman_glb",
+  "ok": false,
+  "attempt": 1,
+  "secs": 0,
+  "error": "Traceback (most recent call last):\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 49, in <module>\n    p = client(\"Rudytrud/elf-trellis2\").predict(job[\"image_url\"], int(job.get(\"seed\", 42)), str(job.get(\"resolution\", \"1024\")),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 19, in client\n    clients[space] = Client(space, token=tok, verbose=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 152, in __init__\n    raise ValueError(\nValueError: The current space is in the invalid state: RUNTIME_ERROR. Please contact the owner to fix this.\n"
+ }
+]

@@ -7,3 +7,6 @@ krampus_ref
 frost_golem_ref
 toy_cannon_ref
 grump_ref
+nutcracker_ref2
+krampus_ref2
+santa_ref2

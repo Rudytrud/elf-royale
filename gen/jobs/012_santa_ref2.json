@@ -1,0 +1,7 @@
+{
+ "id": "santa_ref2",
+ "type": "edit",
+ "image_urls": "https://elf-royale-overhaul.vercel.app/ref/src_santa.png",
+ "prompt": "Create a clean full-body view of the Santa Claus warrior from this image (not the reindeer) as a high-quality stylized 3D cartoon game character render (like a modern mobile strategy game hero), soft studio lighting, clean materials: red Santa hat with white fur trim, big white beard, red coat with white fur trim, wide brown belt with gold buckle, brown gloves, black boots, holding a large silver sword with a gold crossguard and red gem raised in one hand. Standing upright, entire body visible from hat to boots, three-quarter front view, plain pure white background, single character only, no shield, no crown.",
+ "seed": 7
+}

@@ -1,0 +1,9 @@
+{
+ "id": "nutcracker_staff",
+ "type": "edit",
+ "image_urls": "https://elf-royale-overhaul.vercel.app/ref/clean/nutcracker.png",
+ "prompt": "Show only the red-and-white striped candy-cane staff from picture 1 by itself, standing vertical with the hook at the top, front view, plain pure white background. Keep exactly the same 3D cartoon render style, face, colors, materials, outfit details and proportions as picture 1.",
+ "seed": 5,
+ "fast": true,
+ "steps": 8
+}

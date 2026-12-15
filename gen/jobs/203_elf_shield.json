@@ -3,6 +3,7 @@
  "type": "edit",
  "image_urls": "https://elf-royale-overhaul.vercel.app/ref/royal_elf_ref.png",
  "prompt": "Show only the shield from picture 1 by itself, with no character: the same red heater shield with gold rim and white snowflake emblem. Seen straight from the front, slightly turned, entire shield visible, plain pure white background. Keep exactly the same 3D cartoon render style, face, colors, materials, outfit details and proportions as picture 1.",
- "seed": 11
+ "seed": 11,
+ "fast": true,
+ "steps": 8
 }
-

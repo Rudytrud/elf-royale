@@ -1,0 +1,9 @@
+{
+ "id": "env_cottage",
+ "type": "edit",
+ "image_urls": "https://elf-royale-overhaul.vercel.app/ref/env/src_cottage.png",
+ "prompt": "Create a clean 3D model render of the small wooden Christmas cottage from picture 1: log walls, thick snow on the roof, a warmly glowing window, a wreath on the door. Stylized 3D cartoon render in the style of a polished mobile strategy game (warm, chunky, hand-crafted), soft studio lighting, single isolated object centered, entire object visible, three-quarter view from slightly above, plain pure white background, no characters, no UI, no text.",
+ "seed": 3,
+ "fast": true,
+ "steps": 8
+}

@@ -1,0 +1,9 @@
+{
+ "id": "snowman_body",
+ "type": "edit",
+ "image_urls": "https://elf-royale-overhaul.vercel.app/ref/clean/snowman.png",
+ "prompt": "Show the same snowman from picture 1 facing the camera directly (front view), with two thin wooden stick arms held out to the sides angled downward, plain pure white background, single character only. Keep exactly the same 3D cartoon render style, face, colors, materials, outfit details and proportions as picture 1.",
+ "seed": 5,
+ "fast": true,
+ "steps": 8
+}

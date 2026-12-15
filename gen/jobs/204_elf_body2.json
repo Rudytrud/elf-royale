@@ -3,5 +3,7 @@
  "type": "edit",
  "image_urls": "https://elf-royale-overhaul.vercel.app/ref/royal_elf_ref.png",
  "prompt": "Show the same elf character from picture 1 without the sword and without the shield: hands empty and relaxed in loose fists. Keep his long floppy green elf hat that bends and droops down to his right side ending in a large white fluffy pompom, with the gold crown band around it, exactly as in picture 1. Keep the red scarf, gold shoulder pauldrons, green tunic with white fur trim, brown belt with gold buckle, brown gloves and boots with fur cuffs. He stands in a symmetric A-pose, facing the camera directly (front view), arms angled down about 40 degrees away from the body so the hands do not touch the torso, legs straight and slightly apart. Entire body visible from the hat to the boots, plain pure white background, single character only. Keep exactly the same 3D cartoon render style, face, colors and proportions as picture 1.",
- "seed": 23
+ "seed": 23,
+ "fast": true,
+ "steps": 8
 }

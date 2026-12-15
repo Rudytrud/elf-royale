@@ -1,0 +1,9 @@
+{
+ "id": "env_king_tower",
+ "type": "edit",
+ "image_urls": "https://elf-royale-overhaul.vercel.app/ref/env/src_king_tower.png",
+ "prompt": "Create a clean 3D model render of the castle king tower from picture 1 without the king figure: square crenellated grey stone tower with snow on the battlements, gold trim, and a red banner with a white snowflake hanging on the front. Stylized 3D cartoon render in the style of a polished mobile strategy game (warm, chunky, hand-crafted), soft studio lighting, single isolated object centered, entire object visible, three-quarter view from slightly above, plain pure white background, no characters, no UI, no text.",
+ "seed": 3,
+ "fast": true,
+ "steps": 8
+}

@@ -1,0 +1,9 @@
+{
+ "id": "grump_shovel",
+ "type": "edit",
+ "image_urls": "https://elf-royale-overhaul.vercel.app/ref/clean/grump.png",
+ "prompt": "Show only the small coal shovel from picture 1 by itself, standing vertical with the blade at the bottom, front view, plain pure white background. Keep exactly the same 3D cartoon render style, face, colors, materials, outfit details and proportions as picture 1.",
+ "seed": 5,
+ "fast": true,
+ "steps": 8
+}

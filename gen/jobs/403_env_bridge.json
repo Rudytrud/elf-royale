@@ -1,0 +1,9 @@
+{
+ "id": "env_bridge",
+ "type": "edit",
+ "image_urls": "https://elf-royale-overhaul.vercel.app/ref/env/src_bridge.png",
+ "prompt": "Create a clean 3D model render of the wooden plank bridge from picture 1 by itself: chunky wooden planks with four wooden corner posts topped with small glowing lights, a little snow on the edges. Stylized 3D cartoon render in the style of a polished mobile strategy game (warm, chunky, hand-crafted), soft studio lighting, single isolated object centered, entire object visible, three-quarter view from slightly above, plain pure white background, no characters, no UI, no text.",
+ "seed": 3,
+ "fast": true,
+ "steps": 8
+}

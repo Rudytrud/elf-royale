@@ -42,7 +42,7 @@ for path in sorted(glob.glob(os.path.join(jobs_dir, "*.json"))):
       try:
           if job["type"] == "edit":
               p = client("Rudytrud/elf-image-edit").predict(job["image_urls"], job["prompt"], int(job.get("seed", 42)),
-                  int(job.get("steps", 40)), float(job.get("guidance", 4.0)), int(job.get("width", 1024)), int(job.get("height", 1024)),
+                  int(job.get("steps", 40)), float(job.get("guidance", 4.0)), int(job.get("width", 1024)), int(job.get("height", 1024)), bool(job.get("fast", False)),
                   api_name="/edit_reference")
               ext = ".png"
           else:

@@ -1,0 +1,42 @@
+[
+ {
+  "id": "nutcracker_ref",
+  "ok": true,
+  "secs": 98
+ },
+ {
+  "id": "gingerbread_ref",
+  "ok": true,
+  "secs": 93
+ },
+ {
+  "id": "santa_ref",
+  "ok": true,
+  "secs": 93
+ },
+ {
+  "id": "reindeer_ref",
+  "ok": true,
+  "secs": 94
+ },
+ {
+  "id": "krampus_ref",
+  "ok": true,
+  "secs": 94
+ },
+ {
+  "id": "frost_golem_ref",
+  "ok": true,
+  "secs": 93
+ },
+ {
+  "id": "toy_cannon_ref",
+  "ok": true,
+  "secs": 99
+ },
+ {
+  "id": "grump_ref",
+  "ok": true,
+  "secs": 55
+ }
+]

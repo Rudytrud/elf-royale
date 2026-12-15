@@ -1,1 +1,9 @@
 snowman_ref
+nutcracker_ref
+gingerbread_ref
+santa_ref
+reindeer_ref
+krampus_ref
+frost_golem_ref
+toy_cannon_ref
+grump_ref

@@ -1,0 +1,7 @@
+{
+ "id": "elf_body",
+ "type": "edit",
+ "image_urls": "https://elf-royale-overhaul.vercel.app/ref/royal_elf_ref.png",
+ "prompt": "Show the same elf character from picture 1 without the sword and without the shield: hands empty and relaxed in loose fists. He stands in a symmetric A-pose, facing the camera directly (front view), arms angled down about 40 degrees away from the body so the hands do not touch the torso, legs straight and slightly apart. Entire body visible from hat tip to boots, plain pure white background, single character only. Keep exactly the same 3D cartoon render style, face, colors, materials, outfit details and proportions as picture 1.",
+ "seed": 11
+}

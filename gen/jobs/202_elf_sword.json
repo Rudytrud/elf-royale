@@ -1,0 +1,7 @@
+{
+ "id": "elf_sword",
+ "type": "edit",
+ "image_urls": "https://elf-royale-overhaul.vercel.app/ref/royal_elf_ref.png",
+ "prompt": "Show only the sword from picture 1 by itself, with no character: the same crystal-blue blade, gold crossguard and red gem, gold grip and pommel. The sword stands perfectly vertical with the blade pointing up, seen from the front, entire sword visible, plain pure white background. Keep exactly the same 3D cartoon render style, face, colors, materials, outfit details and proportions as picture 1.",
+ "seed": 11
+}

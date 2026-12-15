@@ -13,7 +13,7 @@ def get(url, n=3_000_000, t=20):
     except Exception as e:
         buf += f"\n<<{type(e).__name__}: {e}>>".encode()
     return re.sub(r"hf_[A-Za-z0-9]+", "[token]", buf.decode("utf-8", "replace"))
-NOISE = re.compile(r"\|[ █▏▎▍▌▋▊▉]*\||it/s|B/s|Fetching|Downloading|SyntaxWarning|mathcal")
+NOISE = re.compile(r"(?!.*elf-diag)\|[ █▏▎▍▌▋▊▉]*\||it/s|B/s|Fetching|Downloading|SyntaxWarning|mathcal")
 for sp in sys.argv[1:]:
     rt = get(f"https://huggingface.co/api/spaces/{sp}/runtime", 200000)
     try:

@@ -112,3 +112,4 @@ Events the renderer gets for these: `ability` (with the ability id, plus `charge
 **Determinism:** the AI's RNG is seeded from `state.seed`, its team and its level (override with `opts.seed`), so the same match replays identically.
 
 Measured results: see `docs/TEST_RESULTS.md` § Simulation. Hard beats Easy 98 %, Normal beats Easy 66 %, Hard beats Normal 72 %.
+- **1.2.0** (Dec 16, readability): melee units approach a target via spread "attack slots" around it instead of its centre, so allies no longer pile onto one side (melee pile-up 72.6 % → 40.2 % of pairs; stuck/pass-through workaround events → 0). 1000-match hard-AI comparison vs 1.1.0: every class's inclusion win rate within ±0.6 pts (heavy 47.9 → 47.5 %), i.e. no measurable class shift. Evidence: `overhaul/evidence/2026-12-16_perf/H_readability/bal1000_*.json`.

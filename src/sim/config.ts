@@ -1,6 +1,6 @@
 // Centralized, versioned balance configuration. Combat stats NEVER depend on
 // token price, market cap, volume or holdings. Bump BALANCE_VERSION on any change.
-export const BALANCE_VERSION = '1.1.0'; // see docs/GAME_DESIGN.md "Balance changelog"
+export const BALANCE_VERSION = '1.2.0'; // see docs/GAME_DESIGN.md "Balance changelog"
 
 // ---- Arena (tile units; 1 tile = 1 world unit). Team 0 = player (bottom), team 1 = enemy (top).
 export const ARENA = {

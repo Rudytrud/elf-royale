@@ -650,7 +650,8 @@ function updateUnit(s: SimState, u: Unit) {
   }
   let speed = st.speed * sm;
   if (u.charging) speed *= st.ability === 'elf_charge' ? SIM.elfChargeSpeedMul : SIM.cavalryChargeSpeedMul;
-  const wp = waypoint(u, tgt.pos);
+  let wp = waypoint(u, tgt.pos);
+  if (!st.projectile && wp === tgt.pos && d < 3) wp = attackSlot(s, u, tgt, st.range);
   let dir = norm({ x: wp.x - u.pos.x, y: wp.y - u.pos.y });
   dir = steerAroundTowers(s, u, dir, wp, tgt);
   dir = steerAroundUnits(s, u, dir, tgt);
@@ -662,6 +663,21 @@ function updateUnit(s: SimState, u: Unit) {
   u.pos.y += dir.y * stepLen;
   if (dir.x || dir.y) u.facing = Math.atan2(dir.y, dir.x);
   u.moveDist += stepLen;
+}
+
+function attackSlot(s: SimState, u: Unit, tgt: Entity, range: number): Vec2 {
+  const ring = entRadius(tgt) + u.radius + range * 0.7;
+  let th = Math.atan2(u.pos.y - tgt.pos.y, u.pos.x - tgt.pos.x);
+  for (const o of s.units) {
+    if (o === u || o.team !== u.team || o.state === 'dead' || o.targetId !== tgt.id || CLASS_STATS[o.combatClass].projectile) continue;
+    const od = dist(o.pos, tgt.pos);
+    if (od > ring + o.radius + 1.0) continue;
+    const need = 2 * Math.asin(Math.min(1, (u.radius + o.radius) * 1.6 / (2 * ring)));
+    let dth = th - Math.atan2(o.pos.y - tgt.pos.y, o.pos.x - tgt.pos.x);
+    dth = Math.atan2(Math.sin(dth), Math.cos(dth));
+    if (Math.abs(dth) < need) th += (dth >= 0 ? 1 : -1) * (need - Math.abs(dth));
+  }
+  return { x: tgt.pos.x + Math.cos(th) * ring, y: tgt.pos.y + Math.sin(th) * ring };
 }
 
 function attack(s: SimState, u: Unit, tgt: Entity) {

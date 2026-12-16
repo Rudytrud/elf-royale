@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { puffTexture, ringTexture, dotTexture, glowTexture, iceBurstTexture } from '../textures';
 import { rbox } from '../batcher';
 import { materials } from '../materials';
+import { BillboardBatch } from './billboardBatch';
 
 interface Puff { s: THREE.Sprite; life: number; max: number; v: THREE.Vector3; grow: number; op: number; spin?: number }
 interface Ring { m: THREE.Mesh; life: number; max: number; r0: number; r1: number; op: number }
@@ -46,6 +47,15 @@ export class FX {
     this.sparkPts.renderOrder = 20;
     this.group.add(this.sparkPts);
   }
+  private _b: { puff: BillboardBatch; flash: BillboardBatch; ice: BillboardBatch; ring: BillboardBatch } | null = null;
+  private batches() {
+    return this._b ??= {
+      puff: new BillboardBatch(this.group, this.puffMat.map!, THREE.NormalBlending, 15),
+      flash: new BillboardBatch(this.group, this.flashMat.map!, THREE.AdditiveBlending, 16),
+      ice: new BillboardBatch(this.group, this.iceMat.map!, THREE.AdditiveBlending, 16),
+      ring: new BillboardBatch(this.group, ringTexture(), THREE.AdditiveBlending, 4, true),
+    };
+  }
   setScale(px: number) { (this.sparkPts.material as THREE.ShaderMaterial).uniforms.uScale.value = px; }
 
   puff(pos: THREE.Vector3, o: { size?: number; color?: number; life?: number; rise?: number; count?: number; spread?: number; opacity?: number } = {}) {
@@ -58,18 +68,17 @@ export class FX {
       const size = (o.size ?? 0.9) * (0.7 + Math.random() * 0.5);
       s.scale.setScalar(size);
       s.renderOrder = 15;
-      this.group.add(s);
       this.puffs.push({ s, life: 0, max: (o.life ?? 0.7) * (0.8 + Math.random() * 0.4), v: new THREE.Vector3((Math.random() - 0.5) * 0.8, o.rise ?? 0.6, (Math.random() - 0.5) * 0.8), grow: size * 1.3, op: o.opacity ?? 0.9 });
     }
   }
 
   /** pooled sprite with its own material copy (so opacity/colour can vary per instance) */
   private take(src: THREE.SpriteMaterial): THREE.Sprite {
+    // data-only sprite: drawn by the instanced batch of its source material (one draw call per effect type)
     const s = this.pool.pop() ?? new THREE.Sprite(src.clone());
     const m = s.material;
-    m.map = src.map; m.blending = src.blending; m.color.set(0xffffff); m.opacity = 1; m.rotation = 0; m.needsUpdate = true;
-    s.visible = true;
-    this.group.add(s);
+    m.map = src.map; m.blending = src.blending; m.color.set(0xffffff); m.opacity = 1; m.rotation = 0;
+    s.userData.src = src;
     return s;
   }
 
@@ -91,10 +100,9 @@ export class FX {
   ring(pos: THREE.Vector3, r1: number, color: number, life = 0.45, r0 = 0.2, op = 0.85) {
     let mat = this.ringMats.get(color);
     if (!mat) { mat = new THREE.MeshBasicMaterial({ map: ringTexture(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }); this.ringMats.set(color, mat); }
-    const m = new THREE.Mesh(this.ringGeo, mat.clone());
+    const m = new THREE.Mesh(this.ringGeo, mat); // data only: drawn by the instanced ring batch
     m.position.copy(pos); m.position.y += 0.05;
-    m.renderOrder = 4;
-    this.group.add(m);
+    m.userData.op = 0;
     this.rings.push({ m, life: 0, max: life, r0, r1, op });
   }
 
@@ -125,7 +133,7 @@ export class FX {
       const p = this.puffs[i];
       p.life += dt;
       const t = p.life / p.max;
-      if (t >= 1) { this.group.remove(p.s); p.s.visible = false; if (this.pool.length < 80) this.pool.push(p.s); else p.s.material.dispose(); this.puffs.splice(i, 1); continue; }
+      if (t >= 1) { if (this.pool.length < 80) this.pool.push(p.s); else p.s.material.dispose(); this.puffs.splice(i, 1); continue; }
       if (p.spin) p.s.material.rotation += p.spin * dt;
       p.s.position.addScaledVector(p.v, dt);
       p.v.multiplyScalar(1 - dt * 2);
@@ -136,12 +144,22 @@ export class FX {
       const r = this.rings[i];
       r.life += dt;
       const t = r.life / r.max;
-      if (t >= 1) { this.group.remove(r.m); (r.m.material as THREE.Material).dispose(); this.rings.splice(i, 1); continue; }
+      if (t >= 1) { this.rings.splice(i, 1); continue; }
       const e = 1 - Math.pow(1 - t, 3);
       const rad = r.r0 + (r.r1 - r.r0) * e;
       r.m.scale.set(rad * 2, 1, rad * 2);
-      (r.m.material as THREE.MeshBasicMaterial).opacity = r.op * (1 - t);
+      r.m.userData.op = r.op * (1 - t);
     }
+    // instanced draw of every live puff / flash / ice burst / ring
+    const B = this.batches();
+    for (const b of [B.puff, B.flash, B.ice, B.ring]) b.begin();
+    for (const p of this.puffs) {
+      const src = p.s.userData.src as THREE.SpriteMaterial;
+      const b = src === this.flashMat ? B.flash : src === this.iceMat ? B.ice : B.puff;
+      b.push(p.s.position, p.s.scale.x, p.s.material.rotation, p.s.material.color, p.s.material.opacity);
+    }
+    for (const r of this.rings) B.ring.push(r.m.position, r.m.scale.x, 0, (r.m.material as THREE.MeshBasicMaterial).color, r.m.userData.op);
+    for (const b of [B.puff, B.flash, B.ice, B.ring]) b.end();
     let n = 0;
     for (let i = this.sparkList.length - 1; i >= 0; i--) {
       const s = this.sparkList[i];

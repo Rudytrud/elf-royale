@@ -39,7 +39,9 @@ export function pickQuality(override?: string | null): QualityTier {
   if (o && o in tiers) return tiers[o as QualityTier['name']];
   try { if (new URLSearchParams(location.search).get('resetq') === '1') { localStorage.removeItem('er-quality'); localStorage.removeItem('er-quality-pinned'); } } catch { /* ignore */ }
   try { const saved = localStorage.getItem('er-quality'); if (saved && saved in tiers) return tiers[saved as QualityTier['name']]; } catch { /* private mode */ }
-  return tiers.high;
+  // Owner's iPhone 17 Max test (Dec 16): Balanced was the steadiest (avg 50, 1% low 20); High avg 43 / 1% low 8.
+  // Balanced is the provisional mobile default until High is shown sustainable; Ultra is never chosen automatically.
+  return mobile ? tiers.balanced : tiers.high;
 }
 
 export interface PerfSample { t: number; fps: number; frameMs: number }

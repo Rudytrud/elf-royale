@@ -27,7 +27,7 @@ function measureInsets() {
 export default function Battle() {
   const [params] = useSearchParams();
   const roster = useRosterSafe(); // starters + launched characters once the roster source lands
-  const demo = params.get('demo') === '1';
+  const demo = params.get('demo') === '1' || params.has('bench'); // benchmark runs AI vs AI
   const ai = (['easy', 'normal', 'hard'].includes(params.get('ai') || '') ? params.get('ai') : 'normal') as AILevel;
   const freeze = params.get('freeze') ? Number(params.get('freeze')) : null;
   const quality = params.get('quality');

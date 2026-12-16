@@ -1,3 +1,4 @@
+import { TOWER_SCALE } from '../arena/generatedEnv';
 // Consumes SimState snapshots (20 Hz) and renders them smoothly: unit rigs, HP bars, projectiles,
 // impact FX, damage numbers, tower bars and destruction, deploy previews.
 import * as THREE from 'three';
@@ -122,12 +123,13 @@ export class BattleRenderer {
       buildRig(cfg).then((rig) => {
         if (!this.group.parent) { rig.dispose(); return; }
         const holder = new THREE.Group();
-        holder.scale.setScalar(tv.kind === 'castle' ? 2.5 : 2.0);
+        holder.scale.setScalar((tv.kind === 'castle' ? 2.5 : 2.0) * Math.sqrt(tv.kind === 'castle' ? TOWER_SCALE.castle : TOWER_SCALE.tower)); // occupants follow the tower size, softened
         holder.rotation.y = team === 0 ? Math.PI * 0.0 : 0;
+        rig.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = this.unitShadows; });
         holder.add(rig.root);
         rig.setTeamTint(null);
         rig.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = false; });
-        holder.position.y = tv.kind === 'castle' ? 0.75 : 0.45; // stand on the battlements, above the merlons
+        holder.position.y = (tv.kind === 'castle' ? 0.75 : 0.45) * (tv.kind === 'castle' ? TOWER_SCALE.castle : TOWER_SCALE.tower); // stand on the battlements, above the merlons
         tv.figureAnchor.clear();
         tv.figureAnchor.add(holder);
         holder.updateMatrixWorld(true);

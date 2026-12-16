@@ -321,7 +321,7 @@ export class ArenaScene {
       });
       for (let i = 0; i < 22; i++) { const x = (fr() < 0.5 ? -1 : 1) * (PLATEAU.x + 2 + fr() * 14), z = (fr() - 0.5) * 50; if (Math.abs(z) > 3) rock(b, M, x, z, 0.8 + fr() * 1.3, i, -D); }
       this.treeBlobs = blobs;
-      if (this.opts.generated) this.pineJob = placeInstanced(s, 'pine', genPines, false);
+      if (this.opts.generated) this.pineJob = placeInstanced(s, 'pine_lo', genPines, false) /* forest: 1.1k-tri pine (4k original kept for close views) */;
     });
     if (this.opts.generated) for (const [x, z] of LANTERN_SPOTS) glows.push({ pos: new THREE.Vector3(x, LANTERN_H * 0.62, z), size: 1.6, color: 0xffb35a, pool: 1.6 } as GlowSpot);
     // back-wall banners (enemy red) and front (player blue)

@@ -70,9 +70,46 @@ export const LANTERN_SPOTS: [number, number][] = (() => {
   return [[-W - 2.0, -5.2], [W + 2.0, 5.2], [-W - 2.0, 11.4], [W + 2.0, -11.6], [-3.6, H + 2.2], [3.6, H + 2.2], [-3.6, -H - 2.2], [3.6, -H - 2.2]];
 })();
 
-export const GEN_TOWER_HEIGHT = { castle: 5.9, tower: 4.1 };
+/** Visual tower heights. Models are normalised to height 1; footprint = height x model aspect
+ *  (king_tower 0.86 wide, arena_tower 1.2 wide). Gameplay hitboxes: castle radius 2.0, tower radius 1.5. */
+const BASE_TOWER_HEIGHT = { castle: 5.9, tower: 4.1 };
+/** Castle-proportion candidates (owner directive Dec 16): multipliers on BASE_TOWER_HEIGHT. */
+export const TOWER_SCALE_CANDIDATES: Record<string, { castle: number; tower: number }> = {
+  current: { castle: 1, tower: 1 },
+  A: { castle: 0.8, tower: 0.8 },
+  B: { castle: 0.65, tower: 0.75 },
+  C: { castle: 0.6, tower: 0.7 },
+  // D: critics' hybrid (visual + gameplay + mobile UX, Dec 16): side towers -30% (C), king -28% on a plinth that
+  // exactly covers its 4x4-tile hitbox, so the king stays the widest building and there is no invisible wall.
+  D: { castle: 0.72, tower: 0.7 },
+};
+export const DEFAULT_TOWER_SCALE = 'D';
+export function towerScaleId(): string {
+  try { const q = new URLSearchParams(location.search).get('towers'); if (q && q in TOWER_SCALE_CANDIDATES) return q; } catch { /* ssr */ }
+  return DEFAULT_TOWER_SCALE;
+}
+const TS = TOWER_SCALE_CANDIDATES[towerScaleId()];
+export const TOWER_SCALE = TS;
+export const GEN_TOWER_HEIGHT = { castle: BASE_TOWER_HEIGHT.castle * TS.castle, tower: BASE_TOWER_HEIGHT.tower * TS.tower };
 
 /** Fill each TowerView body with the generated tower model (team 0 banners recoloured blue). */
+const PLINTH_H = 0.28;
+let plinthProto: THREE.Group | null = null;
+function plinth(): THREE.Group {
+  if (!plinthProto) {
+    const g = new THREE.Group();
+    const stone = new THREE.MeshStandardMaterial({ color: 0x9c9aa6, roughness: 0.88 });
+    const trim = new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.4, metalness: 0.6 });
+    const snow = new THREE.MeshStandardMaterial({ color: 0xdbe4f1, roughness: 0.93 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(4.0, PLINTH_H, 4.0), stone); base.position.y = PLINTH_H / 2;
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(4.06, 0.05, 4.06), trim); lip.position.y = PLINTH_H - 0.02;
+    const drift = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.04, 3.7), snow); drift.position.y = PLINTH_H + 0.02;
+    for (const m of [base, lip, drift]) { m.castShadow = true; m.receiveShadow = true; g.add(m); }
+    plinthProto = g;
+  }
+  return plinthProto.clone(true);
+}
+
 export async function dressTowers(towers: Map<string, TowerView>) {
   const jobs: Promise<void>[] = [];
   for (const tv of towers.values()) {
@@ -85,9 +122,14 @@ export async function dressTowers(towers: Map<string, TowerView>) {
       if (tv.team === 0) hueSwap(o, 0.995, 0.6, 0.07);
       for (const c of [...tv.body.children]) tv.body.remove(c);
       tv.body.add(o);
-      tv.figureAnchor.position.set(0, h - 0.05, 0);
-      tv.barAnchor.position.set(0, h + 0.75, 0);
-      tv.muzzle.position.set(0, h * 0.92, 0.2);
+      if (tv.kind === 'castle') {
+        // king plinth = gameplay footprint (TOWERS.castle.radius 2.0 -> 4x4 tiles): troops visibly stop at its edge
+        const pl = plinth(); o.position.y = PLINTH_H; tv.body.add(pl);
+      }
+      const top = h + (tv.kind === 'castle' ? PLINTH_H : 0);
+      tv.figureAnchor.position.set(0, top - 0.05, 0);
+      tv.barAnchor.position.set(0, top + 0.5, 0);
+      tv.muzzle.position.set(0, top * 0.92, 0.2);
     })());
   }
   await Promise.all(jobs);
@@ -123,13 +165,18 @@ export async function placeInstanced(parent: THREE.Object3D, name: string, items
   const src = await model(name);
   src.updateMatrixWorld(true);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-  src.traverse((o) => {
-    const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
-    const geo = mesh.geometry.clone(); geo.applyMatrix4(mesh.matrixWorld);
-    const im = new THREE.InstancedMesh(geo, mesh.material, items.length);
-    items.forEach((it, i) => { q.setFromAxisAngle(up, it.ry); m4.compose(new THREE.Vector3(it.x, it.y, it.z), q, new THREE.Vector3(it.h, it.h, it.h)); im.setMatrixAt(i, m4); });
-    im.castShadow = castShadow; im.receiveShadow = true;
-    im.computeBoundingSphere();
-    parent.add(im);
-  });
+  // split into spatial chunks so off-screen groups are frustum-culled (one instanced mesh never culls)
+  const chunks = new Map<string, typeof items>();
+  for (const it of items) { const k = `${Math.floor(it.x / 26)},${Math.floor(it.z / 26)}`; (chunks.get(k) ?? chunks.set(k, []).get(k)!).push(it); }
+  for (const list of chunks.values()) {
+    src.traverse((o) => {
+      const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
+      const geo = mesh.geometry.clone(); geo.applyMatrix4(mesh.matrixWorld);
+      const im = new THREE.InstancedMesh(geo, mesh.material, list.length);
+      list.forEach((it, i) => { q.setFromAxisAngle(up, it.ry); m4.compose(new THREE.Vector3(it.x, it.y, it.z), q, new THREE.Vector3(it.h, it.h, it.h)); im.setMatrixAt(i, m4); });
+      im.castShadow = castShadow; im.receiveShadow = true; im.name = `inst:${name}`;
+      im.computeBoundingSphere();
+      parent.add(im);
+    });
+  }
 }

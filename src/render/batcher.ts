@@ -68,6 +68,9 @@ export class StaticBatcher {
 // ---- shared geometry helpers (cached) ----
 const gcache = new Map<string, THREE.BufferGeometry>();
 export function rbox(w: number, h: number, d: number, r = 0.08, seg = 2): THREE.BufferGeometry {
+  // Perf (Dec 16 breakdown: snow batch alone was 261k tris): bevel subdivisions are invisible on small pieces at
+  // gameplay distance, so pieces whose smaller extent is under 0.6 units use a single bevel step (108 vs 300-588 tris).
+  if (Math.min(w, h, d) < 0.6 && Math.max(w, h, d) < 2.5) seg = 1;
   const k = `rb${w},${h},${d},${r},${seg}`;
   if (!gcache.has(k)) gcache.set(k, new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2 - 1e-3, h / 2 - 1e-3, d / 2 - 1e-3)));
   return gcache.get(k)!;

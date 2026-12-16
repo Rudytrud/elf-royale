@@ -1,3 +1,4 @@
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { renderSettings } from '../render/renderSettings';
 // Generated-model characters (overhaul pipeline).
 // Each base ships one GLB produced by tools/assets/rig_biped.py:
@@ -84,6 +85,38 @@ function harmonise(m: THREE.MeshStandardMaterial) {
   if (m.normalMap) m.normalMap.anisotropy = renderSettings.anisotropy;
 }
 
+/** Props are merged once per file into one mesh per material and shared by every unit that carries them
+ *  (perf: hand-built props were up to ~35 meshes each, e.g. the snowflake staff). */
+const propCache = new Map<string, Promise<{ geo: THREE.BufferGeometry; mat: THREE.Material }[]>>();
+async function mergedProp(file: string): Promise<THREE.Group> {
+  let pr = propCache.get(file);
+  if (!pr) {
+    pr = loadGLB(file).then((pg) => {
+      pg.scene.updateMatrixWorld(true);
+      const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
+      pg.scene.traverse((o) => {
+        const m = o as THREE.Mesh; if (!m.isMesh) return;
+        const g = m.geometry.clone().applyMatrix4(m.matrixWorld);
+        for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+        if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+        if (!g.attributes.normal) g.computeVertexNormals();
+        const mat = m.material as THREE.Material;
+        (byMat.get(mat) ?? byMat.set(mat, []).get(mat)!).push(g.index ? g.toNonIndexed() : g);
+      });
+      return [...byMat.entries()].map(([mat, gs]) => {
+        const geo = gs.length === 1 ? gs[0] : (mergeGeometries(gs, false) ?? gs[0]);
+        const mm = (mat as THREE.MeshStandardMaterial).clone(); harmonise(mm); mm.userData.shared = true;
+        return { geo, mat: mm };
+      });
+    });
+    propCache.set(file, pr);
+  }
+  const parts = await pr;
+  const g = new THREE.Group();
+  for (const { geo, mat } of parts) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m); }
+  return g;
+}
+
 export async function buildModelCharacter(config: CharacterConfig, spec: ModelBaseSpec, opts: { lodBias?: number } = {}): Promise<CharacterRig> {
   const gltf = await loadGLB(spec.file);
   const inst = skelClone(gltf.scene);
@@ -117,9 +150,7 @@ export async function buildModelCharacter(config: CharacterConfig, spec: ModelBa
   const propList = propIds.flatMap((id) => { const v = spec.props[id]; return v ? (Array.isArray(v) ? v : [v]).map((ps) => ({ id, ps })) : []; });
   for (const { id, ps } of propList) {
     const sock = boneOf(ps.socket); if (!sock) continue;
-    const pg = await loadGLB(ps.file);
-    const p = pg.scene.clone(true);
-    p.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = true; const mm = (m.material as THREE.MeshStandardMaterial).clone(); harmonise(mm); m.material = mm; } });
+    const p = await mergedProp(ps.file);
     const holder = new THREE.Group(); holder.name = `prop:${id}`; holder.add(p);
     if (ps.pos) holder.position.fromArray(ps.pos); if (ps.rot) holder.rotation.set(...ps.rot); if (ps.scale) holder.scale.setScalar(ps.scale);
     sock.add(holder);
@@ -177,7 +208,7 @@ export async function buildModelCharacter(config: CharacterConfig, spec: ModelBa
     },
     dispose() {
       mixer.stopAllAction();
-      root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const mm = m.material as THREE.Material; mm.dispose(); } });
+      root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const mm = m.material as THREE.Material; if (!mm.userData.shared) mm.dispose(); } });
       (ring.material as THREE.Material).dispose(); ring.geometry.dispose();
     },
   } as any;

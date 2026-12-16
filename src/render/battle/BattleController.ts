@@ -14,6 +14,7 @@ import type { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBl
 import type { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { applyRenderSettings } from '../renderSettings';
 import { PerfOverlay } from './perfOverlay';
+import { BenchRunner, benchParams } from './bench';
 import { buildComposer, configureRenderer, DEFAULT_PIPELINE, type PipelineOptions } from '../pipeline';
 
 import { QUALITY_ORDER, pickQuality, PerfMonitor, isMobileDevice, type QualityTier } from '../quality';
@@ -79,7 +80,9 @@ export class BattleController {
     this.view.unitShadows = this.quality.unitShadows;
     this.state = createMatch({ seed: opts.seed, decks: [opts.deck.map(cardFromRoster), opts.aiDeck.map(cardFromRoster)], shuffle: true });
     const crowd = typeof location !== 'undefined' ? Number(new URLSearchParams(location.search).get('crowd') || 0) : 0;
-    if (crowd > 0) this.spawnCrowd(Math.min(120, crowd));
+    const bp = benchParams();
+    if (bp) { this.spawnCrowd(bp.troops); for (const u of this.state.units) { u.hp = u.maxHp = 1e9; } this.benchCfg = bp; }
+    else if (crowd > 0) this.spawnCrowd(Math.min(120, crowd));
     this.ais = [opts.demo ? createAI('hard', 0, { seed: opts.seed + 1 }) : null, createAI(opts.demo ? 'hard' : opts.aiLevel, 1, { seed: opts.seed + 2 })];
     this.buildComposer();
     const autoq = typeof location === 'undefined' || new URLSearchParams(location.search).get('autoq') !== '0';
@@ -147,6 +150,7 @@ export class BattleController {
 
   start() {
     this.last = performance.now();
+    if (this.benchCfg) { this.perf.enabled = false; this.bench = new BenchRunner(this.overlay, this.benchCfg, performance.now() - this.bornAt, () => this.quality, this.renderer); }
     const loop = (now: number) => {
       this.raf = requestAnimationFrame(loop);
       const dtMs = Math.min(250, now - this.last);
@@ -155,6 +159,7 @@ export class BattleController {
       this.renderer.info.reset(); // counted per frame across all passes (autoReset is off)
       this.frame(dtMs / 1000);
       this.overlayPerf?.frame(dtMs, now, this.renderer, this.state.units.reduce((n, u) => n + (u.hp > 0 ? 1 : 0), 0));
+      this.bench?.frame(now, dtMs);
     };
     this.raf = requestAnimationFrame(loop);
   }
@@ -180,6 +185,9 @@ export class BattleController {
   private simSpeed = typeof location !== 'undefined' ? Math.max(1, Math.min(16, Number(new URLSearchParams(location.search).get('speed') || 1))) : 1;
 
   private overlayPerf: PerfOverlay | null = null;
+  private benchCfg: ReturnType<typeof benchParams> = null;
+  private bench: BenchRunner | null = null;
+  private bornAt = performance.now();
   /** switch profile live (perf overlay buttons); remembered on this device */
   setQualityProfile(name: QualityTier['name']) {
     try { localStorage.setItem('er-quality', name); localStorage.setItem('er-quality-pinned', '1'); } catch { /* ignore */ }
@@ -192,6 +200,7 @@ export class BattleController {
     if (q.shadows) { this.arena.key.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize); this.arena.key.shadow.map?.dispose(); this.arena.key.shadow.map = null as unknown as THREE.WebGLRenderTarget; }
     this.arena.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m) m.needsUpdate = true; });
     this.buildComposer(); this.resize();
+    this.bench?.reset();
   }
 
   private freezeTick() { return this.opts.freezeAt != null ? Math.round(this.opts.freezeAt * MATCH.tickRate) : Infinity; }

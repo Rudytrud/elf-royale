@@ -10,6 +10,7 @@ import { groundHeightAt } from '../arena/ArenaScene';
 import { TEAM_COLORS } from '../arena/towers';
 import { simToWorld, facingToRotY, HALF_W, HALF_H } from '../coords';
 import { ProxyBatch } from './instancedProxies';
+import { setPropParent, setPropShadows, syncProps, addPropInstance } from './propInstancing';
 import { glowTexture, dotTexture, ringTexture } from '../textures';
 import { buildRig, type CharacterRig } from './adapters';
 import { FX } from './fx';
@@ -78,9 +79,12 @@ export class BattleRenderer {
   /** extra troop scale for small portrait screens (set by the controller on resize) */
   unitScaleMul = 1;
   /** real shadow casting for unit rigs (high tier) */
-  unitShadows = false;
+  private _unitShadows = false;
+  get unitShadows() { return this._unitShadows; }
+  set unitShadows(v: boolean) { this._unitShadows = v; setPropShadows(v); }
 
   constructor(private arena: ArenaScene, private overlay: HTMLElement, private getConfig: (id: string) => CharacterConfig | undefined, private sfx: (n: SfxName, vol?: number) => void = () => {}) {
+    setPropParent(this.group);
     arena.scene.add(this.group);
     this.group.add(this.fx.group, this.zones, this.preview);
     this.shadowMat = new THREE.MeshBasicMaterial({ map: glowTexture('rgba(10,12,40,1)', 'rgba(10,12,40,0)'), transparent: true, opacity: 0.45, depthWrite: false });
@@ -235,7 +239,7 @@ export class BattleRenderer {
         holder.add(rig.root);
         group.add(holder);
         holder.updateMatrixWorld(true);
-        if (!(rig as { fromFactory?: boolean }).fromFactory) addOutline(rig.root, 0.035); // factory rigs carry their own outline
+        if (!(rig as { fromFactory?: boolean }).fromFactory) { addOutline(rig.root, 0.035); addPropOutlines(rig.root, 0.035); } // factory rigs carry their own outline
         const h = (rig as CharacterRig & { height?: number }).height;
         if (h && h > 0.2) { v.barBaseY = h * sc + 0.35; v.bar.position.y = v.barBaseY; }
         v.holder = holder;
@@ -726,6 +730,7 @@ export class BattleRenderer {
   }
   /** after render(): copy every visible indicator proxy into its instance buffer */
   syncIndicators() {
+    syncProps();
     const B = this._batches; if (!B) return;
     B.shadow.sync(); B.frost.sync(); B.disc[0].sync(); B.disc[1].sync(); B.barBg.sync(); B.barFill[0].sync(); B.barFill[1].sync(); B.barHi.sync();
   }
@@ -736,6 +741,7 @@ export class BattleRenderer {
   dispose() {
     for (const id of [...this.units.keys()]) this.removeUnit(id);
     this.barLayer.remove(); this.dmgLayer.remove();
+    setPropParent(null);
     this.arena.scene.remove(this.group);
   }
 }
@@ -765,6 +771,19 @@ function outlineFor(thickness: number) {
     outlineMats.set(k, m);
   }
   return m;
+}
+/** instanced props: outline each prop part with an instanced inverted hull (same look as addOutline) */
+function addPropOutlines(root: THREE.Object3D, worldThickness: number) {
+  root.updateMatrixWorld(true);
+  const ws = new THREE.Vector3();
+  root.traverse((o) => {
+    const part = o.userData.propPart as { key: string; geo: THREE.BufferGeometry } | undefined;
+    if (!part) return;
+    o.getWorldScale(ws);
+    const local = Math.min(0.2, worldThickness / Math.max(1e-3, (Math.abs(ws.x) + Math.abs(ws.y) + Math.abs(ws.z)) / 3));
+    const k = Math.round(local * 200) / 200; // quantised: units of one type share one outline batch
+    addPropInstance(`${part.key}#ol${k}`, part.geo, outlineFor(k), o, 0, true);
+  });
 }
 export function addOutline(root: THREE.Object3D, worldThickness: number) {
   const meshes: THREE.Mesh[] = [];

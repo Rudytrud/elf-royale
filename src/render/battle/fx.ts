@@ -112,7 +112,7 @@ export class FX {
     for (let i = 0; i < n; i++) {
       const s = 0.12 + Math.random() * 0.22;
       const m = new THREE.Mesh(rbox(s * 1.3, s, s, 0.03), this.debrisMat);
-      m.castShadow = true;
+      m.castShadow = false; // short-lived debris: no shadow (lets the static shadow map stay cached)
       m.position.copy(pos).add(new THREE.Vector3((Math.random() - 0.5) * 1.6, 1 + Math.random() * 1.6, (Math.random() - 0.5) * 1.6));
       (m as THREE.Mesh).userData.c = color;
       this.group.add(m);

@@ -9,7 +9,7 @@
 // Fixed scene: deterministic troop layout (spawnCrowd), no card deployments, troops/towers can't die, clock held —
 // the troop count, positions and the ongoing fight are identical on every run and profile.
 // Dynamic combat: fresh match, fixed seed, both sides played by the seeded AI (same deployment schedule each run).
-// Every step: 5 s warm-up (excluded, reported) then the measured window. Shader programs compiled during the
+// Every step: 12 s warm-up (excluded, reported) then the measured window. Shader programs compiled during the
 // measured window are counted (progsDuring) so compilation hitches are visible. Asset loading happens before step 1.
 // renderer.info is reset once per frame (autoReset off), so calls/tris include every pass of that frame
 // (shadow map, scene, bloom, output).
@@ -23,7 +23,7 @@ export type BenchKind = 'fixed' | 'combat' | 'sustained';
 export interface BenchStep { kind: BenchKind; profile: QualityTier['name']; troops: number; measureMs: number; label?: string }
 export interface BenchCfg { plan: BenchStep[]; name: string }
 
-const WARM_MS = 5000;
+const WARM_MS = 12000; // all troops engaged + every projectile/effect type seen before measuring (validated Dec 16)
 export const BENCH_COUNTS = [10, 20, 40, 60];
 
 export function benchParams(): BenchCfg | null {

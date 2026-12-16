@@ -24,6 +24,7 @@ export class ProxyBatch {
   }
   /** a placeholder Object3D that is positioned like the old mesh was */
   proxy(): THREE.Object3D { const o = new THREE.Object3D(); this.proxies.add(o); return o; }
+  add(o: THREE.Object3D) { this.proxies.add(o); }
   release(o: THREE.Object3D) { this.proxies.delete(o); }
   sync() {
     let i = 0;
@@ -38,7 +39,7 @@ export class ProxyBatch {
   }
   private grow(cap: number) {
     const old = this.mesh; const m = this.make(cap);
-    m.renderOrder = old.renderOrder;
+    m.renderOrder = old.renderOrder; m.castShadow = old.castShadow; m.receiveShadow = old.receiveShadow; m.userData = old.userData;
     this.parent.remove(old); old.dispose();
     (this as { mesh: THREE.InstancedMesh }).mesh = m; this.cap = cap;
     this.parent.add(m);

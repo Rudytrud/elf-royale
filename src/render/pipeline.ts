@@ -63,7 +63,21 @@ export function buildComposer(r: THREE.WebGLRenderer, scene: THREE.Scene, camera
     bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.25, 0.3, 1.8);
     c.addPass(bloom);
   }
-  c.addPass(new OutputPass());
+  const out = new OutputPass();
+  c.addPass(out);
   if (o.grade) c.addPass(new ShaderPass(GradeShader));
+  else {
+    // Single HDR target (validated: identical pixels). Scene -> bloom (in place) -> output (to screen) never needs the
+    // composer's second full-size MSAA HalfFloat buffer; keep the read buffer fixed and replace the idle one with a
+    // 1x1 placeholder (~41 MB of GPU memory at 1.5x on a large phone).
+    out.needsSwap = false;
+    // EffectComposer renders the scene into readBuffer (= renderTarget2) and only writes to writeBuffer on swaps.
+    const cc = c as unknown as { renderTarget1: THREE.WebGLRenderTarget; renderTarget2: THREE.WebGLRenderTarget; writeBuffer: THREE.WebGLRenderTarget; readBuffer: THREE.WebGLRenderTarget };
+    cc.renderTarget2.dispose(); // its clone of rt was never allocated on the GPU yet; drop it and read from rt itself
+    const dummy = new THREE.WebGLRenderTarget(1, 1);
+    dummy.setSize = () => dummy; // composer.setSize() must not grow it
+    cc.renderTarget2 = rt; cc.readBuffer = rt;
+    cc.renderTarget1 = dummy; cc.writeBuffer = dummy;
+  }
   return { composer: c, bloom };
 }

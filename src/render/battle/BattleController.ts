@@ -140,6 +140,7 @@ export class BattleController {
     const rect = this.host.getBoundingClientRect();
     this.w = Math.max(1, rect.width); this.h = Math.max(1, rect.height);
     this.renderer.setSize(this.w, this.h, false);
+    this.dirtyShadows();
     if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(this.w, this.h); }
     this.bloom?.resolution.set(this.w / 2, this.h / 2);
     const ins = this.opts.hudInsets?.() ?? (this.w / this.h < 0.9 ? { top: 0.085, bottom: 0.235 } : { top: 0.01, bottom: 0.15 });
@@ -158,6 +159,7 @@ export class BattleController {
 
   start() {
     this.last = performance.now();
+    this.dirtyShadows(6000); // late-arriving scenery
     if (this.benchCfg) {
       this.perf.enabled = false;
       this.bench = new BenchRunner(this.overlay, this.benchCfg, performance.now() - this.bornAt, {
@@ -168,14 +170,16 @@ export class BattleController {
     }
     const loop = (now: number) => {
       this.raf = requestAnimationFrame(loop);
-      const dtMs = Math.min(250, now - this.last);
+      const rawMs = now - this.last;
+      const dtMs = Math.min(250, rawMs);
       this.last = now;
       this.perf.frame(now, dtMs);
       this.dynres.frame(now, dtMs, this.perf.intervalMs);
       this.renderer.info.reset(); // counted per frame across all passes (autoReset is off)
+      this.updateShadowCache(now);
       this.frame(dtMs / 1000);
       this.overlayPerf?.frame(dtMs, now, this.renderer, this.state.units.reduce((n, u) => n + (u.hp > 0 ? 1 : 0), 0));
-      if (this.bench) { if (this.benchHold) this.holdBenchScene(); this.bench.frame(now, dtMs); }
+      if (this.bench) { if (this.benchHold) this.holdBenchScene(); this.bench.frame(now, rawMs); }
     };
     this.raf = requestAnimationFrame(loop);
   }
@@ -248,7 +252,21 @@ export class BattleController {
     if (q.name === 'high') return [Math.min(dev, 1.5), Math.min(dev, 2)];
     return [q.pixelRatio, q.pixelRatio];
   }
-  private syncDynres() { const [mn, mx] = this.dprRange(this.quality); this.dynres?.setRange(this.quality.pixelRatio, mn, mx); this.dynres?.hold(performance.now()); }
+  /**
+   * Static shadow cache: when units don't cast shadows (Balanced) every shadow caster is static scenery, so the shadow
+   * map is rendered only while something static changes (asset loading, resize, profile change, tower collapse) instead
+   * of every frame. Identical pixels; saves the whole shadow pass (~50 draw calls, ~340k triangles at 40 troops).
+   */
+  private shadowDirtyUntil = 0;
+  dirtyShadows(ms = 1500) { this.shadowDirtyUntil = Math.max(this.shadowDirtyUntil, performance.now() + ms); }
+  private updateShadowCache(now: number) {
+    const sm = this.renderer.shadowMap;
+    if (!sm.enabled) return;
+    if (this.quality.unitShadows) { sm.autoUpdate = true; return; }
+    sm.autoUpdate = false;
+    if (now < this.shadowDirtyUntil) sm.needsUpdate = true;
+  }
+  private syncDynres() { this.dirtyShadows(); const [mn, mx] = this.dprRange(this.quality); this.dynres?.setRange(this.quality.pixelRatio, mn, mx); this.dynres?.hold(performance.now()); }
   /** CPU ms of the last frame: sim step, scene/unit update, render submission (GPU time is not visible to JS) */
   readonly cpuTiming = { sim: 0, view: 0, submit: 0 };
   /** switch profile live (perf overlay buttons); remembered on this device */
@@ -279,7 +297,10 @@ export class BattleController {
         if (r.ok && card && cmd.team === 0) this.deploymentsByChar[card.characterId] = (this.deploymentsByChar[card.characterId] ?? 0) + 1;
       }
     }
+    if (this.benchHold) this.holdBenchScene();
     step(s);
+    if (this.benchHold) this.holdBenchScene();
+    for (const e of s.events) if (e.t === 'tower_destroyed') this.dirtyShadows(4000); // collapse animation
     this.view.onStep(s);
   }
 

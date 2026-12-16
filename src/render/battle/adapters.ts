@@ -39,7 +39,7 @@ for (const [k, v] of Object.entries(MODEL_SPECS)) registerModelBase(k, v);
 export async function buildRig(config: CharacterConfig): Promise<CharacterRig & { fromFactory?: boolean }> {
   // overhaul: bases with generated, rigged GLB models use the new pipeline
   if (hasModelBase(config.look.base)) {
-    try { return await buildModelCharacter(config, MODEL_SPECS[config.look.base]!); } catch (e) { console.warn('[battle] generated model failed for', config.id, e); }
+    try { return await buildModelCharacter(config, MODEL_SPECS[config.look.base]!, { instanceProps: true }); } catch (e) { console.warn('[battle] generated model failed for', config.id, e); }
   }
   const f = await loadFactory();
   if (f?.buildCharacter) {

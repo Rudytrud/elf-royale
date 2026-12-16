@@ -9,6 +9,7 @@ import { renderSettings } from '../render/renderSettings';
 // so they can be swapped per CharacterLook without touching the body.
 // Implements the same CharacterRig interface as the legacy factory, so battle/UI code is unchanged.
 import * as THREE from 'three';
+import { propInstancingActive, addPropInstance, releasePropInstances } from '../render/battle/propInstancing';
 import { clone as skelClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { loadGLB } from './loader';
 import { getSharedEnv } from '../render/lighting2';
@@ -111,7 +112,7 @@ function stripRestTracks(gltf: { scene: THREE.Object3D; animations: THREE.Animat
 }
 
 const propCache = new Map<string, Promise<{ geo: THREE.BufferGeometry; mat: THREE.Material }[]>>();
-async function mergedProp(file: string): Promise<THREE.Group> {
+async function mergedProp(file: string, instanced = false): Promise<THREE.Group> {
   let pr = propCache.get(file);
   if (!pr) {
     pr = loadGLB(file).then((pg) => {
@@ -157,11 +158,21 @@ async function mergedProp(file: string): Promise<THREE.Group> {
   }
   const parts = await pr;
   const g = new THREE.Group();
+  if (instanced && propInstancingActive()) {
+    // battle: an instanced draw per prop part for all units; this unit only carries a proxy transform
+    parts.forEach(({ geo, mat }, i) => {
+      const proxy = new THREE.Object3D(); const key = `${file}#${i}`;
+      proxy.userData.propPart = { key, geo };
+      addPropInstance(key, geo, mat, proxy);
+      g.add(proxy);
+    });
+    return g;
+  }
   for (const { geo, mat } of parts) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m); }
   return g;
 }
 
-export async function buildModelCharacter(config: CharacterConfig, spec: ModelBaseSpec, opts: { lodBias?: number } = {}): Promise<CharacterRig> {
+export async function buildModelCharacter(config: CharacterConfig, spec: ModelBaseSpec, opts: { lodBias?: number; instanceProps?: boolean } = {}): Promise<CharacterRig> {
   const gltf = await loadGLB(spec.file);
   const inst = skelClone(gltf.scene);
   const root = new THREE.Group(); root.name = `char2:${config.id}`;
@@ -194,7 +205,7 @@ export async function buildModelCharacter(config: CharacterConfig, spec: ModelBa
   const propList = propIds.flatMap((id) => { const v = spec.props[id]; return v ? (Array.isArray(v) ? v : [v]).map((ps) => ({ id, ps })) : []; });
   for (const { id, ps } of propList) {
     const sock = boneOf(ps.socket); if (!sock) continue;
-    const p = await mergedProp(ps.file);
+    const p = await mergedProp(ps.file, !!opts.instanceProps);
     const holder = new THREE.Group(); holder.name = `prop:${id}`; holder.add(p);
     if (ps.pos) holder.position.fromArray(ps.pos); if (ps.rot) holder.rotation.set(...ps.rot); if (ps.scale) holder.scale.setScalar(ps.scale);
     sock.add(holder);
@@ -252,6 +263,7 @@ export async function buildModelCharacter(config: CharacterConfig, spec: ModelBa
       root.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; const u = m?.userData?.outfit; if (u) { const c = new THREE.Color(hex ?? '#000'); const h = { h: 0, s: 0, l: 0 }; c.getHSL(h); u.uTargetHue.value = h.h; u.uTargetSat.value = h.s; u.uEnable.value = hex ? 1 : 0; } });
     },
     dispose() {
+      releasePropInstances(root);
       mixer.stopAllAction();
       root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const mm = m.material as THREE.Material; if (!mm.userData.shared) mm.dispose(); } });
       (ring.material as THREE.Material).dispose(); ring.geometry.dispose();

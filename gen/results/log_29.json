@@ -1,0 +1,119 @@
+[
+ {
+  "id": "elf_body2_glb",
+  "ok": true,
+  "secs": 70
+ },
+ {
+  "id": "elf_sword_glb",
+  "ok": true,
+  "secs": 21
+ },
+ {
+  "id": "elf_shield_glb",
+  "ok": true,
+  "secs": 48
+ },
+ {
+  "id": "nutcracker_body_glb",
+  "ok": true,
+  "secs": 41
+ },
+ {
+  "id": "gingerbread_body_glb",
+  "ok": true,
+  "secs": 60
+ },
+ {
+  "id": "santa_body_glb",
+  "ok": true,
+  "secs": 93
+ },
+ {
+  "id": "reindeer_body_glb",
+  "ok": true,
+  "secs": 49
+ },
+ {
+  "id": "krampus_body_glb",
+  "ok": true,
+  "secs": 44
+ },
+ {
+  "id": "frost_golem_body_glb",
+  "ok": true,
+  "secs": 51
+ },
+ {
+  "id": "grump_body_glb",
+  "ok": true,
+  "secs": 77
+ },
+ {
+  "id": "snowman_body_glb",
+  "ok": true,
+  "secs": 106
+ },
+ {
+  "id": "env_king_tower_glb",
+  "ok": true,
+  "secs": 89
+ },
+ {
+  "id": "env_arena_tower_glb",
+  "ok": true,
+  "secs": 148
+ },
+ {
+  "id": "env_bridge_glb",
+  "ok": true,
+  "secs": 59
+ },
+ {
+  "id": "env_wall_glb",
+  "ok": true,
+  "secs": 38
+ },
+ {
+  "id": "env_pine_glb",
+  "ok": true,
+  "secs": 52
+ },
+ {
+  "id": "env_lantern_glb",
+  "ok": true,
+  "secs": 24
+ },
+ {
+  "id": "env_cottage_glb",
+  "ok": false,
+  "attempt": 1,
+  "secs": 175,
+  "error": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 498, in predict\n    ).result()\n      ^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 1481, in result\n    return super().result(timeout=timeout)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/concurrent/futures/_base.py\", line 456, in result\n    return self.__get_result()\n           ^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/concurrent/futures/_base.py\", line 401, in __get_result\n    raise self._exception\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/concurrent/futures/thread.py\", line 59, in run\n    result = self.fn(*self.args, **self.kwargs)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 1077, in _inner\n    predictions = _predict(*data, **kwargs)\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 1197, in _predict\n    raise AppError(message=message, **result)\ngradio_client.exceptions.AppError: [CuMesh] CUDA error:\n    File:       src/utils.h\n    Line:       43\n    Error code: 2\n    Error text: out of memory\n\n"
+ },
+ {
+  "id": "env_market_stall_glb",
+  "ok": true,
+  "secs": 96
+ },
+ {
+  "id": "env_presents_glb",
+  "ok": true,
+  "secs": 119
+ },
+ {
+  "id": "env_banner_glb",
+  "ok": true,
+  "secs": 48
+ },
+ {
+  "id": "env_candy_cane_glb",
+  "ok": true,
+  "secs": 40
+ },
+ {
+  "id": "env_snow_rock_glb",
+  "ok": true,
+  "secs": 76
+ }
+]

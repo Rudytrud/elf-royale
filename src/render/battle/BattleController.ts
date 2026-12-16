@@ -9,7 +9,7 @@ import type { RosterEntry, CharacterConfig } from '../../game/characterConfig';
 import { setModelLodCamera } from '../../assets/modelCharacter';
 import { ArenaScene } from '../arena/ArenaScene';
 import { BattleRenderer, type SfxName } from './BattleRenderer';
-import { preloadRigs } from './adapters';
+import { preloadRigs, getPortrait } from './adapters';
 import type { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { applyRenderSettings } from '../renderSettings';
@@ -155,6 +155,8 @@ export class BattleController {
     // render the arena while assets stream in
     this.renderer.render(this.arena.scene, this.arena.camera);
     await preloadRigs(cfgs);
+    // card art for the whole player deck before the first deal: a card entering the hand never shows an empty frame
+    await Promise.all(this.opts.deck.flatMap((e) => [getPortrait(e.config, 160).catch(() => null), getPortrait(e.config, 128).catch(() => null)]));
   }
 
   start() {

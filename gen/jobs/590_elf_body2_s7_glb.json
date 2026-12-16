@@ -1,0 +1,9 @@
+{
+ "id": "elf_body2_s7_glb",
+ "type": "glb",
+ "image_url": "https://elf-royale-overhaul.vercel.app/ref/cut2/elf_body2.png",
+ "seed": 7,
+ "resolution": "1024",
+ "decimation_target": 300000,
+ "texture_size": 2048
+}

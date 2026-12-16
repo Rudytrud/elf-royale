@@ -14,10 +14,10 @@ import type { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBl
 import type { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { applyRenderSettings } from '../renderSettings';
 import { PerfOverlay } from './perfOverlay';
-import { BenchRunner, benchParams } from './bench';
+import { BenchRunner, benchParams, type BenchStep } from './bench';
 import { buildComposer, configureRenderer, DEFAULT_PIPELINE, type PipelineOptions } from '../pipeline';
 
-import { QUALITY_ORDER, pickQuality, PerfMonitor, isMobileDevice, type QualityTier } from '../quality';
+import { QUALITY_ORDER, pickQuality, PerfMonitor, DynamicResolution, isMobileDevice, type QualityTier } from '../quality';
 import { audio } from '../../audio/audio';
 import { simToWorld } from '../coords';
 
@@ -65,7 +65,7 @@ export class BattleController {
     // MSAA lives on the composer's scene target; a multisampled canvas would only receive the final quad (wasted memory)
     const r = new THREE.WebGLRenderer({ antialias: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
     r.info.autoReset = false;
-    configureRenderer(r, { pixelRatio: this.quality.pixelRatio, shadows: this.quality.shadows, exposure: this.pipe.exposure, tone: this.pipe.tone });
+    configureRenderer(r, { pixelRatio: this.fixedDpr || this.quality.pixelRatio, shadows: this.quality.shadows, exposure: this.pipe.exposure, tone: this.pipe.tone });
     r.domElement.className = 'er-canvas';
     r.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); try { localStorage.setItem('er-quality', 'balanced'); } catch { /* ignore */ } setTimeout(() => location.reload(), 300); });
     host.appendChild(r.domElement);
@@ -81,14 +81,20 @@ export class BattleController {
     this.state = createMatch({ seed: opts.seed, decks: [opts.deck.map(cardFromRoster), opts.aiDeck.map(cardFromRoster)], shuffle: true });
     const crowd = typeof location !== 'undefined' ? Number(new URLSearchParams(location.search).get('crowd') || 0) : 0;
     const bp = benchParams();
-    if (bp) { this.spawnCrowd(bp.troops); this.benchCfg = bp; }
+    if (bp) this.benchCfg = bp; // the runner applies its first step
     else if (crowd > 0) this.spawnCrowd(Math.min(120, crowd));
     this.ais = [opts.demo ? createAI('hard', 0, { seed: opts.seed + 1 }) : null, createAI(opts.demo ? 'hard' : opts.aiLevel, 1, { seed: opts.seed + 2 })];
-    if (bp) this.ais = [null, null]; // benchmark: no card deployments, the troop count stays fixed
+    if (bp) this.ais = [null, null]; // fixed-scene benchmark: no card deployments (combat steps re-enable seeded AIs)
     this.buildComposer();
     const autoq = typeof location === 'undefined' || new URLSearchParams(location.search).get('autoq') !== '0';
     let pinned = false; try { pinned = localStorage.getItem('er-quality-pinned') === '1'; } catch { /* ignore */ }
     this.perf = new PerfMonitor(this.quality.name, () => this.downgrade(), !opts.quality && autoq && !pinned);
+    {
+      const [mn, mx] = this.dprRange(this.quality);
+      const qs = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
+      this.dynres = new DynamicResolution(this.quality.pixelRatio, mn, mx, (d) => { this.renderer.setPixelRatio(d); this.resize(); },
+        !this.benchCfg && !this.fixedDpr && qs?.get('dynres') !== '0');
+    }
     if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('perf') === '1') this.overlayPerf = new PerfOverlay(this.overlay, () => this.quality, (n) => this.setQualityProfile(n), () => this.perf);
     this.resize();
     this.view.onStep(this.state);
@@ -120,7 +126,7 @@ export class BattleController {
     this.view.unitShadows = q.unitShadows;
     this.arena.key.shadow.radius = q.shadowRadius;
     this.perf.setTier(q.name);
-    this.renderer.setPixelRatio(q.pixelRatio);
+    this.renderer.setPixelRatio(this.fixedDpr || q.pixelRatio); this.syncDynres();
     this.renderer.shadowMap.enabled = q.shadows;
     this.arena.key.castShadow = q.shadows;
     if (q.shadows) { this.arena.key.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize); this.arena.key.shadow.map?.dispose(); this.arena.key.shadow.map = null as unknown as THREE.WebGLRenderTarget; }
@@ -152,16 +158,24 @@ export class BattleController {
 
   start() {
     this.last = performance.now();
-    if (this.benchCfg) { this.perf.enabled = false; this.bench = new BenchRunner(this.overlay, this.benchCfg, performance.now() - this.bornAt, () => this.quality, this.renderer, (profile, troops) => this.benchStep(profile, troops)); if (this.benchCfg.suite && this.quality.name !== 'balanced') this.benchStep('balanced', this.benchCfg.troops); }
+    if (this.benchCfg) {
+      this.perf.enabled = false;
+      this.bench = new BenchRunner(this.overlay, this.benchCfg, performance.now() - this.bornAt, {
+        renderer: this.renderer, quality: () => this.quality, cpu: () => this.cpuTiming,
+        troops: () => this.state.units.reduce((n, u) => n + (u.hp > 0 ? 1 : 0), 0),
+        apply: (st) => this.benchStep(st),
+      });
+    }
     const loop = (now: number) => {
       this.raf = requestAnimationFrame(loop);
       const dtMs = Math.min(250, now - this.last);
       this.last = now;
       this.perf.frame(now, dtMs);
+      this.dynres.frame(now, dtMs, this.perf.intervalMs);
       this.renderer.info.reset(); // counted per frame across all passes (autoReset is off)
       this.frame(dtMs / 1000);
       this.overlayPerf?.frame(dtMs, now, this.renderer, this.state.units.reduce((n, u) => n + (u.hp > 0 ? 1 : 0), 0));
-      if (this.bench) { this.holdBenchScene(); this.bench.frame(now, dtMs); }
+      if (this.bench) { if (this.benchHold) this.holdBenchScene(); this.bench.frame(now, dtMs); }
     };
     this.raf = requestAnimationFrame(loop);
   }
@@ -190,20 +204,31 @@ export class BattleController {
     for (const t of s.towers) t.hp = t.maxHp;
     if (s.timeLeftSec < 120) s.timeLeftSec = 170;
   }
-  /** benchmark suite: next step in the same page (reloading a WebGL page repeatedly crashes iOS Safari) */
-  private benchStep(profile: QualityTier['name'], troops: number) {
-    const s = this.state;
-    s.units.length = 0; s.projectiles.length = 0; s.timeLeftSec = 170;
-    this.spawnCrowd(troops);
+  private benchHold = false;
+  /** benchmark: set up one step in the same page (reloading a WebGL page repeatedly crashes iOS Safari) */
+  private benchStep(st: BenchStep) {
+    if (st.kind === 'combat') {
+      // fresh seeded match, both sides played by the seeded AI: the same deployment schedule on every run
+      const seed = this.opts.seed;
+      this.state = createMatch({ seed, decks: [this.opts.deck.map(cardFromRoster), this.opts.aiDeck.map(cardFromRoster)], shuffle: true });
+      this.ais = [createAI('hard', 0, { seed: seed + 1 }), createAI('hard', 1, { seed: seed + 2 })];
+      this.acc = 0; this.benchHold = false;
+    } else {
+      const s = this.state;
+      s.units.length = 0; s.projectiles.length = 0; s.timeLeftSec = 170;
+      this.ais = [null, null]; this.benchHold = true;
+      this.spawnCrowd(st.troops);
+    }
+    const profile = st.profile;
     if (profile !== this.quality.name) {
       const q = pickQuality(profile);
       this.quality = q; applyRenderSettings(q); this.view.unitShadows = q.unitShadows;
-      this.renderer.setPixelRatio(q.pixelRatio);
+      this.renderer.setPixelRatio(this.fixedDpr || q.pixelRatio); this.syncDynres();
       this.renderer.shadowMap.enabled = q.shadows; this.arena.key.castShadow = q.shadows; this.arena.key.shadow.radius = q.shadowRadius;
       if (q.shadows) { this.arena.key.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize); this.arena.key.shadow.map?.dispose(); this.arena.key.shadow.map = null as unknown as THREE.WebGLRenderTarget; }
       this.buildComposer(); this.resize();
     }
-    this.view.onStep(s);
+    this.view.onStep(this.state);
   }
 
   /** dev/recording only (?speed=N): advance the sim N times faster than real time (timelapse captures on slow machines) */
@@ -213,6 +238,19 @@ export class BattleController {
   private benchCfg: ReturnType<typeof benchParams> = null;
   private bench: BenchRunner | null = null;
   private bornAt = performance.now();
+  private dynres!: DynamicResolution;
+  /** ?dpr=1.75 pins the render pixel ratio (controlled resolution tests); disables dynamic resolution */
+  private fixedDpr = (() => { try { const v = Number(new URLSearchParams(location.search).get('dpr')); return v > 0 ? Math.min(v, window.devicePixelRatio || 1) : 0; } catch { return 0; } })();
+  /** dynamic-resolution range per profile (never above the profile's own ratio + 0.25, never above the device) */
+  private dprRange(q: QualityTier): [number, number] {
+    const dev = window.devicePixelRatio || 1;
+    if (q.name === 'balanced') return [Math.min(dev, 1.25), Math.min(dev, 1.75)];
+    if (q.name === 'high') return [Math.min(dev, 1.5), Math.min(dev, 2)];
+    return [q.pixelRatio, q.pixelRatio];
+  }
+  private syncDynres() { const [mn, mx] = this.dprRange(this.quality); this.dynres?.setRange(this.quality.pixelRatio, mn, mx); this.dynres?.hold(performance.now()); }
+  /** CPU ms of the last frame: sim step, scene/unit update, render submission (GPU time is not visible to JS) */
+  readonly cpuTiming = { sim: 0, view: 0, submit: 0 };
   /** switch profile live (perf overlay buttons); remembered on this device */
   setQualityProfile(name: QualityTier['name']) {
     try { localStorage.setItem('er-quality', name); localStorage.setItem('er-quality-pinned', '1'); } catch { /* ignore */ }
@@ -220,7 +258,7 @@ export class BattleController {
     const q = pickQuality(name);
     this.quality = q; applyRenderSettings(q); this.perf.setTier(q.name);
     this.view.unitShadows = q.unitShadows;
-    this.renderer.setPixelRatio(q.pixelRatio);
+    this.renderer.setPixelRatio(this.fixedDpr || q.pixelRatio); this.syncDynres();
     this.renderer.shadowMap.enabled = q.shadows; this.arena.key.castShadow = q.shadows; this.arena.key.shadow.radius = q.shadowRadius;
     if (q.shadows) { this.arena.key.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize); this.arena.key.shadow.map?.dispose(); this.arena.key.shadow.map = null as unknown as THREE.WebGLRenderTarget; }
     this.arena.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m) m.needsUpdate = true; });
@@ -259,7 +297,9 @@ export class BattleController {
       } else if (s.tick < ft) {
         this.acc += dt * this.simSpeed;
         let n = 0; const cap = 5 * this.simSpeed;
+        const tS = performance.now();
         while (this.acc >= DT && n < cap && !s.result && s.tick < ft) { this.simStep(); this.acc -= DT; n++; }
+        this.cpuTiming.sim = performance.now() - tS;
         if (n === cap) this.acc = 0; // spiral-of-death guard
       }
     }
@@ -282,9 +322,13 @@ export class BattleController {
       window.setTimeout(() => this.onShowResult?.(r), 2600);
     }
     const alpha = this.paused || s.result || s.tick >= ft ? 1 : Math.min(1, this.acc / DT);
+    const tA = performance.now();
     this.arena.update(this.paused ? 0 : dt);
     this.view.render(alpha, this.paused ? 0 : dt, this.w, this.h);
+    this.view.syncIndicators();
+    const tB = performance.now();
     if (this.composer) this.composer.render(); else this.renderer.render(this.arena.scene, this.arena.camera);
+    this.cpuTiming.view = tB - tA; this.cpuTiming.submit = performance.now() - tB;
   }
 
   // ---------------------------------------------------------------- player input

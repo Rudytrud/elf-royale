@@ -93,3 +93,34 @@ export class PerfMonitor {
     if (this.slow >= 5) { this.slow = 0; this.downgrades++; p.downgrades = this.downgrades; this.graceUntil = now + 5000; this.onDowngrade(); }
   }
 }
+
+/**
+ * Dynamic resolution with hysteresis. Adjusts the render pixel ratio in small steps between `min` and `max`:
+ *  - judged on 2 s windows of frame times (not single frames), against a 60 Hz budget (33 ms when capped at 30 Hz);
+ *  - goes DOWN one step after 2 consecutive slow windows (p90 > 1.2 × budget);
+ *  - goes UP one step only after 5 consecutive comfortable windows (p90 < 0.85 × budget);
+ *  - 6 s cooldown after every change (covers the render-target reallocation hitch), never more than one step at a time.
+ * The result: resolution can't oscillate faster than once per 6–10 s and only ever moves by 0.125×.
+ */
+export class DynamicResolution {
+  private buf: number[] = []; private winStart = -1; private slowW = 0; private goodW = 0; private cooldownUntil = 0;
+  changes = 0;
+  constructor(public scale: number, public min: number, public max: number, private apply: (dpr: number) => void, public enabled = true, private step = 0.125) {}
+  setRange(scale: number, min: number, max: number) { this.scale = scale; this.min = min; this.max = max; this.slowW = this.goodW = 0; }
+  hold(now: number, ms = 6000) { this.cooldownUntil = now + ms; this.slowW = this.goodW = 0; this.buf = []; this.winStart = now; }
+  frame(now: number, dtMs: number, intervalMs: number) {
+    if (!this.enabled || this.max <= this.min) return;
+    if (this.winStart < 0) this.winStart = now;
+    this.buf.push(dtMs);
+    if (now - this.winStart < 2000) return;
+    const f = this.buf.sort((a, b) => a - b); this.buf = []; this.winStart = now;
+    if (now < this.cooldownUntil || f.length < 10) return;
+    const p90 = f[Math.floor(f.length * 0.9)];
+    const budget = Math.max(intervalMs || 1000 / 60, 1000 / 60);
+    if (p90 > budget * 1.2) { this.slowW++; this.goodW = 0; } else if (p90 < budget * 0.85) { this.goodW++; this.slowW = 0; } else { this.slowW = 0; this.goodW = 0; }
+    let next = this.scale;
+    if (this.slowW >= 2 && this.scale > this.min) next = Math.max(this.min, this.scale - this.step);
+    else if (this.goodW >= 5 && this.scale < this.max) next = Math.min(this.max, this.scale + this.step);
+    if (next !== this.scale) { this.scale = next; this.changes++; this.apply(next); this.hold(now); }
+  }
+}

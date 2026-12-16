@@ -87,6 +87,29 @@ function harmonise(m: THREE.MeshStandardMaterial) {
 
 /** Props are merged once per file into one mesh per material and shared by every unit that carries them
  *  (perf: hand-built props were up to ~35 meshes each, e.g. the snowflake staff). */
+/**
+ * Remove animation tracks that never move AND equal the bone's rest value (74–83% of channels in our rigs).
+ * Lossless: the mixer fills any unanimated channel with the original (rest) value, also during cross-fades.
+ * Done once per loaded GLB (clips are shared by every instance).
+ */
+const strippedGltfs = new WeakSet<object>();
+function stripRestTracks(gltf: { scene: THREE.Object3D; animations: THREE.AnimationClip[] }) {
+  if (strippedGltfs.has(gltf)) return; strippedGltfs.add(gltf);
+  const nodes = new Map<string, THREE.Object3D>(); gltf.scene.traverse((o) => nodes.set(o.name, o));
+  for (const clip of gltf.animations) {
+    clip.tracks = clip.tracks.filter((t) => {
+      const dot = t.name.lastIndexOf('.'); const node = nodes.get(t.name.slice(0, dot)); const prop = t.name.slice(dot + 1);
+      const rest = node && (prop === 'quaternion' ? node.quaternion.toArray() : prop === 'position' ? node.position.toArray() : prop === 'scale' ? node.scale.toArray() : null);
+      if (!rest) return true;
+      const v = t.values, n = rest.length;
+      let sign = 1; // q and -q are the same rotation
+      if (prop === 'quaternion') { let d = 0; for (let i = 0; i < 4; i++) d += v[i] * rest[i]; sign = d < 0 ? -1 : 1; }
+      for (let i = 0; i < v.length; i++) if (Math.abs(v[i] * sign - rest[i % n]) > 1e-4) return true;
+      return false;
+    });
+  }
+}
+
 const propCache = new Map<string, Promise<{ geo: THREE.BufferGeometry; mat: THREE.Material }[]>>();
 async function mergedProp(file: string): Promise<THREE.Group> {
   let pr = propCache.get(file);
@@ -103,6 +126,27 @@ async function mergedProp(file: string): Promise<THREE.Group> {
         const mat = m.material as THREE.Material;
         (byMat.get(mat) ?? byMat.set(mat, []).get(mat)!).push(g.index ? g.toNonIndexed() : g);
       });
+      // untextured multi-material props (bow, staff, lance, daggers): bake each part's colour into vertex colours and draw
+      // the prop with ONE material (1 draw call instead of 2–3). Roughness/metalness are vertex-count weighted.
+      const mats = [...byMat.keys()] as THREE.MeshStandardMaterial[];
+      if (mats.length > 1 && mats.every((m) => !m.map && !m.emissiveMap && !m.transparent && (m.emissive?.getHex() ?? 0) === 0)) {
+        const all: THREE.BufferGeometry[] = []; let rough = 0, metal = 0, cnt = 0;
+        for (const [mat, gs] of byMat) {
+          const sm = mat as THREE.MeshStandardMaterial; const c = sm.color ?? new THREE.Color(1, 1, 1);
+          for (const g of gs) {
+            const n = g.attributes.position.count; const col = new Float32Array(n * 3);
+            for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+            g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); all.push(g);
+            rough += (sm.roughness ?? 0.6) * n; metal += (sm.metalness ?? 0) * n; cnt += n;
+          }
+        }
+        const geo = mergeGeometries(all, false);
+        if (geo) {
+          const mm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough / cnt, metalness: metal / cnt, side: THREE.DoubleSide });
+          harmonise(mm); mm.userData.shared = true;
+          return [{ geo, mat: mm as THREE.Material }];
+        }
+      }
       return [...byMat.entries()].map(([mat, gs]) => {
         const geo = gs.length === 1 ? gs[0] : (mergeGeometries(gs, false) ?? gs[0]);
         const mm = (mat as THREE.MeshStandardMaterial).clone(); harmonise(mm); mm.userData.shared = true;
@@ -159,6 +203,7 @@ export async function buildModelCharacter(config: CharacterConfig, spec: ModelBa
 
   const ring = teamRing(spec.ringRadius); root.add(ring);
   const mixer = new THREE.AnimationMixer(inst);
+  stripRestTracks(gltf);
   const clips = new Map(gltf.animations.map((c) => [c.name, c]));
   const map = { ...DEFAULT_CLIPS, ...(spec.clipMap ?? {}) };
   let current: THREE.AnimationAction | null = null; let currentName: RigAction | null = null;

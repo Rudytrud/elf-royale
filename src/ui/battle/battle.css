@@ -19,7 +19,10 @@
 .er-tbar.team0 .fill{background:linear-gradient(#7cc4ff,#2f86e8 60%,#1e5fb8)}
 .er-tbar.team1 .fill{background:linear-gradient(#ff8f80,#e8463f 60%,#a51d19)}
 .er-tbar .num{position:absolute;inset:0;display:grid;place-items:center;padding-left:6px;font:400 14px/1 var(--font-display);color:#fff;-webkit-text-stroke:3px #10183a;paint-order:stroke fill;letter-spacing:.03em}
-.er-tbar.castle{margin-left:-60px}
+.er-tbar.castle{margin-left:-66px;margin-top:-17px}
+.er-tbar.castle .crown{width:34px;height:30px;margin-right:-10px}
+.er-tbar.castle .track{width:96px;height:20px}
+.er-tbar.castle .num{font-size:15px}
 .er-tbar.castle .track{width:96px;height:19px}
 .er-tbar.hit .track{animation:er-bar-hit .25s}
 @keyframes er-bar-hit{0%{filter:brightness(2.2)}100%{filter:none}}

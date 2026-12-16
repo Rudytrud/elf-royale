@@ -9,6 +9,7 @@ import type { ArenaScene } from '../arena/ArenaScene';
 import { groundHeightAt } from '../arena/ArenaScene';
 import { TEAM_COLORS } from '../arena/towers';
 import { simToWorld, facingToRotY, HALF_W, HALF_H } from '../coords';
+import { ProxyBatch } from './instancedProxies';
 import { glowTexture, dotTexture, ringTexture } from '../textures';
 import { buildRig, type CharacterRig } from './adapters';
 import { FX } from './fx';
@@ -16,16 +17,17 @@ import { FX } from './fx';
 export type SfxName = 'deploy' | 'sword' | 'bow' | 'magic' | 'cannon' | 'snowball' | 'towerHit' | 'collapse' | 'hit';
 
 interface UnitView {
-  id: number; team: Team; group: THREE.Group; rig: CharacterRig | null; shadow: THREE.Mesh;
-  bar: THREE.Group; barFill: THREE.Mesh; frost: THREE.Mesh; stun?: THREE.Group;
+  id: number; team: Team; group: THREE.Group; rig: CharacterRig | null; shadow: THREE.Object3D;
+  bar: THREE.Group; barFill: THREE.Object3D; frost: THREE.Object3D; stun?: THREE.Group;
   prev: THREE.Vector3; cur: THREE.Vector3; rotY: number; state: string; dead: boolean; fade: number; spawnTick: number;
   maxHp: number; hpShown: number; scale: number; seen: number;
-  sep: THREE.Vector3; holder?: THREE.Group; squash: number; disc: THREE.Mesh; barBaseY: number; level: number;
+  sep: THREE.Vector3; holder?: THREE.Group; squash: number; disc: THREE.Object3D; barBaseY: number; level: number;
 }
 interface ProjView { ribbon?: THREE.Mesh; hist?: THREE.Vector3[]; id: number; obj: THREE.Object3D; prev: THREE.Vector3; cur: THREE.Vector3; kind: Projectile['kind']; from: THREE.Vector3; to: THREE.Vector3; trail: THREE.Vector3[]; seen: number }
-interface TowerBar { el: HTMLDivElement; fill: HTMLDivElement; num: HTMLSpanElement; tower: number; lastHp: number }
+interface TowerBar { el: HTMLDivElement; fill: HTMLDivElement; num: HTMLSpanElement; tower: number; lastHp: number; flashAt?: number; tf?: string }
 
 const BAR_W = 1.15;
+const DEBUG_HITBOX = typeof location !== 'undefined' && new URLSearchParams(location.search).get('hitbox') === '1';
 const UNIT_VIS_SCALE = 2.7; // render-only presentation scale (gameplay radii unchanged); portrait x1.15
 const tmp = new THREE.Vector3();
 const TRAIL_COL: Record<string, number> = { arrow: 0xfff0c0, magic: 0xffd86a, cannonball: 0xff9a50, snowball: 0x9fe6ff, tower_bolt: 0x9fd0ff, castle_bolt: 0xffe08a };
@@ -123,7 +125,7 @@ export class BattleRenderer {
       buildRig(cfg).then((rig) => {
         if (!this.group.parent) { rig.dispose(); return; }
         const holder = new THREE.Group();
-        holder.scale.setScalar((tv.kind === 'castle' ? 2.5 : 2.0) * Math.sqrt(tv.kind === 'castle' ? TOWER_SCALE.castle : TOWER_SCALE.tower)); // occupants follow the tower size, softened
+        holder.scale.setScalar((tv.kind === 'castle' ? 2.5 : 2.0) * (tv.kind === 'castle' ? TOWER_SCALE.castle : TOWER_SCALE.tower) * 1.12); // occupants follow the tower size, softened
         holder.rotation.y = team === 0 ? Math.PI * 0.0 : 0;
         rig.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = this.unitShadows; });
         holder.add(rig.root);
@@ -143,6 +145,7 @@ export class BattleRenderer {
   // ------------------------------------------------------------------ sim ingestion
   /** Call once after every sim step. */
   onStep(s: SimState) {
+    if (DEBUG_HITBOX) this.drawHitboxes(s);
     this.stepCount++;
     const seen = this.stepCount;
     for (const u of s.units) {
@@ -186,32 +189,29 @@ export class BattleRenderer {
     const group = new THREE.Group();
     const cls = CLASS_STATS[u.combatClass];
     const scale = 1.0;
-    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), this.shadowMat);
+    const B = this.batches();
+    const shadow = B.shadow.proxy();
     shadow.scale.setScalar(cls.radius * 2.6);
     shadow.position.y = 0.04;
-    shadow.renderOrder = 3;
-    const frost = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), this.frostMat);
+    const frost = B.frost.proxy();
     frost.scale.setScalar(cls.radius * 2.8);
     frost.position.y = 0.06;
     frost.visible = false;
     const bar = new THREE.Group();
-    const bg = new THREE.Mesh(this.barGeo, this.barBg);
+    const bg = B.barBg.proxy();
     bg.scale.set(BAR_W + 0.1, 0.34, 1);
-    const fill = new THREE.Mesh(this.barGeo, this.barMats[u.team]);
+    const fill = B.barFill[u.team].proxy();
     fill.scale.set(BAR_W, 0.24, 1);
     fill.position.z = 0.001;
-    const hi = new THREE.Mesh(this.barGeo, this.barHi);
+    const hi = B.barHi.proxy();
     hi.scale.set(1, 0.3, 1); hi.position.set(0, 0.32, 0.001);
     fill.add(hi);
-    bg.renderOrder = 30; fill.renderOrder = 31; hi.renderOrder = 32;
     bar.add(bg, fill);
     bar.position.y = 2.6 + (cls.radius > 0.7 ? 1.2 : cls.radius > 0.55 ? 0.5 : 0);
     bar.visible = false; // only shown once damaged
-    bg.frustumCulled = false; fill.frustumCulled = false;
-    const disc = new THREE.Mesh(this.discGeo, this.discMats[u.team]);
+    const disc = B.disc[u.team].proxy();
     disc.scale.setScalar(Math.max(1.05, cls.radius * 2.9));
     disc.position.y = 0.05;
-    disc.renderOrder = 3;
     group.add(shadow, disc, frost, bar);
     const cur = simToWorld(u.pos.x, u.pos.y);
     group.position.copy(cur);
@@ -259,6 +259,7 @@ export class BattleRenderer {
   }
   private removeUnit(id: number) {
     const v = this.units.get(id)!;
+    if (this._batches) { const B = this._batches; B.shadow.release(v.shadow); B.frost.release(v.frost); B.disc[v.team].release(v.disc); B.barBg.release(v.bar.children[0]); B.barFill[v.team].release(v.barFill); B.barHi.release(v.barFill.children[0]); }
     this.group.remove(v.group);
     v.rig?.dispose();
     this.units.delete(id);
@@ -281,7 +282,7 @@ export class BattleRenderer {
         break;
       }
     }
-    g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
+    g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = this.unitShadows; });
     const from = simToWorld(p.from.x, p.from.y);
     const cur = simToWorld(p.pos.x, p.pos.y);
     g.position.copy(cur);
@@ -360,7 +361,7 @@ export class BattleRenderer {
         const p = simToWorld(e.pos.x, e.pos.y);
         if (isTower) {
           const t = s.towers[e.targetId - 1];
-          p.y = t.kind === 'castle' ? 3.2 : 2.6;
+          const tvh = this.arena.towerAt(t.team, t.slot); p.y = tvh ? tvh.muzzle.getWorldPosition(new THREE.Vector3()).y * 0.75 : (t.kind === 'castle' ? 3.2 : 2.6);
           this.sfx('towerHit', 0.35);
           this.fx.puff(p, { size: 0.6, color: 0xe8e9f2, count: 1, life: 0.5, rise: 0.3, opacity: 0.6 });
         } else {
@@ -675,15 +676,58 @@ export class BattleRenderer {
     if (!tv) return;
     const wp = tv.barAnchor.getWorldPosition(new THREE.Vector3());
     const sp = this.project(wp, w, h);
-    b.el.style.transform = `translate(${Math.round(sp.x)}px, ${Math.round(sp.y)}px)`;
-    const hide = t.destroyedTick >= 0 || tv.destroyed || (t.kind === 'castle' && t.hp >= t.maxHp && !t.active);
-    b.el.style.display = hide ? 'none' : '';
+    const tf = `translate(${Math.round(sp.x)}px, ${Math.round(sp.y)}px)`;
+    if (b.tf !== tf) { b.tf = tf; b.el.style.transform = tf; }
+    const hide = t.destroyedTick >= 0 || tv.destroyed;
+    const disp = hide ? 'none' : '';
+    if (b.el.style.display !== disp) b.el.style.display = disp;
     if (b.lastHp !== t.hp) {
-      if (b.lastHp > t.hp) { b.el.classList.remove('hit'); void b.el.offsetWidth; b.el.classList.add('hit'); }
+      const nowMs = performance.now();
+      if (b.lastHp > t.hp && nowMs - (b.flashAt ?? 0) > 120) { b.flashAt = nowMs; b.el.animate?.([{ filter: 'drop-shadow(0 2px 2px rgba(0,0,0,.55)) brightness(1.8)' }, { filter: 'drop-shadow(0 2px 2px rgba(0,0,0,.55)) brightness(1)' }], { duration: 220, easing: 'ease-out' }); }
       b.lastHp = t.hp;
       b.num.textContent = String(Math.max(0, Math.ceil(t.hp)));
       b.fill.style.width = `${Math.max(0, (t.hp / t.maxHp) * 100)}%`;
     }
+  }
+
+  /** ?hitbox=1 — draw the authoritative sim collision circles (towers yellow, units cyan) on the ground */
+  private hitRings = new Map<number, THREE.Mesh>();
+  private drawHitboxes(s: SimState) {
+    const live = new Set<number>();
+    const ring = (id: number, x: number, y: number, r: number, col: number) => {
+      live.add(id);
+      let m = this.hitRings.get(id);
+      if (!m) {
+        m = new THREE.Mesh(new THREE.RingGeometry(r - 0.06, r, 48), new THREE.MeshBasicMaterial({ color: col, depthTest: false, transparent: true, opacity: 0.9 }));
+        m.rotation.x = -Math.PI / 2; m.renderOrder = 999; this.group.add(m); this.hitRings.set(id, m);
+      }
+      const w = simToWorld(x, y); m.position.set(w.x, 0.12, w.z);
+    };
+    for (const t of s.towers) if (t.destroyedTick < 0) ring(t.id, t.pos.x, t.pos.y, t.radius, 0xffe14a);
+    for (const u of s.units) if (u.hp > 0) ring(u.id, u.pos.x, u.pos.y, u.radius, 0x4af0ff);
+    for (const [id, m] of this.hitRings) if (!live.has(id)) { this.group.remove(m); m.geometry.dispose(); this.hitRings.delete(id); }
+  }
+
+  // ---- instanced indicator quads (one draw call per material for all units)
+  private _batches: { shadow: ProxyBatch; frost: ProxyBatch; disc: Record<Team, ProxyBatch>; barBg: ProxyBatch; barFill: Record<Team, ProxyBatch>; barHi: ProxyBatch } | null = null;
+  private batches() {
+    if (!this._batches) {
+      const g = this.group, flat = this.discGeo;
+      this._batches = {
+        shadow: new ProxyBatch(g, flat, this.shadowMat, 3),
+        frost: new ProxyBatch(g, flat, this.frostMat, 4),
+        disc: { 0: new ProxyBatch(g, flat, this.discMats[0], 3), 1: new ProxyBatch(g, flat, this.discMats[1], 3) },
+        barBg: new ProxyBatch(g, this.barGeo, this.barBg, 30),
+        barFill: { 0: new ProxyBatch(g, this.barGeo, this.barMats[0], 31), 1: new ProxyBatch(g, this.barGeo, this.barMats[1], 31) },
+        barHi: new ProxyBatch(g, this.barGeo, this.barHi, 32),
+      };
+    }
+    return this._batches;
+  }
+  /** after render(): copy every visible indicator proxy into its instance buffer */
+  syncIndicators() {
+    const B = this._batches; if (!B) return;
+    B.shadow.sync(); B.frost.sync(); B.disc[0].sync(); B.disc[1].sync(); B.barBg.sync(); B.barFill[0].sync(); B.barFill[1].sync(); B.barHi.sync();
   }
 
   /** world position of a tower (for camera push-in) */

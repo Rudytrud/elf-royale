@@ -60,6 +60,16 @@ export function BattleHud({ ctl, aiLabel, demo, onPlayAgain }: Props) {
     if (!armed) ctl.view.setDeployPreview(null, true);
   }, [selected, drag !== null, snap.result, snap.crowns[0], ctl]);
 
+  // phase cue on the arena itself (GP review #1): a short banner when double Spirit and overtime begin
+  const [phaseBanner, setPhaseBanner] = useState<{ text: string; ot: boolean; id: number } | null>(null);
+  const lastPhase = useRef(snap.phase);
+  useEffect(() => {
+    if (snap.phase === lastPhase.current) return;
+    lastPhase.current = snap.phase;
+    if (snap.phase === 'double') setPhaseBanner({ text: 'Double Spirit!', ot: false, id: Date.now() });
+    else if (snap.phase === 'overtime') setPhaseBanner({ text: 'Overtime: next tower wins!', ot: true, id: Date.now() });
+  }, [snap.phase]);
+  useEffect(() => { if (!phaseBanner) return; const t = setTimeout(() => setPhaseBanner(null), 2400); return () => clearTimeout(t); }, [phaseBanner]);
   const say = useCallback((text: string) => setToast({ text, id: Date.now() }), []);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 1600); return () => clearTimeout(t); }, [toast]);
 
@@ -195,6 +205,7 @@ export function BattleHud({ ctl, aiLabel, demo, onPlayAgain }: Props) {
       {demo && <div className="er-demo-tag">Demo · AI vs AI</div>}
 
       {toast && <div key={toast.id} className="er-toast" role="status">{toast.text}</div>}
+      {phaseBanner && !result && <div key={phaseBanner.id} className={`er-phase-banner${phaseBanner.ot ? ' ot' : ''}`} role="status">{phaseBanner.text}</div>}
       {emote && <div key={emote.id} className="er-emote" aria-live="polite">{emote.text}</div>}
 
       <div className="er-tray" onContextMenu={(e) => e.preventDefault()}>

@@ -12,6 +12,10 @@ if len(obs) > 1: bpy.ops.object.join()
 ob = bpy.context.view_layer.objects.active; ob.name = 'RoyalElf'
 bpy.ops.object.parent_clear(type='CLEAR_KEEP_TRANSFORM'); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 me = ob.data
+# weld first: some generated meshes come out as thousands of unwelded fragments
+_co = [v.co.z for v in me.vertices]; _H = max(_co) - min(_co)
+bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=0.0008 * _H); bpy.ops.object.mode_set(mode='OBJECT')
+me = ob.data
 nv = len(me.vertices); nf = len(me.polygons)
 loops = np.zeros(len(me.loops), np.int64); me.loops.foreach_get('vertex_index', loops)
 ls = np.zeros(nf, np.int64); me.polygons.foreach_get('loop_start', ls)

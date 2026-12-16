@@ -8,10 +8,10 @@ const SHIELD = { file: 'chars2/props/elf_shield.glb', socket: 'prop.L' as const,
 const BOW = { file: 'chars2/props/candy_bow.glb', socket: 'prop.L' as const, pos: [0, 0.02, 0.02] as [number, number, number], rot: [1.57, 0, 0] as [number, number, number], scale: 1.0 };
 const STAFF = { file: 'chars2/props/snowflake_staff.glb', socket: 'prop.R' as const, pos: [0, 0.05, 0] as [number, number, number], rot: [0, 0, 0] as [number, number, number], scale: 0.78 };
 const SNOWBALL = { file: 'chars2/props/snowball.glb', socket: 'prop.R' as const, pos: [0, 0.03, 0.02] as [number, number, number], rot: [0, 0, 0] as [number, number, number], scale: 1 };
-const LANCE = { file: 'chars2/props/candy_lance.glb', socket: 'prop.R' as const, pos: [0, 0.0, 0] as [number, number, number], rot: [0, 0, 0] as [number, number, number], scale: 0.85 };
+const LANCE = { file: 'chars2/props/candy_lance.glb', socket: 'prop.R' as const, pos: [0, 0.0, 0] as [number, number, number], rot: [2.3, 0, 0] as [number, number, number], scale: 0.85 };
 const DAGGER_R = { ...SWORD, scale: 0.38 };
 const DAGGER_L = { ...SWORD, socket: 'prop.L' as const, scale: 0.38 };
-void SNOWBALL;
+
 
 export const MODEL_SPECS: Record<string, ModelBaseSpec> = {
   elf: {
@@ -45,6 +45,17 @@ export const MODEL_SPECS: Record<string, ModelBaseSpec> = {
   reindeer_rider: {
     file: 'chars2/reindeer.glb', heightTiles: 1.12, ringRadius: 0.6,
     props: { lance: [LANCE] }, defaultProps: ['lance'],
+    lodDist: [14, 26],
+  },
+  toy_cannon: {
+    file: 'chars2/toy_cannon.glb', heightTiles: 0.95, ringRadius: 0.7,
+    outfitHue: 0.36, outfitHueWidth: 0.07,
+    props: { cannon: [] }, defaultProps: ['cannon'],
+    lodDist: [14, 26],
+  },
+  snowman: {
+    file: 'chars2/snowman.glb', heightTiles: 1.0, ringRadius: 0.55,
+    props: { snowballs: [SNOWBALL] }, defaultProps: ['snowballs'],
     lodDist: [14, 26],
   },
   santa: {

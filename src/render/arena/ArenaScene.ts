@@ -448,6 +448,17 @@ export class ArenaScene {
       const m = measure(tz, dist);
       dist *= Math.max(m.rw, m.rh);
     }
+    // portrait is width-bound: use part of the spare height to sit the arena lower, next to the cards
+    // (thumb reach), leaving the depth band (trees, sky) above rather than an empty terrace below.
+    if (portrait) {
+      const m = measure(tz, dist);
+      const slack = (1 - m.rh) * (yTop - yBot);
+      const want2 = want - slack * 0.42;
+      for (let it = 0; it < 12; it++) {
+        const a = measure(tz, dist), c = measure(tz + 0.05, dist);
+        const d = (c.cy - a.cy) / 0.05; if (Math.abs(d) > 1e-6) tz -= (a.cy - want2) / d;
+      }
+    }
     measure(tz, dist);
     // fog only past the far end of the terrace: the arena itself stays crisp
     const fog = this.scene.fog as THREE.Fog;

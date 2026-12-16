@@ -10,7 +10,8 @@ import { simToWorld, HALF_W, HALF_H } from '../coords';
 import { buildRiver, RIVER } from './river';
 import { buildBridge, buildWall, bridgeDeckY } from './structures';
 import { buildTower, buildKingFigure, TowerView } from './towers';
-import { dressTowers, dressArena, LANTERN_SPOTS, LANTERN_H } from './generatedEnv';
+import { buildCastleWalls } from './castleWalls';
+import { placeInstanced, dressTowers, dressArena, LANTERN_SPOTS, LANTERN_H } from './generatedEnv';
 import { skyEnvMap } from '../lighting2';
 import { pine, xmasTree, presentPile, candyCane, lanternPost, snowman, cabin, marketStall, rock, barrel, woodpile, sled, stable, iceCrystals, type GlowSpot } from './props';
 import type { QualityTier } from '../quality';
@@ -23,6 +24,7 @@ export const PLATEAU = { x: 15.8, z: 21.5, drop: 3.0 };
 export class ArenaScene {
   scene = new THREE.Scene();
   camera: THREE.PerspectiveCamera;
+  private pineJob: Promise<void> = Promise.resolve();
   towers = new Map<string, TowerView>(); // key `${team}${slot}`
   key: THREE.DirectionalLight;
   private river!: { update: (t: number) => void };
@@ -67,8 +69,16 @@ export class ArenaScene {
     rim.position.set(12, 14, -20);
     s.add(rim);
 
+    if (opts.generated) {
+      // Christmas evening: cool dusk ambient, low warm key (soft shadows), cool rim; lanterns/windows carry the warmth
+      s.background = new THREE.Color(0x2c3c64);
+      (s.fog as THREE.Fog).color.set(0x34466f);
+      hemi.color.set(0xa2bbe6); hemi.groundColor.set(0x414a60); hemi.intensity = 1.05;
+      key.color.set(0xffcfa0); key.intensity = 2.0; key.position.set(-15, 19, 10);
+      rim.color.set(0x8fb0ff); rim.intensity = 0.8;
+    }
     this.build();
-    if (opts.generated) this.ready = Promise.all([dressTowers(this.towers), dressArena(this.scene)]).then(() => undefined);
+    if (opts.generated) this.ready = Promise.all([dressTowers(this.towers), dressArena(this.scene), this.pineJob]).then(() => undefined);
   }
 
   private build() {
@@ -166,7 +176,7 @@ export class ArenaScene {
 
     // ---- river + bridges
     this.river = buildRiver(s, b, M);
-    if (!this.opts.generated) ARENA.bridges.forEach((br, i) => glows.push(...buildBridge(b, M, br.x - HALF_W, br.halfWidth, 11 + i)));
+    ARENA.bridges.forEach((br, i) => glows.push(...buildBridge(b, M, br.x - HALF_W, br.halfWidth, 11 + i)));
 
     // ---- perimeter walls (gap where the river flows out)
     const X = HALF_W + 0.5, Z = HALF_H + 0.5;
@@ -177,6 +187,7 @@ export class ArenaScene {
       b.add(rbox(1.08, 0.24, gz1 - gz0 + 0.4, 0.11, 3), mat(sx * X, 1.1, 0), M.snow, { color: 0xf6f9ff, castShadow: false });
       b.add(rbox(0.2, 0.75, gz1 - gz0 - 0.3, 0.08), mat(sx * (X - 0.45), -0.12, 0), M.dark, { color: 0x10121c, castShadow: false });
     }
+    if (this.opts.generated) buildCastleWalls(b, M, glows);
     if (!this.opts.generated) {
     buildWall(b, M, { x0: -X, z0: -Z, x1: X, z1: -Z, inward: [0, 1] }, 1, glows, 0);
     buildWall(b, M, { x0: -X, z0: Z, x1: X, z1: Z, inward: [0, -1] }, 2, glows, 0);
@@ -202,13 +213,13 @@ export class ArenaScene {
       b.add(sphere(1, 14, 8), mat(side * (X + 0.9 + rr() * 0.4), 0, z, 0, rr(), 0, 1.0 + rr() * 0.8, 0.45 + rr() * 0.25, 1.2 + rr()), M.snow, { color: 0xf4f8ff, castShadow: false });
     }
     // soft snow banks along the inside foot of the walls (outside the deploy margin, low: never blocks play)
-    for (let i = 0; i < 40; i++) {
+    if (!this.opts.generated) for (let i = 0; i < 40; i++) {
       const sideX = i % 2 ? 1 : -1;
       const z = -HALF_H + 0.6 + ((i >> 1) / 20) * (H - 1.2) + rr() * 0.6;
       if (Math.abs(z) < 1.8) continue;
       b.add(sphere(1, 12, 6), mat(sideX * (HALF_W - 0.05), 0, z, 0, rr(), 0, 0.55 + rr() * 0.3, 0.22 + rr() * 0.12, 0.8 + rr() * 0.5), M.snow, { color: 0xf4f8ff, castShadow: false });
     }
-    for (let i = 0; i < 18; i++) for (const sz of [-1, 1]) {
+    if (!this.opts.generated) for (let i = 0; i < 18; i++) for (const sz of [-1, 1]) {
       const x = -HALF_W + 0.5 + (i / 17) * (W - 1);
       b.add(sphere(1, 12, 6), mat(x + rr() * 0.4, 0, sz * (HALF_H - 0.05), 0, rr(), 0, 0.8 + rr() * 0.4, 0.2 + rr() * 0.1, 0.5 + rr() * 0.2), M.snow, { color: 0xf4f8ff, castShadow: false });
     }
@@ -232,7 +243,7 @@ export class ArenaScene {
     const candy = new THREE.MeshStandardMaterial({ map: (() => { const t = stripeTexture('#d8262c', '#ffffff', 10).clone(); t.repeat.set(3, 1); t.needsUpdate = true; return t; })(), roughness: 0.4 });
 
     // ---- set dressing (outside the playfield only)
-    const dress = (fn: () => void) => { if (!this.opts.generated) fn(); };
+    const dress = (fn: () => void) => { fn(); };
     dress(() => {
       // left side
       glows.push(...cabin(b, M, -13.0, -9.5, Math.PI / 2, 1.35));
@@ -244,7 +255,7 @@ export class ArenaScene {
       candyCane(b, candy, -10.9, 10.6, 0.9, 0.4); candyCane(b, candy, -11.1, -1.8, 0.8, -0.5);
       // right side
       glows.push(...cabin(b, M, 13.0, -7.8, -Math.PI / 2, 1.35), ...cabin(b, M, 13.2, 16.9, -Math.PI / 2, 1.25), ...cabin(b, M, -13.0, -16.6, Math.PI / 2, 1.6, 3.8, 2.8));
-      glows.push(...marketStall(b, M, 13.0, 8.2, -Math.PI / 2, 1.05));
+      if (!this.opts.generated) glows.push(...marketStall(b, M, 13.0, 8.2, -Math.PI / 2, 1.05));
       glows.push(...xmasTree(b, M, 11.9, 3.9, 1.05, 6));
       glows.push(lanternPost(b, M, 11.2, -13.2, 2.1), lanternPost(b, M, 11.2, 13.5, 2.1), lanternPost(b, M, 11.0, -1.9, 1.9));
       presentPile(b, M, 11.6, 12.2, 11); presentPile(b, M, 11.5, -3.6, 13); presentPile(b, M, 12.4, -14.6, 15);
@@ -276,14 +287,16 @@ export class ArenaScene {
       for (let i = 0; i < 26; i++) { const sx = i % 2 ? 1 : -1; spots.push([sx * (PLATEAU.x + 1.6 + fr() * 2.2), -PLATEAU.z + (i / 26) * PLATEAU.z * 2 + fr()]); }
       for (const [x, z] of [[-13.6, -19.6], [13.7, -19.4], [-14.6, 19.8], [14.8, 20.1], [-10.6, -20.3], [10.9, -20.4]] as [number, number][]) spots.push([x, z]);
       const blobs: [number, number, number, number][] = [];
+      const genPines: { x: number; y: number; z: number; h: number; ry: number }[] = [];
       spots.forEach(([x, z], i) => {
         if (Math.abs(z) < 2.6 && Math.abs(x) < PLATEAU.x + 4) return; // keep the cascades clear
         const sc = 1.1 + fr() * 1.0, y0 = onPlat(x, z) ? 0 : -D;
-        pine(b, M, x, z, sc, i + 1, y0, false);
+        if (this.opts.generated) genPines.push({ x, y: y0, z, h: 2.7 * sc, ry: fr() * 6.28 }); else pine(b, M, x, z, sc, i + 1, y0, false);
         blobs.push([x, y0, z, 2.6 * sc]);
       });
       for (let i = 0; i < 22; i++) { const x = (fr() < 0.5 ? -1 : 1) * (PLATEAU.x + 2 + fr() * 14), z = (fr() - 0.5) * 50; if (Math.abs(z) > 3) rock(b, M, x, z, 0.8 + fr() * 1.3, i, -D); }
       this.treeBlobs = blobs;
+      if (this.opts.generated) this.pineJob = placeInstanced(s, 'pine', genPines, false);
     });
     if (this.opts.generated) for (const [x, z] of LANTERN_SPOTS) glows.push({ pos: new THREE.Vector3(x, LANTERN_H * 0.62, z), size: 1.6, color: 0xffb35a, pool: 1.6 } as GlowSpot);
     // back-wall banners (enemy red) and front (player blue)

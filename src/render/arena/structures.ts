@@ -20,16 +20,24 @@ export function buildBridge(b: StaticBatcher, M: Mats, cx: number, halfWidth: nu
   const half = 2.1;
   // support beams
   for (const sx of [-1, 1]) {
-    b.add(rbox(0.28, 0.32, half * 2 + 0.6, 0.08), mat(cx + sx * (w / 2 - 0.1), -0.08, 0), M.wood, { color: 0x6e4628, worldUV: 0.6 });
+    b.add(rbox(0.28, 0.32, half * 2 + 0.6, 0.08), mat(cx + sx * (w / 2 - 0.1), -0.08, 0), M.wood, { color: 0x4f3a2c, worldUV: 0.6 });
   }
-  b.add(rbox(w, 0.3, 0.3, 0.08), mat(cx, -0.45, 0), M.wood, { color: 0x5a381f });
+  b.add(rbox(w, 0.3, 0.3, 0.08), mat(cx, -0.45, 0), M.wood, { color: 0x45332a });
   // planks
-  const n = 12;
+  const n = 15;
   for (let i = 0; i < n; i++) {
     const z = -half + (i + 0.5) * (half * 2) / n;
     const y = bridgeDeckY(z) - 0.06;
     const slope = Math.atan2(bridgeDeckY(z + 0.05) - bridgeDeckY(z - 0.05), 0.1);
-    b.add(rbox(w + 0.25 + (r() - 0.5) * 0.18, 0.14, (half * 2) / n - 0.05, 0.05), mat(cx + (r() - 0.5) * 0.06, y, z, -slope, (r() - 0.5) * 0.04, (r() - 0.5) * 0.03), M.wood, { color: [0xd29a62, 0xc08a56, 0xb98250][i % 3] });
+    const pw = w + 0.2 + (r() - 0.5) * 0.22;
+    b.add(rbox(pw, 0.14, (half * 2) / n - 0.045, 0.04), mat(cx + (r() - 0.5) * 0.08, y, z, -slope + (r() - 0.5) * 0.02, (r() - 0.5) * 0.04, (r() - 0.5) * 0.03), M.wood, { color: [0x8e6a4c, 0x7f5f45, 0x997354, 0x86644a][Math.floor(r() * 4)], worldUV: 0.9 });
+    // snow caught along both edges of the deck (inside the rails), never across the walkway
+    for (const sx of [-1, 1]) b.add(rbox(0.32 + r() * 0.12, 0.07, (half * 2) / n + 0.02, 0.035, 2), mat(cx + sx * (w / 2 - 0.12), y + 0.08, z, -slope, 0, 0), M.snow, { color: SNOW, castShadow: false });
+  }
+  // stone abutments where the bridge meets each bank
+  for (const sz of [-1, 1]) {
+    b.add(rbox(w + 0.6, 0.9, 0.7, 0.08), mat(cx, -0.38, sz * (half + 0.2)), M.stone, { color: 0xb3b5c2, worldUV: 1.0, castShadow: false });
+    b.add(rbox(w + 0.7, 0.12, 0.5, 0.05, 2), mat(cx, 0.03, sz * (half + 0.35)), M.snow, { color: SNOW, castShadow: false });
   }
   // posts + ropes + lanterns
   const glows: GlowSpot[] = [];
@@ -40,7 +48,7 @@ export function buildBridge(b: StaticBatcher, M: Mats, cx: number, halfWidth: nu
     for (const z of postZ) {
       const hgt = z === 0 ? 0.85 : 1.15;
       const y0 = bridgeDeckY(z) - 0.1;
-      b.add(rbox(0.24, hgt, 0.24, 0.06), mat(x, y0 + hgt / 2, z), M.wood, { color: 0x7a4c2a });
+      b.add(rbox(0.24, hgt, 0.24, 0.06), mat(x, y0 + hgt / 2, z), M.wood, { color: 0x5c4332 });
       b.add(rbox(0.3, 0.1, 0.3, 0.05), mat(x, y0 + hgt + 0.03, z), M.snow, { color: SNOW, castShadow: false });
       tops.push(new THREE.Vector3(x, y0 + hgt - 0.12, z));
       if (z !== 0) {
@@ -55,7 +63,7 @@ export function buildBridge(b: StaticBatcher, M: Mats, cx: number, halfWidth: nu
       const mid = a.clone().lerp(c, 0.5);
       const len = a.distanceTo(c);
       const tilt = Math.atan2(c.y - a.y, c.z - a.z);
-      for (const dy of [0, -0.38]) b.add(rbox(0.13, 0.11, len + 0.1, 0.04), mat(mid.x, mid.y + dy, mid.z, -tilt, 0, 0), M.wood, { color: dy ? 0x7a4c2a : 0x8f5c34 });
+      for (const dy of [0, -0.38]) b.add(rbox(0.13, 0.11, len + 0.1, 0.04), mat(mid.x, mid.y + dy, mid.z, -tilt, 0, 0), M.wood, { color: dy ? 0x5c4332 : 0x6e5039 });
       b.add(rbox(0.16, 0.05, len, 0.025), mat(mid.x, mid.y + 0.08, mid.z, -tilt, 0, 0), M.snow, { color: SNOW, castShadow: false });
     }
   }

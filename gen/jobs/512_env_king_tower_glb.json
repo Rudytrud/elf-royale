@@ -1,0 +1,9 @@
+{
+ "id": "env_king_tower_glb",
+ "type": "glb",
+ "image_url": "https://elf-royale-overhaul.vercel.app/ref/cut2/env_king_tower.png",
+ "seed": 42,
+ "resolution": "1024",
+ "decimation_target": 120000,
+ "texture_size": 2048
+}

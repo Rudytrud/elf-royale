@@ -1,0 +1,9 @@
+{
+ "id": "santa_sword2",
+ "type": "edit",
+ "image_urls": "https://elf-royale-overhaul.vercel.app/ref/clean/elf_sword.png,https://elf-royale-overhaul.vercel.app/ref/clean/santa.png",
+ "prompt": "Picture 1 shows an isolated weapon render. Using exactly the same presentation (a single object alone, centered, vertical, front view, plain pure white background, no character, no hands), create only the large silver sword with a gold crossguard and a red gem that the Santa in picture 2 is holding. Same 3D cartoon render style as the character in picture 2.",
+ "seed": 9,
+ "fast": true,
+ "steps": 8
+}

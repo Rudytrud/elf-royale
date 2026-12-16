@@ -184,7 +184,7 @@ export class BattleRenderer {
       simToWorld(p.pos.x, p.pos.y, v.cur);
       simToWorld(p.targetPos.x, p.targetPos.y, v.to);
     }
-    for (const [id, v] of this.projs) if (v.seen !== seen) { this.group.remove(v.obj); if (v.ribbon) { this.group.remove(v.ribbon); v.ribbon.geometry.dispose(); } this.projs.delete(id); }
+    for (const [id, v] of this.projs) if (v.seen !== seen) { for (const c of v.obj.children) (c.userData.projBatch as ProxyBatch | undefined)?.release(c); this.group.remove(v.obj); if (v.ribbon) { this.group.remove(v.ribbon); v.ribbon.geometry.dispose(); } this.projs.delete(id); }
     for (const e of s.events) this.handleEvent(s, e);
     this.lastState = s;
   }
@@ -274,26 +274,42 @@ export class BattleRenderer {
     const G = this.projGeos, M = this.projMats;
     switch (p.kind) {
       case 'arrow': { const sh = new THREE.Mesh(G.shaft, M.arrow); const sh2 = new THREE.Mesh(G.shaft, M.arrowRed); sh2.scale.set(1.15, 1.15, 0.33); sh2.position.z = -0.05; const tip = new THREE.Mesh(G.tip, M.gold); tip.position.z = 0.33; g.add(sh, sh2, tip); break; }
-      case 'magic': { const s = new THREE.Mesh(G.star, M.magic); g.add(s); const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,230,140,1)', 'rgba(200,120,255,0)'), blending: THREE.AdditiveBlending, depthWrite: false })); halo.scale.setScalar(1.0); g.add(halo); break; }
-      case 'cannonball': { g.add(new THREE.Mesh(G.ball, M.cannonball)); const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,180,90,1)', 'rgba(255,90,20,0)'), blending: THREE.AdditiveBlending, depthWrite: false })); f.scale.setScalar(0.7); g.add(f); break; }
-      case 'snowball': { g.add(new THREE.Mesh(G.snow, M.snowball)); const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(200,240,255,1)', 'rgba(120,200,255,0)'), blending: THREE.AdditiveBlending, depthWrite: false })); f.scale.setScalar(0.75); g.add(f); break; }
+      case 'magic': { const s = new THREE.Mesh(G.star, M.magic); g.add(s); const halo = new THREE.Sprite(this.haloMat({ map: glowTexture('rgba(255,230,140,1)', 'rgba(200,120,255,0)'), blending: THREE.AdditiveBlending, depthWrite: false })); halo.scale.setScalar(1.0); g.add(halo); break; }
+      case 'cannonball': { g.add(new THREE.Mesh(G.ball, M.cannonball)); const f = new THREE.Sprite(this.haloMat({ map: glowTexture('rgba(255,180,90,1)', 'rgba(255,90,20,0)'), blending: THREE.AdditiveBlending, depthWrite: false })); f.scale.setScalar(0.7); g.add(f); break; }
+      case 'snowball': { g.add(new THREE.Mesh(G.snow, M.snowball)); const f = new THREE.Sprite(this.haloMat({ map: glowTexture('rgba(200,240,255,1)', 'rgba(120,200,255,0)'), blending: THREE.AdditiveBlending, depthWrite: false })); f.scale.setScalar(0.75); g.add(f); break; }
       case 'tower_bolt': case 'castle_bolt': {
         const b = new THREE.Mesh(G.bolt, p.team === 0 ? M.bolt0 : M.bolt1);
         if (p.kind === 'castle_bolt') b.scale.setScalar(1.4);
         g.add(b);
-        const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(p.team === 0 ? 'rgba(140,200,255,1)' : 'rgba(255,170,140,1)', 'rgba(0,0,0,0)'), blending: THREE.AdditiveBlending, depthWrite: false }));
+        const halo = new THREE.Sprite(this.haloMat({ map: glowTexture(p.team === 0 ? 'rgba(140,200,255,1)' : 'rgba(255,170,140,1)', 'rgba(0,0,0,0)'), blending: THREE.AdditiveBlending, depthWrite: false }));
         halo.scale.setScalar(p.kind === 'castle_bolt' ? 1.1 : 0.8); g.add(halo);
         break;
       }
     }
-    g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = this.unitShadows; });
+    // solid projectile parts -> instanced (one call per part type for all projectiles in flight)
+    for (const m of [...g.children]) {
+      const mesh = m as THREE.Mesh;
+      if (!mesh.isMesh) continue;
+      const proxy = new THREE.Object3D(); proxy.position.copy(mesh.position); proxy.scale.copy(mesh.scale); proxy.quaternion.copy(mesh.quaternion);
+      this.projBatch(mesh.geometry, mesh.material as THREE.Material).add(proxy);
+      proxy.userData.projBatch = this.projBatch(mesh.geometry, mesh.material as THREE.Material);
+      g.remove(mesh); g.add(proxy);
+    }
     const from = simToWorld(p.from.x, p.from.y);
     const cur = simToWorld(p.pos.x, p.pos.y);
     g.position.copy(cur);
     this.group.add(g);
     const v: ProjView = { id: p.id, obj: g, prev: cur.clone(), cur: cur.clone(), kind: p.kind, from, to: simToWorld(p.targetPos.x, p.targetPos.y), trail: [], seen: 0 };
     // launch height: towers fire from their tops
-    (v as ProjView & { h0: number }).h0 = p.kind === 'tower_bolt' ? 3.3 : p.kind === 'castle_bolt' ? 4.2 : p.kind === 'cannonball' ? 0.7 : 0.9;
+    let h0 = p.kind === 'tower_bolt' ? 3.3 : p.kind === 'castle_bolt' ? 4.2 : p.kind === 'cannonball' ? 0.7 : 0.9;
+    if ((p.kind === 'tower_bolt' || p.kind === 'castle_bolt') && this.lastState) {
+      // fire from the visible muzzle of the (rescaled) tower that launched it
+      let best: Tower | null = null, bd = 1e9;
+      for (const t of this.lastState.towers) { const d = (t.pos.x - p.from.x) ** 2 + (t.pos.y - p.from.y) ** 2; if (d < bd) { bd = d; best = t; } }
+      const tv = best ? this.arena.towerAt(best.team, best.slot) : null;
+      if (tv) h0 = tv.muzzle.getWorldPosition(new THREE.Vector3()).y;
+    }
+    (v as ProjView & { h0: number }).h0 = h0;
     g.position.y = (v as ProjView & { h0: number }).h0;
     // additive ribbon trail
     const N = 9;
@@ -728,9 +744,24 @@ export class BattleRenderer {
     }
     return this._batches;
   }
+  private projBatches = new Map<string, ProxyBatch>();
+  private projBatch(geo: THREE.BufferGeometry, mat: THREE.Material) {
+    const k = geo.uuid + mat.uuid; let b = this.projBatches.get(k);
+    if (!b) { b = new ProxyBatch(this.group, geo, mat, 0); this.projBatches.set(k, b); }
+    b.mesh.castShadow = this.unitShadows;
+    return b;
+  }
+  /** projectile halos: one shared material per look (was a new material + texture per projectile) */
+  private haloMats = new Map<string, THREE.SpriteMaterial>();
+  private haloMat(o: { map: THREE.Texture; blending: THREE.Blending; depthWrite: boolean }) {
+    const k = o.map.uuid; let m = this.haloMats.get(k);
+    if (!m) { m = new THREE.SpriteMaterial(o); this.haloMats.set(k, m); };
+    return m;
+  }
   /** after render(): copy every visible indicator proxy into its instance buffer */
   syncIndicators() {
     syncProps();
+    for (const b of this.projBatches.values()) b.sync();
     const B = this._batches; if (!B) return;
     B.shadow.sync(); B.frost.sync(); B.disc[0].sync(); B.disc[1].sync(); B.barBg.sync(); B.barFill[0].sync(); B.barFill[1].sync(); B.barHi.sync();
   }

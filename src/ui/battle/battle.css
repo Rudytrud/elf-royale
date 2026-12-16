@@ -270,5 +270,6 @@
 /* phase cue (double Spirit / overtime): centred over the arena, never over the tray or HUD */
 .er-phase-banner{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);padding:12px 22px;border-radius:14px;background:linear-gradient(#7a3fd0,#4b1f96);border:2px solid #d8b8ff;font:400 22px/1 var(--font-display);color:#fff;-webkit-text-stroke:2px #1b0f3a;paint-order:stroke fill;box-shadow:0 10px 24px rgba(0,0,0,.45);white-space:nowrap;pointer-events:none;animation:er-phase 2.4s ease forwards;z-index:30}
 .er-phase-banner.ot{background:linear-gradient(#d23a2f,#8e1712);border-color:#ffb3a8}
-.er-hud:has(.er-phase-banner.ot)::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 60px rgba(230,40,30,.55);animation:er-phase 2.4s ease forwards;z-index:29}
+.er-hud:has(.er-phase-banner.ot)::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 60px rgba(230,40,30,.55);animation:er-edge 2.4s ease forwards;z-index:29}
+@keyframes er-edge{0%{opacity:0}15%{opacity:1}75%{opacity:.8}100%{opacity:0}}
 @keyframes er-phase{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}20%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0}}

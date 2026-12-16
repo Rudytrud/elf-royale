@@ -412,9 +412,17 @@ export class BattleRenderer {
 
   private damageNumber(p: THREE.Vector3, amount: number, crit: boolean, tower: boolean) {
     if (this.fastForward) return;
-    // keep heavy fights readable: only crits, tower hits and big hits get a number, at most 8 on screen
-    if (!crit && !tower && amount < 120) return;
-    if (this.overlayFloat.length > 8) { const o = this.overlayFloat.shift()!; o.el.remove(); }
+    // keep heavy fights readable: only crits and big hits (>=100) get a number; numbers near one another merge
+    // into a single rising total instead of stacking, and at most 6 are on screen
+    if (!crit && amount < 100) return;
+    for (const o of this.overlayFloat) {
+      if (o.t < 0.45 && o.pos.distanceToSquared(p) < 1.2) {
+        const tot = Number(o.el.dataset.total ?? o.el.textContent) + Math.round(amount);
+        o.el.dataset.total = String(tot); o.el.textContent = String(tot); if (crit) o.el.classList.add('crit');
+        o.t = Math.min(o.t, 0.12); return;
+      }
+    }
+    if (this.overlayFloat.length > 6) { const o = this.overlayFloat.shift()!; o.el.remove(); }
     const el = document.createElement('div');
     el.className = 'er-num' + (crit ? ' crit' : '') + (tower ? ' tower' : '');
     el.textContent = String(Math.round(amount));
@@ -560,11 +568,11 @@ export class BattleRenderer {
       for (const t of s.towers) {
         if (t.destroyedTick >= 0 || t.hp <= 0) continue;
         const f = t.hp / t.maxHp;
-        if (f > 0.6 || Math.random() > (f < 0.3 ? 0.9 : 0.45)) continue;
+        if (f > 0.75 || Math.random() > (f < 0.3 ? 1 : f < 0.5 ? 0.8 : 0.5)) continue;
         const tv = this.arena.towerAt(t.team, t.slot as 'L' | 'R' | 'C');
         const top = tv ? tv.barAnchor.getWorldPosition(new THREE.Vector3()) : simToWorld(t.pos.x, t.pos.y);
         const p = simToWorld(t.pos.x + (Math.random() - 0.5) * 1.4, t.pos.y + (Math.random() - 0.5) * 1.4); p.y = top.y - 0.9;
-        this.fx.puff(p, { size: f < 0.3 ? 0.9 : 0.6, color: f < 0.3 ? 0x4a4650 : 0x9a96a0, count: 1, life: 1.8, rise: 1.4, spread: 0.3, opacity: f < 0.3 ? 0.55 : 0.35 });
+        this.fx.puff(p, { size: f < 0.3 ? 1.2 : f < 0.5 ? 0.95 : 0.7, color: f < 0.3 ? 0x3e3a44 : f < 0.5 ? 0x6e6a74 : 0x9a96a0, count: f < 0.5 ? 2 : 1, life: 2.2, rise: 1.6, spread: 0.35, opacity: f < 0.3 ? 0.7 : 0.55 });
         if (f < 0.3 && Math.random() < 0.5) this.fx.sparks(p, 0xffa040, 3, 1.4, 0.1, 0.7);
       }
     }

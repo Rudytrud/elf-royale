@@ -362,7 +362,7 @@ def attack_thrust():
     """disciplined lunge: chamber (weight back, blade drawn to the hip), full-stride lunge, hold, snap back to attention"""
     new_action("attack"); T = [0, 8, 11, 14, 24]
     _keys({
-        "upper_arm.R": [[(Y, ARM_A)], [(X, 35), (Y, 55)], [(X, -88), (Y, 5)], [(X, -92), (Y, 0)], [(Y, ARM_A)]],
+        "upper_arm.R": [[(Y, ARM_A)], [(X, -15), (Y, 70)], [(X, -88), (Y, 5)], [(X, -92), (Y, 0)], [(Y, ARM_A)]],
         "forearm.R": [[(X, 12)], [(X, 100)], [(X, 4)], [(X, 0)], [(X, 12)]],
         "upper_arm.L": [[(Y, -ARM_A)], [(X, -55), (Y, -30)], [(X, -30), (Y, -45)], [(X, -30), (Y, -45)], [(Y, -ARM_A)]],
         "forearm.L": [[(X, 12)], [(X, 65)], [(X, 50)], [(X, 50)], [(X, 12)]],

@@ -51,7 +51,7 @@ export const MODEL_SPECS: Record<string, ModelBaseSpec> = {
     file: 'chars2/toy_cannon.glb', heightTiles: 0.95, ringRadius: 0.7,
     outfitHue: 0.36, outfitHueWidth: 0.07,
     props: { cannon: [] }, defaultProps: ['cannon'],
-    lodDist: [14, 26],
+    lodDist: [999, 999], // its decimated LODs tear at distance; full detail is affordable (owner's iPhone test)
   },
   snowman: {
     file: 'chars2/snowman.glb', heightTiles: 1.0, ringRadius: 0.55,

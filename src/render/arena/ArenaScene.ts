@@ -30,7 +30,7 @@ export const LIGHTING: Record<LightingPreset, LightRig> = {
   // neutral white studio light for asset inspection
   neutral: { bg: 0x8a96aa, fog: 0x8a96aa, sky: 0xffffff, ground: 0x8a8a8a, hemi: 1.1, key: 0xffffff, keyI: 2.2, keyPos: [-15, 22, 10], rim: 0xffffff, rimI: 0 },
   // bright festive Christmas evening: soft winter ambient carries the shadows, balanced warm key, gentle cool rim
-  balanced: { bg: 0x2b3d68, fog: 0x31466f, sky: 0xc2cfea, ground: 0x625a62, hemi: 0.7, key: 0xffd7aa, keyI: 2.0, keyPos: [-14, 22, 11], rim: 0xa0bbff, rimI: 0.6 },
+  balanced: { bg: 0x1f2d55, fog: 0x2a3b66, sky: 0xaabde4, ground: 0x4e4a5c, hemi: 0.55, key: 0xffcf98, keyI: 1.85, keyPos: [-14, 22, 11], rim: 0xa0bbff, rimI: 0.6 },
 };
 export function lightingPresetFromUrl(): LightingPreset {
   try { const q = new URLSearchParams(location.search).get('light'); if (q === 'evening' || q === 'neutral' || q === 'balanced') return q; } catch { /* ssr */ }
@@ -70,7 +70,7 @@ export class ArenaScene {
   ready: Promise<void> = Promise.resolve();
   /** image-based ambient for PBR models (needs the renderer, so it is applied by the controller) */
   /** one image-based light for every material in the battlefield (legacy and generated alike) */
-  useEnvironment(renderer: THREE.WebGLRenderer) { const env = skyEnvMap(renderer); if (this.opts.generated && env) { this.scene.environment = env; this.scene.environmentIntensity = 0.55; } }
+  useEnvironment(renderer: THREE.WebGLRenderer) { const env = skyEnvMap(renderer); if (this.opts.generated && env) { this.scene.environment = env; this.scene.environmentIntensity = 0.5; } }
 
   constructor(private opts: ArenaOptions) {
     this.M = materials();
@@ -394,7 +394,7 @@ export class ArenaScene {
       fragmentShader: `uniform sampler2D uMap; varying vec3 vC; void main(){ vec4 t = texture2D(uMap, gl_PointCoord); gl_FragColor = vec4(vC * t.rgb * t.a * 1.05, 1.0); }`,
     });
     const pools = glows.filter((g) => g.pool);
-    const pm = new THREE.MeshBasicMaterial({ map: glowTexture('rgba(255,170,70,1)', 'rgba(255,120,30,0)'), transparent: true, opacity: this.opts.generated ? 0.25 : 0.5, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: !!this.opts.generated });
+    const pm = new THREE.MeshBasicMaterial({ map: glowTexture('rgba(255,170,70,1)', 'rgba(255,120,30,0)'), transparent: true, opacity: this.opts.generated ? 0.45 : 0.5, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: !!this.opts.generated });
     const pinst = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), pm, pools.length);
     pools.forEach((g, i) => pinst.setMatrixAt(i, mat(g.pos.x, 0.04 + (Math.abs(g.pos.z) < 2.3 && Math.abs(Math.abs(g.pos.x) - 5.5) < 2 ? 0.22 : 0), g.pos.z, 0, 0, 0, g.pool! * (this.opts.generated ? 1.45 : 1.4), 1, g.pool! * (this.opts.generated ? 1.45 : 1.4))));
     pinst.renderOrder = 2;

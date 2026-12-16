@@ -25,7 +25,7 @@ interface ProjView { ribbon?: THREE.Mesh; hist?: THREE.Vector3[]; id: number; ob
 interface TowerBar { el: HTMLDivElement; fill: HTMLDivElement; num: HTMLSpanElement; tower: number; lastHp: number }
 
 const BAR_W = 1.15;
-const UNIT_VIS_SCALE = 2.2; // render-only presentation scale (gameplay radii unchanged); portrait x1.15
+const UNIT_VIS_SCALE = 2.7; // render-only presentation scale (gameplay radii unchanged); portrait x1.15
 const tmp = new THREE.Vector3();
 const TRAIL_COL: Record<string, number> = { arrow: 0xfff0c0, magic: 0xffd86a, cannonball: 0xff9a50, snowball: 0x9fe6ff, tower_bolt: 0x9fd0ff, castle_bolt: 0xffe08a };
 
@@ -40,8 +40,8 @@ export class BattleRenderer {
   private barGeo = new THREE.PlaneGeometry(1, 1);
   private discGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   private discMats = {
-    0: new THREE.MeshBasicMaterial({ map: ringTexture(), color: 0x4aa0ff, transparent: true, opacity: 0.75, depthWrite: false, toneMapped: false }),
-    1: new THREE.MeshBasicMaterial({ map: ringTexture(), color: 0xff4a48, transparent: true, opacity: 0.75, depthWrite: false, toneMapped: false }),
+    0: new THREE.MeshBasicMaterial({ map: ringTexture(), color: 0x58b4ff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+    1: new THREE.MeshBasicMaterial({ map: ringTexture(), color: 0xff5250, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
   };
   private barBg = new THREE.MeshBasicMaterial({ color: 0x0b1028, transparent: true, opacity: 0.95, depthTest: false, toneMapped: false });
   private barHi = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthTest: false, toneMapped: false });
@@ -207,7 +207,7 @@ export class BattleRenderer {
     bar.visible = false; // only shown once damaged
     bg.frustumCulled = false; fill.frustumCulled = false;
     const disc = new THREE.Mesh(this.discGeo, this.discMats[u.team]);
-    disc.scale.setScalar(Math.max(0.9, cls.radius * 2.5));
+    disc.scale.setScalar(Math.max(1.05, cls.radius * 2.9));
     disc.position.y = 0.05;
     disc.renderOrder = 3;
     group.add(shadow, disc, frost, bar);
@@ -412,7 +412,9 @@ export class BattleRenderer {
 
   private damageNumber(p: THREE.Vector3, amount: number, crit: boolean, tower: boolean) {
     if (this.fastForward) return;
-    if (this.overlayFloat.length > 24) { const o = this.overlayFloat.shift()!; o.el.remove(); }
+    // keep heavy fights readable: only crits, tower hits and big hits get a number, at most 8 on screen
+    if (!crit && !tower && amount < 120) return;
+    if (this.overlayFloat.length > 8) { const o = this.overlayFloat.shift()!; o.el.remove(); }
     const el = document.createElement('div');
     el.className = 'er-num' + (crit ? ' crit' : '') + (tower ? ' tower' : '');
     el.textContent = String(Math.round(amount));
@@ -553,6 +555,17 @@ export class BattleRenderer {
         const p = simToWorld(t.pos.x + (Math.random() - 0.5), t.pos.y + (Math.random() - 0.5));
         p.y = 0.9;
         this.fx.puff(p, { size: 1.0, color: 0x8a868e, count: 1, life: 1.6, rise: 1.0, spread: 0.6, opacity: 0.5 });
+      }
+      // visible damage progression on standing towers: wisps of smoke below 60% HP, thicker smoke + embers below 30%
+      for (const t of s.towers) {
+        if (t.destroyedTick >= 0 || t.hp <= 0) continue;
+        const f = t.hp / t.maxHp;
+        if (f > 0.6 || Math.random() > (f < 0.3 ? 0.9 : 0.45)) continue;
+        const tv = this.arena.towerAt(t.team, t.slot as 'L' | 'R' | 'C');
+        const top = tv ? tv.barAnchor.getWorldPosition(new THREE.Vector3()) : simToWorld(t.pos.x, t.pos.y);
+        const p = simToWorld(t.pos.x + (Math.random() - 0.5) * 1.4, t.pos.y + (Math.random() - 0.5) * 1.4); p.y = top.y - 0.9;
+        this.fx.puff(p, { size: f < 0.3 ? 0.9 : 0.6, color: f < 0.3 ? 0x4a4650 : 0x9a96a0, count: 1, life: 1.8, rise: 1.4, spread: 0.3, opacity: f < 0.3 ? 0.55 : 0.35 });
+        if (f < 0.3 && Math.random() < 0.5) this.fx.sparks(p, 0xffa040, 3, 1.4, 0.1, 0.7);
       }
     }
     for (const v of this.projs.values()) {

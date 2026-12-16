@@ -182,6 +182,9 @@ export class BattleController {
     }
   }
 
+  /** dev/recording only (?speed=N): advance the sim N times faster than real time (timelapse captures on slow machines) */
+  private simSpeed = typeof location !== 'undefined' ? Math.max(1, Math.min(16, Number(new URLSearchParams(location.search).get('speed') || 1))) : 1;
+
   private freezeTick() { return this.opts.freezeAt != null ? Math.round(this.opts.freezeAt * MATCH.tickRate) : Infinity; }
 
   private simStep() {
@@ -211,10 +214,10 @@ export class BattleController {
         this.view.fastForward = s.tick < ft - 30;
         this.acc = 0;
       } else if (s.tick < ft) {
-        this.acc += dt;
-        let n = 0;
-        while (this.acc >= DT && n < 5 && !s.result && s.tick < ft) { this.simStep(); this.acc -= DT; n++; }
-        if (n === 5) this.acc = 0; // spiral-of-death guard
+        this.acc += dt * this.simSpeed;
+        let n = 0; const cap = 5 * this.simSpeed;
+        while (this.acc >= DT && n < cap && !s.result && s.tick < ft) { this.simStep(); this.acc -= DT; n++; }
+        if (n === cap) this.acc = 0; // spiral-of-death guard
       }
     }
     if (s.result && !this.endHandled) {

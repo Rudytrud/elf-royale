@@ -5,12 +5,12 @@ import type { ModelBaseSpec } from './modelCharacter';
 const SWORD = { file: 'chars2/props/elf_sword.glb', socket: 'prop.R' as const, pos: [0, -0.07, 0.015] as [number, number, number], rot: [0.25, 0, 0] as [number, number, number], scale: 0.62 };
 const SHIELD = { file: 'chars2/props/elf_shield.glb', socket: 'prop.L' as const, pos: [0.035, -0.2, 0.045] as [number, number, number], rot: [0, 0.4, 0] as [number, number, number], scale: 0.4 };
 
-const BOW = { file: 'chars2/props/candy_bow.glb', socket: 'prop.L' as const, pos: [0, 0.02, 0.02] as [number, number, number], rot: [1.57, 0, 0] as [number, number, number], scale: 1.0 };
-const STAFF = { file: 'chars2/props/snowflake_staff.glb', socket: 'prop.R' as const, pos: [0, 0.05, 0] as [number, number, number], rot: [0, 0, 0] as [number, number, number], scale: 0.78 };
+const BOW = { file: 'chars2/props/candy_bow.glb', socket: 'prop.L' as const, pos: [0, 0.02, 0.02] as [number, number, number], rot: [1.57, 0, 0] as [number, number, number], scale: 1.7 };
+const STAFF = { file: 'chars2/props/snowflake_staff.glb', socket: 'prop.R' as const, pos: [0, 0.05, 0] as [number, number, number], rot: [-0.6, 0, 0] as [number, number, number], scale: 0.78 };
 const SNOWBALL = { file: 'chars2/props/snowball.glb', socket: 'prop.R' as const, pos: [0, 0.03, 0.02] as [number, number, number], rot: [0, 0, 0] as [number, number, number], scale: 1 };
 const LANCE = { file: 'chars2/props/candy_lance.glb', socket: 'prop.R' as const, pos: [0, 0.0, 0] as [number, number, number], rot: [2.3, 0, 0] as [number, number, number], scale: 0.85 };
-const DAGGER_R = { ...SWORD, scale: 0.38 };
-const DAGGER_L = { ...SWORD, socket: 'prop.L' as const, scale: 0.38 };
+const DAGGER_R = { file: 'chars2/props/iron_dagger.glb', socket: 'prop.R' as const, pos: [0, 0.02, 0.01] as [number, number, number], rot: [0.3, 0, 0] as [number, number, number], scale: 1.0 };
+const DAGGER_L = { ...DAGGER_R, socket: 'prop.L' as const };
 
 
 export const MODEL_SPECS: Record<string, ModelBaseSpec> = {

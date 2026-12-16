@@ -1,3 +1,5 @@
+import { buildModelCharacter, hasModelBase, registerModelBase } from '../../assets/modelCharacter';
+import { MODEL_SPECS } from '../../assets/modelSpecs';
 // Adapter for the character factory (src/assets/characterFactory.ts, built by another agent).
 // Uses import.meta.glob so this compiles whether or not the module exists yet; falls back to a
 // code-sculpted rig. Sim + AI are imported directly (they have landed).
@@ -31,7 +33,13 @@ export function loadFactory(): Promise<FactoryModule | null> {
 }
 export function factoryAvailable(): boolean { return Object.keys(factoryGlob).length > 0; }
 
+for (const [k, v] of Object.entries(MODEL_SPECS)) registerModelBase(k, v);
+
 export async function buildRig(config: CharacterConfig): Promise<CharacterRig & { fromFactory?: boolean }> {
+  // overhaul: bases with generated, rigged GLB models use the new pipeline
+  if (hasModelBase(config.look.base)) {
+    try { return await buildModelCharacter(config, MODEL_SPECS[config.look.base]!); } catch (e) { console.warn('[battle] generated model failed for', config.id, e); }
+  }
   const f = await loadFactory();
   if (f?.buildCharacter) {
     try { const r = await f.buildCharacter(config, { lod: 'battle' }); return Object.assign(r, { fromFactory: true }); } catch (e) { console.warn('[battle] buildCharacter failed for', config.id, e); }

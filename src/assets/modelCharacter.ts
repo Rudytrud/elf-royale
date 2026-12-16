@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { clone as skelClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { loadGLB } from './loader';
+import { getSharedEnv } from '../render/lighting2';
 import type { CharacterRig, RigAction, PlayOpts } from './characterFactory';
 import type { CharacterConfig } from '../game/characterConfig';
 import type { AnimSet } from './parts';
@@ -28,6 +29,9 @@ export interface ModelBaseSpec {
 }
 
 export const MODEL_BASES: Partial<Record<string, ModelBaseSpec>> = {};
+let lodCamera: THREE.Camera | null = null;
+/** Camera used for distance-based LOD selection by every generated-model character. */
+export function setModelLodCamera(c: THREE.Camera | null) { lodCamera = c; }
 export function registerModelBase(base: string, spec: ModelBaseSpec) { MODEL_BASES[base] = spec; }
 export const hasModelBase = (base: string) => !!MODEL_BASES[base];
 
@@ -72,7 +76,8 @@ function teamRing(radius: number): THREE.Mesh {
 function harmonise(m: THREE.MeshStandardMaterial) {
   m.metalness = Math.min(m.metalness, 0.65);
   m.roughness = Math.max(m.roughness, 0.38);
-  m.envMapIntensity = 0.9;
+  const env = getSharedEnv(); if (env) m.envMap = env;
+  m.envMapIntensity = 0.8;
   m.side = THREE.DoubleSide; // generated meshes have mixed winding; Blender renders them double-sided too
   if (m.map) { m.map.anisotropy = 4; m.map.colorSpace = THREE.SRGBColorSpace; }
 }
@@ -158,7 +163,7 @@ export async function buildModelCharacter(config: CharacterConfig, spec: ModelBa
     },
     update(dt: number) {
       mixer.update(dt);
-      const cam = rig._cam;
+      const cam = rig._cam ?? lodCamera;
       if (cam) { root.getWorldPosition(wp); const d = wp.distanceTo(cam.position) * (opts.lodBias ?? 1); setLod(d > d2 ? 2 : d > d1 ? 1 : 0); }
     },
     setCamera(c: THREE.Camera) { rig._cam = c; },

@@ -10,10 +10,12 @@ import { simToWorld, HALF_W, HALF_H } from '../coords';
 import { buildRiver, RIVER } from './river';
 import { buildBridge, buildWall, bridgeDeckY } from './structures';
 import { buildTower, buildKingFigure, TowerView } from './towers';
+import { dressTowers, dressArena, LANTERN_SPOTS, LANTERN_H } from './generatedEnv';
+import { skyEnvMap } from '../lighting2';
 import { pine, xmasTree, presentPile, candyCane, lanternPost, snowman, cabin, marketStall, rock, barrel, woodpile, sled, stable, iceCrystals, type GlowSpot } from './props';
 import type { QualityTier } from '../quality';
 
-export interface ArenaOptions { quality: QualityTier }
+export interface ArenaOptions { quality: QualityTier; /** overhaul: generated-model towers, bridges, walls and dressing */ generated?: boolean }
 
 /** Raised terrace the arena sits on (world units). */
 export const PLATEAU = { x: 15.8, z: 21.5, drop: 3.0 };
@@ -33,6 +35,10 @@ export class ArenaScene {
   private baseCam = { pos: new THREE.Vector3(), target: new THREE.Vector3() };
   private push: { to: THREE.Vector3; t: number } | null = null;
   M: Mats;
+  /** resolves when generated models are placed (immediately for the procedural arena) */
+  ready: Promise<void> = Promise.resolve();
+  /** image-based ambient for PBR models (needs the renderer, so it is applied by the controller) */
+  useEnvironment(renderer: THREE.WebGLRenderer) { skyEnvMap(renderer); }
 
   constructor(private opts: ArenaOptions) {
     this.M = materials();
@@ -62,6 +68,7 @@ export class ArenaScene {
     s.add(rim);
 
     this.build();
+    if (opts.generated) this.ready = Promise.all([dressTowers(this.towers), dressArena(this.scene)]).then(() => undefined);
   }
 
   private build() {
@@ -149,7 +156,7 @@ export class ArenaScene {
 
     // ---- river + bridges
     this.river = buildRiver(s, b, M);
-    ARENA.bridges.forEach((br, i) => glows.push(...buildBridge(b, M, br.x - HALF_W, br.halfWidth, 11 + i)));
+    if (!this.opts.generated) ARENA.bridges.forEach((br, i) => glows.push(...buildBridge(b, M, br.x - HALF_W, br.halfWidth, 11 + i)));
 
     // ---- perimeter walls (gap where the river flows out)
     const X = HALF_W + 0.5, Z = HALF_H + 0.5;
@@ -160,12 +167,14 @@ export class ArenaScene {
       b.add(rbox(1.08, 0.24, gz1 - gz0 + 0.4, 0.11, 3), mat(sx * X, 1.1, 0), M.snow, { color: 0xf6f9ff, castShadow: false });
       b.add(rbox(0.2, 0.75, gz1 - gz0 - 0.3, 0.08), mat(sx * (X - 0.45), -0.12, 0), M.dark, { color: 0x10121c, castShadow: false });
     }
+    if (!this.opts.generated) {
     buildWall(b, M, { x0: -X, z0: -Z, x1: X, z1: -Z, inward: [0, 1] }, 1, glows, 0);
     buildWall(b, M, { x0: -X, z0: Z, x1: X, z1: Z, inward: [0, -1] }, 2, glows, 0);
     buildWall(b, M, { x0: -X, z0: -Z, x1: -X, z1: gz0, inward: [1, 0] }, 3, glows, 2);
     buildWall(b, M, { x0: -X, z0: gz1, x1: -X, z1: Z, inward: [1, 0] }, 4, glows, 2);
     buildWall(b, M, { x0: X, z0: -Z, x1: X, z1: gz0, inward: [-1, 0] }, 5, glows, 2);
     buildWall(b, M, { x0: X, z0: gz1, x1: X, z1: Z, inward: [-1, 0] }, 6, glows, 2);
+    }
     // cobbled walkway ringing the outside of the wall (material richness on desktop framing)
     for (const sx of [-1, 1]) {
       for (let z = -Z - 1.6; z < Z + 1.6; z += 2.2) {
@@ -204,8 +213,7 @@ export class ArenaScene {
         const y = team === 0 ? L.y : H - L.y;
         simToWorld(L.x, y, tv.group.position);
         if (team === 1) tv.group.rotation.y = 0; // banners face the camera for both teams
-        const fig = buildKingFigure(M, team, L.kind === 'castle');
-        tv.figureAnchor.add(fig);
+        if (!this.opts.generated) tv.figureAnchor.add(buildKingFigure(M, team, L.kind === 'castle'));
         s.add(tv.group);
         this.towers.set(`${team}${L.id}`, tv);
       }
@@ -214,7 +222,7 @@ export class ArenaScene {
     const candy = new THREE.MeshStandardMaterial({ map: (() => { const t = stripeTexture('#d8262c', '#ffffff', 10).clone(); t.repeat.set(3, 1); t.needsUpdate = true; return t; })(), roughness: 0.4 });
 
     // ---- set dressing (outside the playfield only)
-    const dress = (fn: () => void) => fn();
+    const dress = (fn: () => void) => { if (!this.opts.generated) fn(); };
     dress(() => {
       // left side
       glows.push(...cabin(b, M, -13.0, -9.5, Math.PI / 2, 1.35));
@@ -267,8 +275,9 @@ export class ArenaScene {
       for (let i = 0; i < 22; i++) { const x = (fr() < 0.5 ? -1 : 1) * (PLATEAU.x + 2 + fr() * 14), z = (fr() - 0.5) * 50; if (Math.abs(z) > 3) rock(b, M, x, z, 0.8 + fr() * 1.3, i, -D); }
       this.treeBlobs = blobs;
     });
+    if (this.opts.generated) for (const [x, z] of LANTERN_SPOTS) glows.push({ pos: new THREE.Vector3(x, LANTERN_H * 0.62, z), size: 1.6, color: 0xffb35a, pool: 1.6 } as GlowSpot);
     // back-wall banners (enemy red) and front (player blue)
-    for (const [x, z, team] of [[-3.8, -HALF_H - 0.5, 1], [3.8, -HALF_H - 0.5, 1], [-3.8, HALF_H + 0.5, 0], [3.8, HALF_H + 0.5, 0]] as [number, number, Team][]) {
+    if (!this.opts.generated) for (const [x, z, team] of [[-3.8, -HALF_H - 0.5, 1], [3.8, -HALF_H - 0.5, 1], [-3.8, HALF_H + 0.5, 0], [3.8, HALF_H + 0.5, 0]] as [number, number, Team][]) {
       b.add(rbox(0.14, 3.4, 0.14, 0.05), mat(x, 1.7, z), M.gold, { color: 0xe0a93b });
       b.add(sphere(0.14, 10, 8), mat(x, 3.5, z), M.gold, { color: 0xffd04a });
       if (team === 1) {

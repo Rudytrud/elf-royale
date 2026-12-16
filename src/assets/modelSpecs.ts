@@ -7,7 +7,7 @@ const SHIELD = { file: 'chars2/props/elf_shield.glb', socket: 'prop.L' as const,
 
 export const MODEL_SPECS: Record<string, ModelBaseSpec> = {
   elf: {
-    file: 'chars2/elf.glb', heightTiles: 1.0, ringRadius: 0.45,
+    file: 'chars2/elf.glb', heightTiles: 0.92, ringRadius: 0.45,
     outfitHue: 0.33, outfitHueWidth: 0.08,
     props: { sword_shield: [SWORD, SHIELD], candy_sword: [SWORD], sabre_shield: [SWORD, SHIELD] },
     defaultProps: ['sword_shield'],

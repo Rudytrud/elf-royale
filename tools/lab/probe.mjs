@@ -1,0 +1,10 @@
+import { chromium } from 'playwright';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox'] });
+const p = await b.newPage({ viewport: { width: 800, height: 500 } });
+const errs=[]; p.on('pageerror', e=>errs.push(String(e))); p.on('console', m=>{ if(m.type()==='error'||m.type()==='warning') errs.push(m.text().slice(0,300)); });
+await p.goto('http://localhost:5199/battle?demo=1&ai=hard&quality=low&seed=7');
+await p.waitForFunction(() => window.__elfBattle?.state, null, { timeout: 120000 });
+await p.waitForTimeout(12000);
+console.log(JSON.stringify(await p.evaluate(async () => { const a = window.__elfBattle.arena; let r; try { await Promise.race([a.ready, new Promise(x=>setTimeout(x,5000))]); r='ok'; } catch(e){ r=String(e);} return { r, towers: [...a.towers.values()].map(t => ({ k: t.kind, n: t.body.children.length, c0: t.body.children[0]?.type, nm: t.body.children[0]?.name })) }; })));
+console.log(errs.filter(e=>!e.includes('React Router')&&!e.includes('GPU stall')).slice(0,8).join('\n'));
+await b.close();

@@ -24,6 +24,19 @@ function skyEnvScene(): THREE.Scene {
   return s;
 }
 
+const envCache = new WeakMap<THREE.WebGLRenderer, THREE.Texture>();
+/** PMREM image-based ambient from the procedural winter sky (shared by battle + lab). */
+let sharedEnv: THREE.Texture | null = null;
+/** Env map for generated-model materials only (legacy materials were tuned without IBL). */
+export function getSharedEnv() { return sharedEnv; }
+export function skyEnvMap(renderer: THREE.WebGLRenderer): THREE.Texture {
+  if (sharedEnv && envCache.get(renderer)) return sharedEnv;
+  let t = envCache.get(renderer);
+  if (!t) { const pm = new THREE.PMREMGenerator(renderer); t = pm.fromScene(skyEnvScene(), 0.02).texture; pm.dispose(); envCache.set(renderer, t); }
+  sharedEnv = t;
+  return t;
+}
+
 export class Lighting2 {
   key: THREE.DirectionalLight; fill: THREE.HemisphereLight; rim: THREE.DirectionalLight;
   envMap: THREE.Texture;

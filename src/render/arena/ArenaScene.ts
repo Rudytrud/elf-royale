@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { renderSettings } from '../renderSettings';
 import { ARENA, TOWERS } from '../../sim/config';
 import type { Team } from '../../sim/types';
-import { StaticBatcher, rbox, sphere, cyl, mat } from '../batcher';
+import { StaticBatcher, rbox, sphere, cyl, mat, snowPillow } from '../batcher';
 import { materials, type Mats } from '../materials';
 import { floorTextures, glowTexture, dotTexture, snowTextures, mulberry32, stripeTexture } from '../textures';
 import { simToWorld, HALF_W, HALF_H } from '../coords';
@@ -243,6 +243,13 @@ export class ArenaScene {
       const z = -HALF_H + 0.6 + ((i >> 1) / 20) * (H - 1.2) + rr() * 0.6;
       if (Math.abs(z) < 1.8) continue;
       b.add(sphere(1, 12, 6), mat(sideX * (HALF_W - 0.05), 0, z, 0, rr(), 0, 0.55 + rr() * 0.3, 0.22 + rr() * 0.12, 0.8 + rr() * 0.5), M.snow, { color: 0xf4f8ff, castShadow: false });
+    }
+    // generated arena (CD review #1): soft noise drifts piled against the inner foot of the side walls — render only,
+    // low (<0.3) and narrow (0.55 tiles), so they never hide troops or change the playable area
+    if (this.opts.generated) for (const sideX of [-1, 1]) for (let z = -HALF_H + 1.2; z < HALF_H - 1.2; z += 1.55) {
+      if (Math.abs(z) < 2.4) continue; // river banks
+      const len = 1.35 + rr() * 0.5;
+      b.add(snowPillow(len, 0.26 + rr() * 0.08, 0.6, z * 1.9 + sideX), mat(sideX * (HALF_W - 0.22), 0.1, z + rr() * 0.3, 0, Math.PI / 2, 0), M.snow, { color: 0xf4f8ff, castShadow: false });
     }
     if (!this.opts.generated) for (let i = 0; i < 18; i++) for (const sz of [-1, 1]) {
       const x = -HALF_W + 0.5 + (i / 17) * (W - 1);

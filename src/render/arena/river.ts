@@ -1,8 +1,10 @@
 // Frozen river: translucent animated water/ice shader with foam edges, stone banks and ice floes.
 import * as THREE from 'three';
-import { StaticBatcher, rbox, mat } from '../batcher';
+import { StaticBatcher, rbox, mat, snowPillow } from '../batcher';
 import type { Mats } from '../materials';
 import { mulberry32 } from '../textures';
+import { ARENA } from '../../sim/config';
+import { HALF_W } from '../coords';
 
 export const RIVER = { z0: -1.45, z1: 1.45, waterY: -0.3, extent: 9.9 };
 
@@ -94,7 +96,10 @@ export function buildRiver(parent: THREE.Object3D, b: StaticBatcher, M: Mats) {
     const z = side < 0 ? RIVER.z0 - 0.12 : RIVER.z1 + 0.12;
     for (let x = -RIVER.extent; x < RIVER.extent; x += 1.6) {
       b.add(rbox(1.58, 0.85, 0.36, 0.1), mat(x + 0.8, -0.37, z, 0, 0, 0), M.stone, { color: 0x9a9fb2, worldUV: 1.2, castShadow: false });
-      b.add(rbox(1.62, 0.14, 0.5, 0.07, 2), mat(x + 0.8, 0.08, z + side * 0.06, 0, 0, 0), M.snow, { color: 0xf6f9ff, castShadow: false });
+      // under a bridge end the flat curb hides the deck edge cleanly; elsewhere a soft drift
+      const cx = x + 0.8, nearBridge = ARENA.bridges.some((br) => Math.abs(cx - (br.x - HALF_W)) < br.halfWidth + 1.0);
+      if (nearBridge) b.add(rbox(1.62, 0.14, 0.5, 0.07, 2), mat(cx, 0.08, z + side * 0.06, 0, 0, 0), M.snow, { color: 0xf6f9ff, castShadow: false });
+      else b.add(snowPillow(1.7, 0.2, 0.56, x * 1.7 + side), mat(cx, 0.09, z + side * 0.06, 0, 0, 0), M.snow, { color: 0xf6f9ff, castShadow: false });
     }
   }
   return { update: (t: number) => { uniforms.uTime.value = t; } };

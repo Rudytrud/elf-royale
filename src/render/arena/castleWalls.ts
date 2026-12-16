@@ -3,7 +3,7 @@ import { renderSettings } from '../renderSettings';
 // shingle roofs, gate towers at the river, lantern pillars, garlands with fairy lights and wreaths.
 // Everything sits outside the playfield (inner wall face at |x| = HALF_W + 0.1, |z| = HALF_H + 0.1).
 import * as THREE from 'three';
-import { StaticBatcher, rbox, mat, cyl, sphere } from '../batcher';
+import { StaticBatcher, rbox, mat, cyl, sphere, snowPillow } from '../batcher';
 import type { Mats } from '../materials';
 import { mulberry32 } from '../textures';
 import { HALF_W, HALF_H } from '../coords';
@@ -51,7 +51,7 @@ function wallRun(b: StaticBatcher, M: Mats, S: THREE.Material, w: Run, seed: num
     b.add(rbox(secLen + 0.02, 0.32, T + 0.18, 0.06), mat(cx, 0.16, cz, 0, ry, 0), S, { color: 0xb9bac6, worldUV: 0.6 });
     b.add(rbox(secLen - 0.02, h, T, 0.07), mat(cx, h / 2, cz, 0, ry, 0), S, { color: col, worldUV: 0.6 });
     // walkway snow on the inner half, string course on the outer face
-    b.add(rbox(secLen, 0.16, T * 0.55, 0.07, 3), mat(cx + ix * T * 0.2, h + 0.06, cz + iz * T * 0.2, 0, ry, 0), M.snow, { color: SNOW, castShadow: false });
+    b.add(snowPillow(secLen, 0.22, T * 0.6, cx * 3.1 + cz), mat(cx + ix * T * 0.2, h + 0.08, cz + iz * T * 0.2, 0, ry, 0), M.snow, { color: SNOW, castShadow: false });
     b.add(rbox(secLen + 0.04, 0.1, T + 0.1, 0.03), mat(cx, h - 0.05, cz, 0, ry, 0), S, { color: 0xc7c8d3, worldUV: 0.6 });
     // merlons on the outer parapet
     const mN = Math.max(2, Math.round(secLen / 0.85));
@@ -60,7 +60,7 @@ function wallRun(b: StaticBatcher, M: Mats, S: THREE.Material, w: Run, seed: num
       const mx = w.x0 + ux * tm - ix * T * 0.3, mz = w.z0 + uz * tm - iz * T * 0.3;
       const mh = 0.48 + r() * 0.06;
       b.add(rbox(secLen / mN * 0.58, mh, T * 0.42, 0.06), mat(mx, h + mh / 2, mz, 0, ry, 0), S, { color: col, worldUV: 0.6 });
-      b.add(rbox(secLen / mN * 0.62, 0.12, T * 0.46, 0.06, 3), mat(mx, h + mh + 0.03, mz, 0, ry, 0), M.snow, { color: SNOW, castShadow: false });
+      b.add(snowPillow(secLen / mN * 0.7, 0.18, T * 0.52, mx * 2.3 + mz), mat(mx, h + mh + 0.05, mz, 0, ry, 0), M.snow, { color: SNOW, castShadow: false });
     }
     pts.push(new THREE.Vector3(w.x0 + ux * t0 + ix * (T / 2 + 0.05), h - 0.25, w.z0 + uz * t0 + iz * (T / 2 + 0.05)));
     if (k > 0) {
@@ -85,9 +85,9 @@ function tower(b: StaticBatcher, M: Mats, S: THREE.Material, x: number, z: numbe
     const o = (i - (n - 1) / 2) * (size / n);
     const px = x + sx * (size / 2) + (sz ? o : 0), pz = z + sz * (size / 2) + (sx ? o : 0);
     b.add(rbox(size / n * 0.55, 0.5, 0.34, 0.05), mat(px, h + 0.41, pz, 0, rot, 0), S, { color: 0xd6cdc4, worldUV: 0.6 });
-    b.add(rbox(size / n * 0.6, 0.11, 0.38, 0.05, 3), mat(px, h + 0.7, pz, 0, rot, 0), M.snow, { color: SNOW, castShadow: false });
+    b.add(snowPillow(size / n * 0.68, 0.16, 0.44, px * 2 + pz), mat(px, h + 0.72, pz, 0, rot, 0), M.snow, { color: SNOW, castShadow: false });
   }
-  b.add(rbox(size - 0.3, 0.14, size - 0.3, 0.06, 3), mat(x, h + 0.2, z), M.snow, { color: SNOW, castShadow: false });
+  b.add(snowPillow(size - 0.2, 0.2, size - 0.2, x + z * 1.3), mat(x, h + 0.22, z), M.snow, { color: SNOW, castShadow: false });
   if (roof) {
     const rh = size * 0.95;
     b.add(cyl(0.02, size * 0.78, rh, 4), mat(x, h + 0.25 + rh / 2, z, 0, Math.PI / 4, 0), M.roof, { color: 0xffffff });

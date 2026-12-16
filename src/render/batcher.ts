@@ -99,3 +99,34 @@ export function mat(x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx 
 }
 /** parent * child */
 export function mul(a: THREE.Matrix4, b: THREE.Matrix4) { return _m.multiplyMatrices(a, b).clone(); }
+
+/**
+ * A soft snow pillow (replaces boxy rbox snow strips): a grid over w×d whose height falls off smoothly toward the
+ * edges, with low-frequency deterministic noise so drifts look piled rather than extruded, a slight overhang lip and
+ * no hard corners. Origin at the bottom centre like rbox's centre-height convention: y in [-h/2, h/2 + noise].
+ * ~ (nx+1)(nz+1) verts; nx scales with length so long strips don't facet. Same seed -> same shape.
+ */
+export function snowPillow(w: number, h: number, d: number, seed = 1): THREE.BufferGeometry {
+  const nx = Math.max(4, Math.min(28, Math.round(w / 0.28))), nz = Math.max(3, Math.min(10, Math.round(d / 0.22)));
+  const pos: number[] = [], idx: number[] = [];
+  const n1 = (x: number, z: number) => Math.sin(x * 2.1 + seed * 1.7) * Math.cos(z * 2.7 + seed * 0.9) * 0.5 + Math.sin(x * 4.3 - z * 3.1 + seed * 3.3) * 0.25;
+  const ss = (t: number) => t * t * (3 - 2 * t);
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+    const u = i / nx, v = j / nz;
+    const ex = Math.min(u, 1 - u) * 2, ez = Math.min(v, 1 - v) * 2; // 0 at edge, 1 at centre
+    const fall = ss(Math.min(1, ex * Math.max(1.6, w / d * 0.9))) * ss(Math.min(1, ez * 1.4));
+    const x = (u - 0.5) * w * (1 + 0.04 * (1 - ez)), z = (v - 0.5) * d * (1 + 0.06 * (1 - ez)); // slight overhang lip
+    const y = -h / 2 + h * (0.12 + 0.88 * fall) * (0.82 + 0.3 * n1(x, z));
+    pos.push(x, y, z);
+  }
+  const row = nx + 1;
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const a = j * row + i, b = a + 1, c = a + row, e = c + 1;
+    idx.push(a, c, b, b, c, e);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx); g.computeVertexNormals();
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+  return g;
+}

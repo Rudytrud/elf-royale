@@ -128,7 +128,7 @@ export async function dressTowers(towers: Map<string, TowerView>) {
       }
       const top = h + (tv.kind === 'castle' ? PLINTH_H : 0);
       tv.figureAnchor.position.set(0, top - 0.05, 0);
-      tv.barAnchor.position.set(0, top + 0.5, 0);
+      tv.barAnchor.position.set(0, top + (tv.kind === 'castle' ? 1.55 : 0.5), 0); // king bar clears the king figure
       tv.muzzle.position.set(0, top * 0.92, 0.2);
     })());
   }

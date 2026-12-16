@@ -1,0 +1,183 @@
+[
+ {
+  "id": "santa_sword2",
+  "ok": true,
+  "secs": 18
+ },
+ {
+  "id": "nutcracker_staff2",
+  "ok": true,
+  "secs": 12
+ },
+ {
+  "id": "grump_shovel2",
+  "ok": true,
+  "secs": 12
+ },
+ {
+  "id": "grump_sack2",
+  "ok": true,
+  "secs": 12
+ },
+ {
+  "id": "elf_body2_glb",
+  "ok": false,
+  "attempt": 1,
+  "secs": 0,
+  "error": "Traceback (most recent call last):\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 49, in <module>\n    p = client(\"Rudytrud/elf-trellis2\").predict(job[\"image_url\"], int(job.get(\"seed\", 42)), str(job.get(\"resolution\", \"1024\")),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 19, in client\n    clients[space] = Client(space, token=tok, verbose=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 152, in __init__\n    raise ValueError(\nValueError: The current space is in the invalid state: PAUSED. Please contact the owner to fix this.\n"
+ },
+ {
+  "id": "elf_sword_glb",
+  "ok": false,
+  "attempt": 1,
+  "secs": 0,
+  "error": "Traceback (most recent call last):\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 49, in <module>\n    p = client(\"Rudytrud/elf-trellis2\").predict(job[\"image_url\"], int(job.get(\"seed\", 42)), str(job.get(\"resolution\", \"1024\")),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 19, in client\n    clients[space] = Client(space, token=tok, verbose=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 152, in __init__\n    raise ValueError(\nValueError: The current space is in the invalid state: PAUSED. Please contact the owner to fix this.\n"
+ },
+ {
+  "id": "elf_shield_glb",
+  "ok": false,
+  "attempt": 1,
+  "secs": 0,
+  "error": "Traceback (most recent call last):\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 49, in <module>\n    p = client(\"Rudytrud/elf-trellis2\").predict(job[\"image_url\"], int(job.get(\"seed\", 42)), str(job.get(\"resolution\", \"1024\")),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 19, in client\n    clients[space] = Client(space, token=tok, verbose=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 152, in __init__\n    raise ValueError(\nValueError: The current space is in the invalid state: PAUSED. Please contact the owner to fix this.\n"
+ },
+ {
+  "id": "nutcracker_body_glb",
+  "ok": false,
+  "attempt": 1,
+  "secs": 0,
+  "error": "Traceback (most recent call last):\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 49, in <module>\n    p = client(\"Rudytrud/elf-trellis2\").predict(job[\"image_url\"], int(job.get(\"seed\", 42)), str(job.get(\"resolution\", \"1024\")),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 19, in client\n    clients[space] = Client(space, token=tok, verbose=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 152, in __init__\n    raise ValueError(\nValueError: The current space is in the invalid state: PAUSED. Please contact the owner to fix this.\n"
+ },
+ {
+  "id": "gingerbread_body_glb",
+  "ok": false,
+  "attempt": 1,
+  "secs": 0,
+  "error": "Traceback (most recent call last):\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 49, in <module>\n    p = client(\"Rudytrud/elf-trellis2\").predict(job[\"image_url\"], int(job.get(\"seed\", 42)), str(job.get(\"resolution\", \"1024\")),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 19, in client\n    clients[space] = Client(space, token=tok, verbose=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 152, in __init__\n    raise ValueError(\nValueError: The current space is in the invalid state: PAUSED. Please contact the owner to fix this.\n"
+ },
+ {
+  "id": "santa_body_glb",
+  "ok": false,
+  "attempt": 1,
+  "secs": 0,
+  "error": "Traceback (most recent call last):\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 49, in <module>\n    p = client(\"Rudytrud/elf-trellis2\").predict(job[\"image_url\"], int(job.get(\"seed\", 42)), str(job.get(\"resolution\", \"1024\")),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 19, in client\n    clients[space] = Client(space, token=tok, verbose=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 152, in __init__\n    raise ValueError(\nValueError: The current space is in the invalid state: PAUSED. Please contact the owner to fix this.\n"
+ },
+ {
+  "id": "reindeer_body_glb",
+  "ok": false,
+  "attempt": 1,
+  "secs": 0,
+  "error": "Traceback (most recent call last):\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 49, in <module>\n    p = client(\"Rudytrud/elf-trellis2\").predict(job[\"image_url\"], int(job.get(\"seed\", 42)), str(job.get(\"resolution\", \"1024\")),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 19, in client\n    clients[space] = Client(space, token=tok, verbose=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 152, in __init__\n    raise ValueError(\nValueError: The current space is in the invalid state: PAUSED. Please contact the owner to fix this.\n"
+ },
+ {
+  "id": "krampus_body_glb",
+  "ok": false,
+  "attempt": 1,
+  "secs": 0,
+  "error": "Traceback (most recent call last):\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 49, in <module>\n    p = client(\"Rudytrud/elf-trellis2\").predict(job[\"image_url\"], int(job.get(\"seed\", 42)), str(job.get(\"resolution\", \"1024\")),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 19, in client\n    clients[space] = Client(space, token=tok, verbose=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 152, in __init__\n    raise ValueError(\nValueError: The current space is in the invalid state: PAUSED. Please contact the owner to fix this.\n"
+ },
+ {
+  "id": "frost_golem_body_glb",
+  "ok": false,
+  "attempt": 1,
+  "secs": 0,
+  "error": "Traceback (most recent call last):\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 49, in <module>\n    p = client(\"Rudytrud/elf-trellis2\").predict(job[\"image_url\"], int(job.get(\"seed\", 42)), str(job.get(\"resolution\", \"1024\")),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 19, in client\n    clients[space] = Client(space, token=tok, verbose=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 152, in __init__\n    raise ValueError(\nValueError: The current space is in the invalid state: PAUSED. Please contact the owner to fix this.\n"
+ },
+ {
+  "id": "grump_body_glb",
+  "ok": false,
+  "attempt": 1,
+  "secs": 0,
+  "error": "Traceback (most recent call last):\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 49, in <module>\n    p = client(\"Rudytrud/elf-trellis2\").predict(job[\"image_url\"], int(job.get(\"seed\", 42)), str(job.get(\"resolution\", \"1024\")),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 19, in client\n    clients[space] = Client(space, token=tok, verbose=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 152, in __init__\n    raise ValueError(\nValueError: The current space is in the invalid state: PAUSED. Please contact the owner to fix this.\n"
+ },
+ {
+  "id": "snowman_body_glb",
+  "ok": false,
+  "attempt": 1,
+  "secs": 0,
+  "error": "Traceback (most recent call last):\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 49, in <module>\n    p = client(\"Rudytrud/elf-trellis2\").predict(job[\"image_url\"], int(job.get(\"seed\", 42)), str(job.get(\"resolution\", \"1024\")),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 19, in client\n    clients[space] = Client(space, token=tok, verbose=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 152, in __init__\n    raise ValueError(\nValueError: The current space is in the invalid state: PAUSED. Please contact the owner to fix this.\n"
+ },
+ {
+  "id": "env_king_tower_glb",
+  "ok": false,
+  "attempt": 1,
+  "secs": 0,
+  "error": "Traceback (most recent call last):\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 49, in <module>\n    p = client(\"Rudytrud/elf-trellis2\").predict(job[\"image_url\"], int(job.get(\"seed\", 42)), str(job.get(\"resolution\", \"1024\")),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 19, in client\n    clients[space] = Client(space, token=tok, verbose=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 152, in __init__\n    raise ValueError(\nValueError: The current space is in the invalid state: PAUSED. Please contact the owner to fix this.\n"
+ },
+ {
+  "id": "env_arena_tower_glb",
+  "ok": false,
+  "attempt": 1,
+  "secs": 0,
+  "error": "Traceback (most recent call last):\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 49, in <module>\n    p = client(\"Rudytrud/elf-trellis2\").predict(job[\"image_url\"], int(job.get(\"seed\", 42)), str(job.get(\"resolution\", \"1024\")),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 19, in client\n    clients[space] = Client(space, token=tok, verbose=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 152, in __init__\n    raise ValueError(\nValueError: The current space is in the invalid state: PAUSED. Please contact the owner to fix this.\n"
+ },
+ {
+  "id": "env_bridge_glb",
+  "ok": false,
+  "attempt": 1,
+  "secs": 0,
+  "error": "Traceback (most recent call last):\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 49, in <module>\n    p = client(\"Rudytrud/elf-trellis2\").predict(job[\"image_url\"], int(job.get(\"seed\", 42)), str(job.get(\"resolution\", \"1024\")),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 19, in client\n    clients[space] = Client(space, token=tok, verbose=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 152, in __init__\n    raise ValueError(\nValueError: The current space is in the invalid state: PAUSED. Please contact the owner to fix this.\n"
+ },
+ {
+  "id": "env_wall_glb",
+  "ok": false,
+  "attempt": 1,
+  "secs": 0,
+  "error": "Traceback (most recent call last):\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 49, in <module>\n    p = client(\"Rudytrud/elf-trellis2\").predict(job[\"image_url\"], int(job.get(\"seed\", 42)), str(job.get(\"resolution\", \"1024\")),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 19, in client\n    clients[space] = Client(space, token=tok, verbose=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 152, in __init__\n    raise ValueError(\nValueError: The current space is in the invalid state: PAUSED. Please contact the owner to fix this.\n"
+ },
+ {
+  "id": "env_pine_glb",
+  "ok": false,
+  "attempt": 1,
+  "secs": 0,
+  "error": "Traceback (most recent call last):\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 49, in <module>\n    p = client(\"Rudytrud/elf-trellis2\").predict(job[\"image_url\"], int(job.get(\"seed\", 42)), str(job.get(\"resolution\", \"1024\")),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 19, in client\n    clients[space] = Client(space, token=tok, verbose=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 152, in __init__\n    raise ValueError(\nValueError: The current space is in the invalid state: PAUSED. Please contact the owner to fix this.\n"
+ },
+ {
+  "id": "env_lantern_glb",
+  "ok": false,
+  "attempt": 1,
+  "secs": 0,
+  "error": "Traceback (most recent call last):\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 49, in <module>\n    p = client(\"Rudytrud/elf-trellis2\").predict(job[\"image_url\"], int(job.get(\"seed\", 42)), str(job.get(\"resolution\", \"1024\")),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 19, in client\n    clients[space] = Client(space, token=tok, verbose=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 152, in __init__\n    raise ValueError(\nValueError: The current space is in the invalid state: PAUSED. Please contact the owner to fix this.\n"
+ },
+ {
+  "id": "env_cottage_glb",
+  "ok": false,
+  "attempt": 1,
+  "secs": 0,
+  "error": "Traceback (most recent call last):\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 49, in <module>\n    p = client(\"Rudytrud/elf-trellis2\").predict(job[\"image_url\"], int(job.get(\"seed\", 42)), str(job.get(\"resolution\", \"1024\")),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 19, in client\n    clients[space] = Client(space, token=tok, verbose=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 152, in __init__\n    raise ValueError(\nValueError: The current space is in the invalid state: PAUSED. Please contact the owner to fix this.\n"
+ },
+ {
+  "id": "env_market_stall_glb",
+  "ok": false,
+  "attempt": 1,
+  "secs": 0,
+  "error": "Traceback (most recent call last):\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 49, in <module>\n    p = client(\"Rudytrud/elf-trellis2\").predict(job[\"image_url\"], int(job.get(\"seed\", 42)), str(job.get(\"resolution\", \"1024\")),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 19, in client\n    clients[space] = Client(space, token=tok, verbose=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 152, in __init__\n    raise ValueError(\nValueError: The current space is in the invalid state: PAUSED. Please contact the owner to fix this.\n"
+ },
+ {
+  "id": "env_presents_glb",
+  "ok": false,
+  "attempt": 1,
+  "secs": 0,
+  "error": "Traceback (most recent call last):\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 49, in <module>\n    p = client(\"Rudytrud/elf-trellis2\").predict(job[\"image_url\"], int(job.get(\"seed\", 42)), str(job.get(\"resolution\", \"1024\")),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 19, in client\n    clients[space] = Client(space, token=tok, verbose=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 152, in __init__\n    raise ValueError(\nValueError: The current space is in the invalid state: PAUSED. Please contact the owner to fix this.\n"
+ },
+ {
+  "id": "env_banner_glb",
+  "ok": false,
+  "attempt": 1,
+  "secs": 0,
+  "error": "Traceback (most recent call last):\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 49, in <module>\n    p = client(\"Rudytrud/elf-trellis2\").predict(job[\"image_url\"], int(job.get(\"seed\", 42)), str(job.get(\"resolution\", \"1024\")),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 19, in client\n    clients[space] = Client(space, token=tok, verbose=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 152, in __init__\n    raise ValueError(\nValueError: The current space is in the invalid state: PAUSED. Please contact the owner to fix this.\n"
+ },
+ {
+  "id": "env_candy_cane_glb",
+  "ok": false,
+  "attempt": 1,
+  "secs": 0,
+  "error": "Traceback (most recent call last):\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 49, in <module>\n    p = client(\"Rudytrud/elf-trellis2\").predict(job[\"image_url\"], int(job.get(\"seed\", 42)), str(job.get(\"resolution\", \"1024\")),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 19, in client\n    clients[space] = Client(space, token=tok, verbose=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 152, in __init__\n    raise ValueError(\nValueError: The current space is in the invalid state: PAUSED. Please contact the owner to fix this.\n"
+ },
+ {
+  "id": "env_snow_rock_glb",
+  "ok": false,
+  "attempt": 1,
+  "secs": 0,
+  "error": "Traceback (most recent call last):\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 49, in <module>\n    p = client(\"Rudytrud/elf-trellis2\").predict(job[\"image_url\"], int(job.get(\"seed\", 42)), str(job.get(\"resolution\", \"1024\")),\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/elf-royale/elf-royale/tools/gen/run_jobs.py\", line 19, in client\n    clients[space] = Client(space, token=tok, verbose=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/gradio_client/client.py\", line 152, in __init__\n    raise ValueError(\nValueError: The current space is in the invalid state: PAUSED. Please contact the owner to fix this.\n"
+ }
+]

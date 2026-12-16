@@ -47,3 +47,7 @@ nutcracker_body
 gingerbread_body
 santa_body
 reindeer_body
+santa_sword2
+nutcracker_staff2
+grump_shovel2
+grump_sack2

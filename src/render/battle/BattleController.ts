@@ -105,7 +105,7 @@ export class BattleController {
   /** dev/diagnostics: ?grade=1, ?msaa=0|2|4, ?bloom=0, ?exposure=x override the pipeline defaults */
   private pipe: PipelineOptions = (() => {
     const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
-    return { msaa: q.has('msaa') ? Number(q.get('msaa')) : DEFAULT_PIPELINE.msaa, bloom: q.get('bloom') !== '0' && DEFAULT_PIPELINE.bloom, grade: q.get('grade') === '1', exposure: q.has('exposure') ? Number(q.get('exposure')) : DEFAULT_PIPELINE.exposure, tone: q.get('tone') === 'aces' ? 'aces' : DEFAULT_PIPELINE.tone };
+    return { msaa: q.has('msaa') ? Number(q.get('msaa')) : DEFAULT_PIPELINE.msaa, bloom: q.get('bloom') !== '0' && DEFAULT_PIPELINE.bloom, grade: q.get('grade') === '1', warmGrade: q.get('wgrade') !== '0', exposure: q.has('exposure') ? Number(q.get('exposure')) : DEFAULT_PIPELINE.exposure, tone: q.get('tone') === 'aces' ? 'aces' : DEFAULT_PIPELINE.tone };
   })();
   private buildComposer() {
     if (this.composer) for (const p of this.composer.passes) (p as { dispose?: () => void }).dispose?.(); // bloom targets leak otherwise

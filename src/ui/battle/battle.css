@@ -26,9 +26,9 @@
 .er-tbar.castle .track{width:96px;height:19px}
 .er-tbar.hit .track{animation:er-bar-hit .25s}
 @keyframes er-bar-hit{0%{filter:brightness(2.2)}100%{filter:none}}
-.er-num{position:absolute;left:0;top:0;font:400 15px/1 var(--font-display);color:#fff;-webkit-text-stroke:3px #1b1030;paint-order:stroke fill;white-space:nowrap;will-change:transform,opacity}
+.er-num{position:absolute;left:0;top:0;font:400 13px/1 var(--font-display);color:#fff;-webkit-text-stroke:3px #1b1030;paint-order:stroke fill;white-space:nowrap;will-change:transform,opacity}
 .er-num.tower{font-size:14px;color:#ffe3d6}
-.er-num.crit{font-size:19px;color:#ffd34a}
+.er-num.crit{font-size:16px;color:#ffd34a}
 
 /* ---- top bar */
 .er-hud{position:absolute;inset:0;pointer-events:none;font-family:var(--font-ui);color:var(--text)}
@@ -76,15 +76,15 @@
 .er-portrait-loading{background:radial-gradient(circle,rgba(255,255,255,.2),transparent 60%)}
 .er-card .er-drop{position:absolute;left:50%;bottom:-14px;transform:translateX(-50%);z-index:2}
 .er-card.sel{transform:translateY(-8px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.6),0 0 0 2px #fff3c4,0 0 24px 4px rgba(255,211,74,.85),0 7px 0 #071030}
-.er-card.poor .er-card-art{filter:saturate(.55) brightness(.74)}
-.er-card.poor .er-card-art::before{content:"";position:absolute;inset:0;background:rgba(8,12,36,.22);z-index:1;pointer-events:none}
+.er-card.poor .er-card-art{filter:none} /* reviews #1: keep full colour, dim with an overlay instead of muddy grey */
+.er-card.poor .er-card-art::before{content:"";position:absolute;inset:0;background:rgba(8,12,36,.45);z-index:1;pointer-events:none}
 .er-card-fill{position:absolute;left:7px;bottom:7px;height:5px;border-radius:0 3px 3px 0;background:linear-gradient(#f39bff,#a832d8);pointer-events:none;transition:width .15s linear;z-index:1}
 .er-card.shake{animation:er-shake .4s}
 @keyframes er-shake{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
 .er-card:focus-visible{outline:3px solid #ffe7a3;outline-offset:2px}
 .er-next{display:flex;flex-direction:column;align-items:center;gap:3px;margin-right:6px}
 .er-next-label{font:400 14px/1 var(--font-display);color:#fff;-webkit-text-stroke:1px #071030;paint-order:stroke fill}
-.er-card-next{width:calc(var(--card-w) * .62);cursor:default;box-shadow:0 3px 0 #071030}
+.er-card-next{width:calc(var(--card-w) * .76);cursor:default;box-shadow:0 3px 0 #071030}
 .er-card-next .er-drop{bottom:-10px}
 
 .er-drop{position:relative;display:inline-grid;place-items:center;width:34px;height:42px;pointer-events:none}
@@ -177,8 +177,8 @@
   .er-tbar .num{font-size:11px;-webkit-text-stroke:2.5px #10183a}
   .er-tbar.castle{margin-left:-46px}
   .er-tbar.castle .track{width:70px;height:15px}
-  .er-num{font-size:12px}
-  .er-num.crit{font-size:15px}
+  .er-num{font-size:11px}
+  .er-num.crit{font-size:14px}
   .er-result h1{font-size:44px}
 }
 

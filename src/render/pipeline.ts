@@ -22,12 +22,14 @@ export interface PipelineOptions {
   bloom: boolean;
   /** Legacy display-space grade (diagnostics only). */
   grade: boolean;
+  /** gentle warm/cool world grade inside the output pass (default on; ?wgrade=0 to compare) */
+  warmGrade?: boolean;
   exposure: number;
   /** 'neutral' keeps stylised albedo hues; 'aces' shifts reds to orange and crushes dark greens */
   tone: 'neutral' | 'aces';
 }
 
-export const DEFAULT_PIPELINE: PipelineOptions = { msaa: 4, bloom: true, grade: false, exposure: 1.0, tone: 'neutral' };
+export const DEFAULT_PIPELINE: PipelineOptions = { msaa: 4, bloom: true, grade: false, warmGrade: true, exposure: 1.0, tone: 'neutral' };
 
 /** Legacy grade kept only so the lab can show its effect side by side. */
 const GradeShader = {
@@ -64,6 +66,19 @@ export function buildComposer(r: THREE.WebGLRenderer, scene: THREE.Scene, camera
     c.addPass(bloom);
   }
   const out = new OutputPass();
+  if (o.warmGrade) {
+    // gentle world grade folded into the output pass (no extra full-screen pass): warm highlights, cool shadows,
+    // +8% saturation, +3% contrast — pulls the cool world toward the warm UI (creative-director review #1, item 9)
+    const m = out.material as THREE.ShaderMaterial;
+    m.fragmentShader = m.fragmentShader.replace(/(#ifdef SRGB_TRANSFER[\s\S]*?#endif)/, `$1
+      { vec3 c = gl_FragColor.rgb; float l = dot(c, vec3(0.299, 0.587, 0.114));
+        c = mix(vec3(l), c, 1.08);
+        c = (c - 0.5) * 1.03 + 0.5;
+        c += vec3(0.028, 0.014, -0.014) * smoothstep(0.5, 1.0, l);
+        c += vec3(-0.012, 0.004, 0.02) * (1.0 - smoothstep(0.0, 0.4, l));
+        gl_FragColor.rgb = clamp(c, 0.0, 1.0); }`);
+    m.needsUpdate = true;
+  }
   c.addPass(out);
   if (o.grade) c.addPass(new ShaderPass(GradeShader));
   else {

@@ -27,7 +27,7 @@ interface UnitView {
 interface ProjView { ribbon?: THREE.Mesh; hist?: THREE.Vector3[]; id: number; obj: THREE.Object3D; prev: THREE.Vector3; cur: THREE.Vector3; kind: Projectile['kind']; from: THREE.Vector3; to: THREE.Vector3; trail: THREE.Vector3[]; seen: number }
 interface TowerBar { el: HTMLDivElement; fill: HTMLDivElement; num: HTMLSpanElement; tower: number; lastHp: number; flashAt?: number; tf?: string }
 
-const BAR_W = 1.15;
+const BAR_W = 1.45; // reviews #1: bars were ~15x3 px on a phone
 const DEBUG_HITBOX = typeof location !== 'undefined' && new URLSearchParams(location.search).get('hitbox') === '1';
 const UNIT_VIS_SCALE = 2.7; // render-only presentation scale (gameplay radii unchanged); portrait x1.15
 const tmp = new THREE.Vector3();
@@ -44,8 +44,9 @@ export class BattleRenderer {
   private barGeo = new THREE.PlaneGeometry(1, 1);
   private discGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   private discMats = {
-    0: new THREE.MeshBasicMaterial({ map: ringTexture(), color: 0x58b4ff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
-    1: new THREE.MeshBasicMaterial({ map: ringTexture(), color: 0xff5250, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+    // normal blending: an additive ring washes out to white on the bright stone/snow (reviews #1: teams unreadable)
+    0: new THREE.MeshBasicMaterial({ map: ringTexture(), color: 0x2f8cff, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false }),
+    1: new THREE.MeshBasicMaterial({ map: ringTexture(), color: 0xff3a34, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false }),
   };
   private barBg = new THREE.MeshBasicMaterial({ color: 0x0b1028, transparent: true, opacity: 0.95, depthTest: false, toneMapped: false });
   private barHi = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthTest: false, toneMapped: false });
@@ -203,9 +204,9 @@ export class BattleRenderer {
     frost.visible = false;
     const bar = new THREE.Group();
     const bg = B.barBg.proxy();
-    bg.scale.set(BAR_W + 0.1, 0.34, 1);
+    bg.scale.set(BAR_W + 0.14, 0.44, 1);
     const fill = B.barFill[u.team].proxy();
-    fill.scale.set(BAR_W, 0.24, 1);
+    fill.scale.set(BAR_W, 0.3, 1);
     fill.position.z = 0.001;
     const hi = B.barHi.proxy();
     hi.scale.set(1, 0.3, 1); hi.position.set(0, 0.32, 0.001);
@@ -435,17 +436,18 @@ export class BattleRenderer {
 
   private damageNumber(p: THREE.Vector3, amount: number, crit: boolean, tower: boolean) {
     if (this.fastForward) return;
-    // keep heavy fights readable: only crits and big hits (>=100) get a number; numbers near one another merge
-    // into a single rising total instead of stacking, and at most 6 are on screen
+    // keep heavy fights readable (reviews #1): tower damage is read from the tower's bar, not a number; only crits and
+    // big hits (>=100) on troops get a number; hits within ~1.4 tiles merge into one running total; max 3 on screen
+    if (tower) return;
     if (!crit && amount < 100) return;
     for (const o of this.overlayFloat) {
-      if (o.t < 0.45 && o.pos.distanceToSquared(p) < 1.2) {
+      if (o.t < 0.5 && o.pos.distanceToSquared(p) < 2.0) {
         const tot = Number(o.el.dataset.total ?? o.el.textContent) + Math.round(amount);
         o.el.dataset.total = String(tot); o.el.textContent = String(tot); if (crit) o.el.classList.add('crit');
         o.t = Math.min(o.t, 0.12); return;
       }
     }
-    if (this.overlayFloat.length > 6) { const o = this.overlayFloat.shift()!; o.el.remove(); }
+    if (this.overlayFloat.length >= 3) { const o = this.overlayFloat.shift()!; o.el.remove(); }
     const el = document.createElement('div');
     el.className = 'er-num' + (crit ? ' crit' : '') + (tower ? ' tower' : '');
     el.textContent = String(Math.round(amount));
@@ -593,9 +595,9 @@ export class BattleRenderer {
         const f = t.hp / t.maxHp;
         if (f > 0.75 || Math.random() > (f < 0.3 ? 1 : f < 0.5 ? 0.8 : 0.5)) continue;
         const tv = this.arena.towerAt(t.team, t.slot as 'L' | 'R' | 'C');
-        const top = tv ? tv.barAnchor.getWorldPosition(new THREE.Vector3()) : simToWorld(t.pos.x, t.pos.y);
-        const p = simToWorld(t.pos.x + (Math.random() - 0.5) * 1.4, t.pos.y + (Math.random() - 0.5) * 1.4); p.y = top.y - 0.9;
-        this.fx.puff(p, { size: f < 0.3 ? 1.2 : f < 0.5 ? 0.95 : 0.7, color: f < 0.3 ? 0x3e3a44 : f < 0.5 ? 0x6e6a74 : 0x9a96a0, count: f < 0.5 ? 2 : 1, life: 2.2, rise: 1.6, spread: 0.35, opacity: f < 0.3 ? 0.7 : 0.55 });
+        const top = tv ? tv.muzzle.getWorldPosition(new THREE.Vector3()) : simToWorld(t.pos.x, t.pos.y).setY(3);
+        const p = simToWorld(t.pos.x + (Math.random() - 0.5) * 1.4, t.pos.y + (Math.random() - 0.5) * 1.4); p.y = top.y * 0.85;
+        this.fx.puff(p, { size: f < 0.3 ? 1.2 : f < 0.5 ? 0.95 : 0.7, color: f < 0.3 ? 0x24212a : f < 0.5 ? 0x3d3944 : 0x57535e, count: f < 0.5 ? 2 : 1, life: 2.4, rise: 1.6, spread: 0.35, opacity: f < 0.3 ? 0.82 : 0.7 });
         if (f < 0.3 && Math.random() < 0.5) this.fx.sparks(p, 0xffa040, 3, 1.4, 0.1, 0.7);
       }
     }
@@ -616,7 +618,7 @@ export class BattleRenderer {
         v.hist.unshift(v.obj.position.clone());
         if (v.hist.length > 9) v.hist.pop();
         const pa = v.ribbon.geometry.attributes.position as THREE.BufferAttribute;
-        const width = v.kind === 'cannonball' ? 0.22 : v.kind === 'arrow' ? 0.08 : 0.16;
+        const width = v.kind === 'cannonball' ? 0.36 : v.kind === 'arrow' ? 0.16 : v.kind === 'tower_bolt' || v.kind === 'castle_bolt' ? 0.34 : 0.28; // reviews #1: 2x, readable on a phone
         const view = new THREE.Vector3();
         for (let i = 0; i < 9; i++) {
           const p0 = v.hist[Math.min(i, v.hist.length - 1)];

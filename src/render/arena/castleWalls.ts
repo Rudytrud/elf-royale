@@ -67,7 +67,7 @@ function wallRun(b: StaticBatcher, M: Mats, S: THREE.Material, w: Run, seed: num
       const lx = w.x0 + ux * t0 + ix * (T / 2 + 0.16), lz = w.z0 + uz * t0 + iz * (T / 2 + 0.16), ly = h * 0.72;
       b.add(rbox(0.2, 0.26, 0.2, 0.04), mat(lx, ly, lz), M.glowWarm, { castShadow: false });
       b.add(cyl(0.001, 0.17, 0.14, 4), mat(lx, ly + 0.2, lz, 0, Math.PI / 4, 0), M.paint, { color: 0x2a2c38, castShadow: false });
-      glowsOut.push({ pos: new THREE.Vector3(lx, ly, lz), size: 1.1, pool: 1.5 });
+      glowsOut.push({ pos: new THREE.Vector3(lx, ly, lz), size: 1.35, pool: 1.6 });
     }
   }
   pts.push(new THREE.Vector3(w.x1 + ix * (T / 2 + 0.05), 1.3, w.z1 + iz * (T / 2 + 0.05)));

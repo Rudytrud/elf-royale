@@ -247,6 +247,8 @@ def idle():
             set_rot(f"foot.{s}", [(X, 2 * b * (1 + heavy))], f)
 
 def walk(name="walk", L_s=0.6, stride=28, bounce=0.02, lean=6):
+    L_s *= STY.get("tempo", 1.0); stride *= STY.get("stride", 1.0); lean *= STY.get("lean", 1.0)
+    march = STY.get("march", 0.0)
     new_action(name); L = int(L_s * FPS)
     for f in range(0, L + 1, 2):
         t = f / L * 2 * math.pi
@@ -258,14 +260,14 @@ def walk(name="walk", L_s=0.6, stride=28, bounce=0.02, lean=6):
         set_rot("hat1", [(X, -10 - 6 * abs(c)), (Y, 6 * s)], f)
         set_rot("hat2", [(X, -14 - 8 * abs(math.cos(t - 0.5))), (Y, 9 * math.sin(t - 0.6))], f)
         set_rot("thigh.L", [(X, stride * s)], f); set_rot("thigh.R", [(X, -stride * s)], f)
-        set_rot("shin.L", [(X, -max(0, -stride * 1.3 * math.sin(t + 0.9)))], f)
-        set_rot("shin.R", [(X, -max(0, stride * 1.3 * math.sin(t + 0.9)))], f)
+        set_rot("shin.L", [(X, -max(0, -stride * 1.3 * (1 - 0.6 * march) * math.sin(t + 0.9)))], f)
+        set_rot("shin.R", [(X, -max(0, stride * 1.3 * (1 - 0.6 * march) * math.sin(t + 0.9)))], f)
         set_rot("foot.L", [(X, 10 * math.sin(t + 1.6))], f); set_rot("foot.R", [(X, -10 * math.sin(t + 1.6))], f)
         set_rot("upper_arm.L", [(Y, -ARM_A), (X, -stride * 0.8 * s)], f)
         set_rot("upper_arm.R", [(Y, ARM_A), (X, stride * 0.8 * s)], f)
-        set_rot("forearm.L", [(X, 20 + 10 * s)], f); set_rot("forearm.R", [(X, 20 - 10 * s)], f)
+        set_rot("forearm.L", [(X, (20 + 10 * s) * (1 - 0.8 * march))], f); set_rot("forearm.R", [(X, (20 - 10 * s) * (1 - 0.8 * march))], f)
 
-def attack():
+def attack_slash():
     new_action("attack")
     # 0 ready | 6 anticipation (sword high & back, weight back) | 10 strike (overhead diagonal chop) | 13 impact hold | 22 recover
     T = [0, 6, 10, 13, 22]
@@ -288,6 +290,84 @@ def attack():
         for f, k in zip(T, seq): set_rot(bn, k, f)
     for f, dz, dy in zip(T, [0, 0.01, -0.03, -0.035, 0], [0, 0.02, -0.06, -0.065, 0]):
         set_loc("hips", (0, dy * H * amp, dz * H), f)
+
+def _keys(pose, T):
+    for bn, seq in pose.items():
+        for f, k in zip(T, seq): set_rot(bn, k, f)
+
+def attack_slam():
+    """two-handed overhead slam (golem fists / bear hammer): long wind-up, heavy impact with crouch, slow recovery"""
+    new_action("attack"); T = [0, 9, 14, 17, 21, 34]
+    _keys({
+        "upper_arm.R": [[(Y, ARM_A)], [(X, -170), (Y, 15)], [(X, -175), (Y, 10)], [(X, -40), (Y, 20)], [(X, -25), (Y, 25)], [(Y, ARM_A)]],
+        "upper_arm.L": [[(Y, -ARM_A)], [(X, -170), (Y, -15)], [(X, -175), (Y, -10)], [(X, -40), (Y, -20)], [(X, -25), (Y, -25)], [(Y, -ARM_A)]],
+        "forearm.R": [[(X, 12)], [(X, 40)], [(X, 50)], [(X, 10)], [(X, 8)], [(X, 12)]],
+        "forearm.L": [[(X, 12)], [(X, 40)], [(X, 50)], [(X, 10)], [(X, 8)], [(X, 12)]],
+        "spine": [[(X, 0)], [(X, -16)], [(X, -20)], [(X, 30)], [(X, 34)], [(X, 0)]],
+        "head": [[(X, 0)], [(X, 10)], [(X, 12)], [(X, -18)], [(X, -20)], [(X, 0)]],
+        "thigh.L": [[(X, 0)], [(X, 5)], [(X, 6)], [(X, -35)], [(X, -38)], [(X, 0)]],
+        "shin.L": [[(X, 0)], [(X, -5)], [(X, -6)], [(X, 50)], [(X, 55)], [(X, 0)]],
+        "thigh.R": [[(X, 0)], [(X, 5)], [(X, 6)], [(X, -35)], [(X, -38)], [(X, 0)]],
+        "shin.R": [[(X, 0)], [(X, -5)], [(X, -6)], [(X, 50)], [(X, 55)], [(X, 0)]],
+    }, T)
+    for f, dz in zip(T, [0, 0.02, 0.03, -0.07, -0.08, 0]): set_loc("hips", (0, 0, dz * H), f)
+
+def attack_cast():
+    """mage: raise the staff, gather, thrust it forward to release the spell, settle"""
+    new_action("attack"); T = [0, 7, 12, 15, 26]
+    _keys({
+        "upper_arm.R": [[(Y, ARM_A)], [(X, -120), (Y, 20)], [(X, -130), (Y, 15)], [(X, -75), (Y, 10)], [(Y, ARM_A)]],
+        "forearm.R": [[(X, 12)], [(X, 40)], [(X, 30)], [(X, 5)], [(X, 12)]],
+        "upper_arm.L": [[(Y, -ARM_A)], [(X, -40), (Y, -50)], [(X, -50), (Y, -55)], [(X, -80), (Y, -10)], [(Y, -ARM_A)]],
+        "forearm.L": [[(X, 12)], [(X, 30)], [(X, 35)], [(X, 10)], [(X, 12)]],
+        "spine": [[(X, 0)], [(X, -10), (Z, 6)], [(X, -14), (Z, 8)], [(X, 12), (Z, -4)], [(X, 0)]],
+        "head": [[(X, 0)], [(X, -10)], [(X, -12)], [(X, 4)], [(X, 0)]],
+    }, T)
+    for f, dz in zip(T, [0, 0.015, 0.02, -0.02, 0]): set_loc("hips", (0, 0, dz * H), f)
+
+def attack_shoot():
+    """archer: raise bow arm forward, draw string hand to the cheek, release with recoil"""
+    new_action("attack"); T = [0, 6, 13, 15, 24]
+    _keys({
+        "upper_arm.L": [[(Y, -ARM_A)], [(X, -85), (Y, -5)], [(X, -88), (Y, -5)], [(X, -84), (Y, -8)], [(Y, -ARM_A)]],
+        "forearm.L": [[(X, 12)], [(X, 4)], [(X, 2)], [(X, 6)], [(X, 12)]],
+        "upper_arm.R": [[(Y, ARM_A)], [(X, -80), (Y, 5)], [(X, -85), (Y, -30)], [(X, -70), (Y, 10)], [(Y, ARM_A)]],
+        "forearm.R": [[(X, 12)], [(X, 60)], [(X, 120)], [(X, 40)], [(X, 12)]],
+        "spine": [[(Z, 0)], [(Z, -20)], [(Z, -26), (X, -4)], [(Z, -18), (X, 6)], [(Z, 0)]],
+        "head": [[(Z, 0)], [(Z, 18)], [(Z, 22)], [(Z, 16)], [(Z, 0)]],
+    }, T)
+    for f, dy in zip(T, [0, 0, 0.01, 0.03, 0]): set_loc("hips", (0, dy * H, 0), f)
+
+def attack_throw():
+    """overhand throw (snowballs): wind back low, whip over the shoulder, follow through"""
+    new_action("attack"); T = [0, 7, 11, 13, 22]
+    _keys({
+        "upper_arm.R": [[(Y, ARM_A)], [(X, 50), (Y, 30)], [(X, -160), (Y, 10)], [(X, -60), (Y, 20)], [(Y, ARM_A)]],
+        "forearm.R": [[(X, 12)], [(X, 50)], [(X, 60)], [(X, 10)], [(X, 12)]],
+        "upper_arm.L": [[(Y, -ARM_A)], [(X, -60), (Y, -20)], [(X, -40), (Y, -30)], [(X, 10), (Y, -40)], [(Y, -ARM_A)]],
+        "spine": [[(X, 0)], [(X, -14), (Z, 22)], [(X, 6), (Z, -10)], [(X, 18), (Z, -22)], [(X, 0)]],
+        "head": [[(X, 0)], [(X, 6), (Z, -10)], [(X, -6), (Z, 6)], [(X, -8), (Z, 12)], [(X, 0)]],
+        "thigh.L": [[(X, 0)], [(X, -10)], [(X, -25)], [(X, -28)], [(X, 0)]],
+        "shin.L": [[(X, 0)], [(X, 10)], [(X, 20)], [(X, 22)], [(X, 0)]],
+    }, T)
+
+def attack_thrust():
+    """disciplined lunge (sabre/staff): chamber, straight thrust with a front-foot step, snap back"""
+    new_action("attack"); T = [0, 6, 9, 12, 20]
+    _keys({
+        "upper_arm.R": [[(Y, ARM_A)], [(X, -40), (Y, 50)], [(X, -90), (Y, 5)], [(X, -92), (Y, 0)], [(Y, ARM_A)]],
+        "forearm.R": [[(X, 12)], [(X, 90)], [(X, 5)], [(X, 0)], [(X, 12)]],
+        "upper_arm.L": [[(Y, -ARM_A)], [(X, -50), (Y, -30)], [(X, -30), (Y, -40)], [(X, -30), (Y, -40)], [(Y, -ARM_A)]],
+        "forearm.L": [[(X, 12)], [(X, 60)], [(X, 50)], [(X, 50)], [(X, 12)]],
+        "spine": [[(X, 0)], [(X, -6), (Z, 14)], [(X, 12), (Z, -10)], [(X, 14), (Z, -12)], [(X, 0)]],
+        "thigh.L": [[(X, 0)], [(X, 0)], [(X, -40)], [(X, -42)], [(X, 0)]],
+        "shin.L": [[(X, 0)], [(X, 0)], [(X, 30)], [(X, 32)], [(X, 0)]],
+        "thigh.R": [[(X, 0)], [(X, -6)], [(X, 22)], [(X, 24)], [(X, 0)]],
+    }, T)
+    for f, dy, dz in zip(T, [0, 0.02, -0.07, -0.075, 0], [0, 0, -0.025, -0.03, 0]): set_loc("hips", (0, dy * H, dz * H), f)
+
+def attack():
+    {"slam": attack_slam, "cast": attack_cast, "shoot": attack_shoot, "throw": attack_throw, "thrust": attack_thrust}.get(STY.get("attack", "slash"), attack_slash)()
 
 def hit():
     new_action("hit"); T = [0, 3, 6, 12]

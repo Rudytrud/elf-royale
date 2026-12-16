@@ -30,7 +30,7 @@ export function castleStoneMaterial(): THREE.MeshStandardMaterial {
 interface Run { x0: number; z0: number; x1: number; z1: number; inward: [number, number] }
 
 /** One straight wall run between two towers: sections of varied height, merlons on the outer parapet. */
-function wallRun(b: StaticBatcher, M: Mats, S: THREE.Material, w: Run, seed: number, garlandPts: THREE.Vector3[][]) {
+function wallRun(b: StaticBatcher, M: Mats, S: THREE.Material, w: Run, seed: number, garlandPts: THREE.Vector3[][], glowsOut: GlowSpot[]) {
   const r = mulberry32(seed);
   const dx = w.x1 - w.x0, dz = w.z1 - w.z0;
   const len = Math.hypot(dx, dz);
@@ -45,7 +45,7 @@ function wallRun(b: StaticBatcher, M: Mats, S: THREE.Material, w: Run, seed: num
     const t0 = k * secLen, tc = t0 + secLen / 2;
     const cx = w.x0 + ux * tc, cz = w.z0 + uz * tc;
     const h = 1.3 + [0, 0.22, 0.1, 0.3, 0.05][Math.floor(r() * 5)];
-    const col = [0xe9e6ec, 0xdcdbe4, 0xf1ede8, 0xd6d8e2][k % 4];
+    const col = [0xd9cfc4, 0xcfc6be, 0xe0d6c9, 0xc8c2bf, 0xd4ccc6][Math.floor(r() * 5)];
     // plinth + body
     b.add(rbox(secLen + 0.02, 0.32, T + 0.18, 0.06), mat(cx, 0.16, cz, 0, ry, 0), S, { color: 0xb9bac6, worldUV: 0.6 });
     b.add(rbox(secLen - 0.02, h, T, 0.07), mat(cx, h / 2, cz, 0, ry, 0), S, { color: col, worldUV: 0.6 });
@@ -62,6 +62,12 @@ function wallRun(b: StaticBatcher, M: Mats, S: THREE.Material, w: Run, seed: num
       b.add(rbox(secLen / mN * 0.62, 0.12, T * 0.46, 0.06, 3), mat(mx, h + mh + 0.03, mz, 0, ry, 0), M.snow, { color: SNOW, castShadow: false });
     }
     pts.push(new THREE.Vector3(w.x0 + ux * t0 + ix * (T / 2 + 0.05), h - 0.25, w.z0 + uz * t0 + iz * (T / 2 + 0.05)));
+    if (k > 0) {
+      const lx = w.x0 + ux * t0 + ix * (T / 2 + 0.16), lz = w.z0 + uz * t0 + iz * (T / 2 + 0.16), ly = h * 0.72;
+      b.add(rbox(0.2, 0.26, 0.2, 0.04), mat(lx, ly, lz), M.glowWarm, { castShadow: false });
+      b.add(cyl(0.001, 0.17, 0.14, 4), mat(lx, ly + 0.2, lz, 0, Math.PI / 4, 0), M.paint, { color: 0x2a2c38, castShadow: false });
+      glowsOut.push({ pos: new THREE.Vector3(lx, ly, lz), size: 1.1, pool: 1.5 });
+    }
   }
   pts.push(new THREE.Vector3(w.x1 + ix * (T / 2 + 0.05), 1.3, w.z1 + iz * (T / 2 + 0.05)));
   garlandPts.push(pts);
@@ -70,14 +76,14 @@ function wallRun(b: StaticBatcher, M: Mats, S: THREE.Material, w: Run, seed: num
 /** Square corner/gate tower with crenellated top and (optionally) a snowy shingle roof. */
 function tower(b: StaticBatcher, M: Mats, S: THREE.Material, x: number, z: number, size: number, h: number, roof: boolean, inward: [number, number], glows: GlowSpot[]) {
   b.add(rbox(size + 0.25, 0.4, size + 0.25, 0.06), mat(x, 0.2, z), S, { color: 0xb5b6c3, worldUV: 0.6 });
-  b.add(rbox(size, h, size, 0.08), mat(x, h / 2, z), S, { color: 0xe4e2ea, worldUV: 0.6 });
+  b.add(rbox(size, h, size, 0.08), mat(x, h / 2, z), S, { color: 0xd6cdc4, worldUV: 0.6 });
   b.add(rbox(size + 0.22, 0.22, size + 0.22, 0.05), mat(x, h + 0.05, z), S, { color: 0xc9cad6, worldUV: 0.6 });
   // crenellations around the top
   const n = 3;
   for (let i = 0; i < n; i++) for (const [sx, sz, rot] of [[1, 0, Math.PI / 2], [-1, 0, Math.PI / 2], [0, 1, 0], [0, -1, 0]] as [number, number, number][]) {
     const o = (i - (n - 1) / 2) * (size / n);
     const px = x + sx * (size / 2) + (sz ? o : 0), pz = z + sz * (size / 2) + (sx ? o : 0);
-    b.add(rbox(size / n * 0.55, 0.5, 0.34, 0.05), mat(px, h + 0.41, pz, 0, rot, 0), S, { color: 0xe4e2ea, worldUV: 0.6 });
+    b.add(rbox(size / n * 0.55, 0.5, 0.34, 0.05), mat(px, h + 0.41, pz, 0, rot, 0), S, { color: 0xd6cdc4, worldUV: 0.6 });
     b.add(rbox(size / n * 0.6, 0.11, 0.38, 0.05, 3), mat(px, h + 0.7, pz, 0, rot, 0), M.snow, { color: SNOW, castShadow: false });
   }
   b.add(rbox(size - 0.3, 0.14, size - 0.3, 0.06, 3), mat(x, h + 0.2, z), M.snow, { color: SNOW, castShadow: false });
@@ -122,9 +128,9 @@ export function buildCastleWalls(b: StaticBatcher, M: Mats, glows: GlowSpot[]) {
     runs.push({ x0: sx * X, z0: gz1 + G * 2, x1: sx * X, z1: Z - C, inward: inw });
   }
   const gl: THREE.Vector3[][] = [];
-  runs.forEach((w, i) => wallRun(b, M, S, w, 101 + i * 7, gl));
+  runs.forEach((w, i) => wallRun(b, M, S, w, 101 + i * 7, gl, glows));
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) tower(b, M, S, sx * X, sz * Z, C * 2, 3.0, true, [-sx, 0], glows);
   for (const sx of [-1, 1]) for (const gz of [gz0 - G, gz1 + G]) tower(b, M, S, sx * X, gz, G * 2, 2.3, false, [-sx, 0], glows);
   // garlands + fairy lights along the inner face of every run
-  gl.forEach((pts, j) => { for (let i = 0; i < pts.length - 1; i++) garland(b, M, pts[i], pts[i + 1], 0.32, 500 + j * 37 + i); });
+  gl.forEach((pts, j) => { for (let i = 0; i < pts.length - 1; i++) garland(b, M, pts[i], pts[i + 1], 0.32, 500 + j * 37 + i, 1.7); });
 }

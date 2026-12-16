@@ -60,7 +60,8 @@ int main(int argc,char**argv){
     if(rnd(bx,by,8)<0.10f){ r*=1.04f; g*=1.0f; b*=0.95f; }       // occasional warm sandstone
     if(rnd(bx,by,9)<0.10f){ r*=0.88f; g*=0.89f; b*=0.93f; }       // occasional dark basalt
     float spk=(fbm(x*14,y*14,21,3)-0.5f)*0.07f; r+=spk; g+=spk; b+=spk;
-    float lw=lane*0.07f; r-=lw; g-=lw*0.9f; b-=lw*0.6f;            // worn path: slightly darker, warmer
+    float lw=lane*0.07f; r+=lw*1.1f; g+=lw; b+=lw*0.7f;               // worn lane paths: lighter, warmer (readable lanes)
+    float rim=fmaxf(sstep(1.0f,0.2f,x),fmaxf(sstep(W_T-1.0f,W_T-0.2f,x),fmaxf(sstep(1.0f,0.2f,y),sstep(H_T-1.0f,H_T-0.2f,y))))*0.12f; r-=rim; g-=rim; b-=rim*0.8f;
     float ao=0.72f+0.28f*sstep(0.0f,0.10f,edge);                     // mortar occlusion
     r*=ao; g*=ao; b*=ao;
     float mr=0.44f,mg=0.45f,mb=0.50f; r=r*st+mr*(1-st); g=g*st+mg*(1-st); b=b*st+mb*(1-st);

@@ -18,9 +18,9 @@ export function buildRiver(parent: THREE.Object3D, b: StaticBatcher, M: Mats) {
 
   const uniforms = {
     uTime: { value: 0 },
-    uDeep: { value: new THREE.Color(0x163c66) },
-    uWater: { value: new THREE.Color(0x2b6a9a) },
-    uIce: { value: new THREE.Color(0x86b8db) },
+    uDeep: { value: new THREE.Color(0x0e3466) },
+    uWater: { value: new THREE.Color(0x1d68ad) },
+    uIce: { value: new THREE.Color(0x5d9fd4) },
     uFrost: { value: new THREE.Color(0xe9f4fb) },
   };
   // Frozen river: cracked ice plates over dark water, a slow open channel down the middle, frosted banks.
@@ -59,7 +59,7 @@ export function buildRiver(parent: THREE.Object3D, b: StaticBatcher, M: Mats) {
           vec3 ice = mix(uIce * 0.82, uIce, fbm(p * 1.3)) * plate;
           ice = mix(ice, uDeep * 1.4, crack * 0.55);                        // cracks show the dark water below
           float bub = smoothstep(0.72, 0.8, fbm(p * 3.5 + 4.0)) * 0.18; ice += bub;  // trapped air
-          ice = mix(ice, uWater, smoothstep(0.32, 0.5, edge) * 0.25);       // thinner, bluer ice toward the middle
+          ice = mix(ice, uWater, smoothstep(0.25, 0.5, edge) * 0.45);       // thinner, bluer ice toward the middle
           // slow open water
           float flow = uTime * 0.18;
           float r1 = fbm(p * vec2(0.8, 2.4) + vec2(flow, 0.0));
@@ -71,7 +71,7 @@ export function buildRiver(parent: THREE.Object3D, b: StaticBatcher, M: Mats) {
           // simulated reflection: sky gradient + fresnel, soft glint on open water
           vec3 V = normalize(cameraPosition - vW);
           float fres = pow(1.0 - clamp(V.y, 0.0, 1.0), 3.0);
-          col = mix(col, vec3(0.62, 0.72, 0.92), fres * 0.35 * (1.0 - frost));
+          col = mix(col, vec3(0.55, 0.68, 0.92), fres * 0.25 * (1.0 - frost));
           float gl = smoothstep(0.7, 0.86, fbm(p * vec2(1.0, 3.0) + vec2(uTime * 0.25, 0.0))) * open * 0.22;
           col += vec3(gl);
           gl_FragColor = vec4(col, 1.0);
@@ -89,7 +89,8 @@ export function buildRiver(parent: THREE.Object3D, b: StaticBatcher, M: Mats) {
   for (const side of [-1, 1]) {
     const z = side < 0 ? RIVER.z0 - 0.12 : RIVER.z1 + 0.12;
     for (let x = -RIVER.extent; x < RIVER.extent; x += 1.6) {
-      b.add(rbox(1.58, 0.85, 0.36, 0.1), mat(x + 0.8, -0.37, z, 0, 0, 0), M.stone, { color: 0xb9bdcc, worldUV: 1.2, castShadow: false });
+      b.add(rbox(1.58, 0.85, 0.36, 0.1), mat(x + 0.8, -0.37, z, 0, 0, 0), M.stone, { color: 0x9a9fb2, worldUV: 1.2, castShadow: false });
+      b.add(rbox(1.62, 0.14, 0.5, 0.07, 2), mat(x + 0.8, 0.08, z + side * 0.06, 0, 0, 0), M.snow, { color: 0xf6f9ff, castShadow: false });
     }
   }
   return { update: (t: number) => { uniforms.uTime.value = t; } };

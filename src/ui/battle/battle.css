@@ -133,25 +133,27 @@
 
 /* ---- desktop (landscape): tray anchored at bottom-centre like the reference */
 @media (min-aspect-ratio: 1/1) and (min-width: 900px){
-  .er-tray{--card-w:min(8.5vw,130px);width:auto;padding:16px 22px 12px}
-  .er-crest{width:170px}
+  .er-tray{--card-w:min(7.2vw,112px);width:auto;padding:14px 20px 10px}
+  .er-crest{width:118px}
 }
-/* ---- mobile portrait */
+/* ---- mobile portrait: one compact 44px row (crest · timer · crowns · pause) so the arena gets the height */
 @media (max-width: 760px){
-  .er-top{padding:calc(6px + var(--safe-t)) 8px 0}
-  .er-crest{width:86px}
-  .er-timer{min-width:96px;padding:5px 10px 6px;border-width:2px;border-radius:10px}
-  .er-timer .lbl{font-size:11px}
-  .er-timer .val{font-size:24px}
+  .er-top{padding:calc(5px + var(--safe-t)) 6px 0;align-items:center}
+  .er-crest{width:46px;filter:drop-shadow(0 3px 5px rgba(0,0,0,.45))}
+  .er-top-right{flex-direction:row;align-items:center;gap:6px}
+  .er-timer{min-width:70px;padding:3px 8px 4px;border-width:2px;border-radius:10px}
+  .er-timer .lbl{display:none}
+  .er-timer.ot .lbl{display:block;font-size:9px}
+  .er-timer .val{font-size:22px}
+  .er-demo-tag{display:none}
   .er-timer .x2{font-size:11px;bottom:-19px}
-  .er-iconbtn{width:44px;height:44px}
+  .er-iconbtn{width:40px;height:40px}
   .er-crowns{gap:4px}
-  .er-top-row{margin-top:4px;gap:5px}
-  .er-demo-tag{top:calc(96px + var(--safe-t));left:8px;font-size:10px;padding:3px 8px}
+  .er-top-row{margin-top:0;gap:5px}
   .er-crownbox{padding:3px 5px;font-size:14px;border-width:1.5px}
   .er-crown{width:17px;height:15px}
   .er-crownbox .who{font-size:9px;letter-spacing:.02em}
-  .er-tray{--card-w:min(18.5vw,84px);padding:12px 8px calc(8px + var(--safe-b));border-radius:18px 18px 0 0;border-width:2px}
+  .er-tray{--card-w:min(17vw,76px);padding:10px 8px calc(6px + var(--safe-b));border-radius:18px 18px 0 0;border-width:2px}
   .er-tray-cards{gap:6px}
   .er-next{margin-right:2px;margin-bottom:6px}
   .er-card-next .er-drop{bottom:-8px}
@@ -162,10 +164,10 @@
   .er-card-name{display:none}
   .er-card .er-drop{width:28px;height:34px;bottom:-12px}
   .er-card .er-drop b{font-size:16px;top:4px}
-  .er-spirit{margin-top:18px}
-  .er-spirit-drop .er-drop{width:46px;height:56px;margin:-10px 0 -6px}
-  .er-spirit-drop .er-drop b{font-size:32px;top:6px}
-  .er-spirit-bar{height:22px}
+  .er-spirit{margin-top:14px}
+  .er-spirit-drop .er-drop{width:38px;height:46px;margin:-8px 0 -6px}
+  .er-spirit-drop .er-drop b{font-size:26px;top:5px}
+  .er-spirit-bar{height:18px}
   .er-tbar{margin-left:-40px;margin-top:-24px}
   .er-tbar .crown{width:21px;height:19px;margin-right:-6px}
   .er-tbar .track{width:58px;height:14px;border-width:1.5px}
@@ -236,3 +238,28 @@
 .er-bough.tr{right:0;transform:translate(18%,-20%) scaleX(-1)}
 @media (max-width: 760px){ .er-bough{display:none} }
 .er-crest,.er-top-right{position:relative;z-index:2}
+
+/* ---- short landscape phones (e.g. 844x390): compact top row, slim card tray docked bottom-right */
+@media (min-aspect-ratio: 1/1) and (max-height: 500px){
+  .er-top{padding:calc(4px + var(--safe-t)) 8px 0;align-items:center}
+  .er-crest{width:44px}
+  .er-top-right{flex-direction:row;align-items:center;gap:6px}
+  .er-timer{min-width:64px;padding:2px 8px 3px;border-width:2px}
+  .er-timer .lbl{display:none}
+  .er-timer .val{font-size:20px}
+  .er-timer .x2{font-size:10px;bottom:-17px}
+  .er-iconbtn{width:36px;height:36px}
+  .er-top-row{margin-top:0}
+  .er-demo-tag{display:none}
+  .er-tray{--card-w:56px;left:auto;right:8px;transform:none;width:auto;padding:8px 8px calc(4px + var(--safe-b));border-radius:14px 14px 0 0}
+  .er-tray-cards{gap:5px}
+  .er-card-name{display:none}
+  .er-card .er-drop{width:22px;height:27px;bottom:-9px}
+  .er-card .er-drop b{font-size:13px;top:3px}
+  .er-spirit{margin-top:10px}
+  .er-spirit-drop .er-drop{width:30px;height:36px;margin:-6px 0 -4px}
+  .er-spirit-drop .er-drop b{font-size:20px;top:4px}
+  .er-spirit-bar{height:14px}
+  .er-spirit-bar .max{font-size:10px}
+  .er-chat{display:none}
+}

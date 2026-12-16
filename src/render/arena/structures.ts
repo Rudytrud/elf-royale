@@ -71,16 +71,16 @@ export function buildBridge(b: StaticBatcher, M: Mats, cx: number, halfWidth: nu
 }
 
 /** Garland (catenary tube) with fairy bulbs between two points. */
-export function garland(b: StaticBatcher, M: Mats, a: THREE.Vector3, c: THREE.Vector3, sag: number, seed: number) {
+export function garland(b: StaticBatcher, M: Mats, a: THREE.Vector3, c: THREE.Vector3, sag: number, seed: number, thick = 1) {
   const r = mulberry32(seed);
   const mid = a.clone().lerp(c, 0.5); mid.y -= sag;
   const curve = new THREE.QuadraticBezierCurve3(a, mid, c);
-  b.add(new THREE.TubeGeometry(curve, 14, 0.1, 6), new THREE.Matrix4(), M.foliage, { color: 0x2c7a44, castShadow: false });
+  b.add(new THREE.TubeGeometry(curve, 14, 0.1 * thick, 6), new THREE.Matrix4(), M.foliage, { color: 0x2c7a44, castShadow: false });
   const n = Math.max(3, Math.round(a.distanceTo(c) * 2.4));
   const cols = [0xffd27a, 0xff6a5a, 0x8fe0ff, 0xfff2b8, 0x9dff8a];
   for (let i = 0; i <= n; i++) {
     const p = curve.getPoint(i / n);
-    b.add(sphere(0.055, 6, 5), mat(p.x + (r() - 0.5) * 0.05, p.y - 0.09, p.z + 0.03), M.fairy, { color: cols[Math.floor(r() * cols.length)], castShadow: false });
+    b.add(sphere(0.055 * Math.sqrt(thick), 6, 5), mat(p.x + (r() - 0.5) * 0.05, p.y - 0.09 * thick, p.z + 0.03), M.fairy, { color: cols[Math.floor(r() * cols.length)], castShadow: false });
   }
 }
 

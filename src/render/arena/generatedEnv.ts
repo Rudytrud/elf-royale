@@ -67,7 +67,7 @@ export const LANTERN_SPOTS: [number, number][] = (() => {
   return [[-W - 2.0, -5.2], [W + 2.0, 5.2], [-W - 2.0, 11.4], [W + 2.0, -11.6], [-3.6, H + 2.2], [3.6, H + 2.2], [-3.6, -H - 2.2], [3.6, -H - 2.2]];
 })();
 
-export const GEN_TOWER_HEIGHT = { castle: 5.4, tower: 3.7 };
+export const GEN_TOWER_HEIGHT = { castle: 5.9, tower: 4.1 };
 
 /** Fill each TowerView body with the generated tower model (team 0 banners recoloured blue). */
 export async function dressTowers(towers: Map<string, TowerView>) {

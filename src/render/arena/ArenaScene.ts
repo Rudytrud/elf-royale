@@ -71,10 +71,10 @@ export class ArenaScene {
 
     if (opts.generated) {
       // Christmas evening: cool dusk ambient, low warm key (soft shadows), cool rim; lanterns/windows carry the warmth
-      s.background = new THREE.Color(0x2c3c64);
-      (s.fog as THREE.Fog).color.set(0x34466f);
-      hemi.color.set(0xa2bbe6); hemi.groundColor.set(0x414a60); hemi.intensity = 1.05;
-      key.color.set(0xffcfa0); key.intensity = 2.0; key.position.set(-15, 19, 10);
+      s.background = new THREE.Color(0x1f2c4f);
+      (s.fog as THREE.Fog).color.set(0x2a3a62);
+      hemi.color.set(0xa2bbe6); hemi.groundColor.set(0x414a60); hemi.intensity = 0.72;
+      key.color.set(0xffcfa0); key.intensity = 1.8; key.position.set(-15, 19, 10);
       rim.color.set(0x8fb0ff); rim.intensity = 0.8;
     }
     this.build();
@@ -369,9 +369,9 @@ export class ArenaScene {
       fragmentShader: `uniform sampler2D uMap; varying vec3 vC; void main(){ vec4 t = texture2D(uMap, gl_PointCoord); gl_FragColor = vec4(vC * t.rgb * t.a * 1.05, 1.0); }`,
     });
     const pools = glows.filter((g) => g.pool);
-    const pm = new THREE.MeshBasicMaterial({ map: glowTexture('rgba(255,170,70,1)', 'rgba(255,120,30,0)'), transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    const pm = new THREE.MeshBasicMaterial({ map: glowTexture('rgba(255,170,70,1)', 'rgba(255,120,30,0)'), transparent: true, opacity: this.opts.generated ? 0.85 : 0.5, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
     const pinst = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), pm, pools.length);
-    pools.forEach((g, i) => pinst.setMatrixAt(i, mat(g.pos.x, 0.04 + (Math.abs(g.pos.z) < 2.3 && Math.abs(Math.abs(g.pos.x) - 5.5) < 2 ? 0.22 : 0), g.pos.z, 0, 0, 0, g.pool! * 1.4, 1, g.pool! * 1.4)));
+    pools.forEach((g, i) => pinst.setMatrixAt(i, mat(g.pos.x, 0.04 + (Math.abs(g.pos.z) < 2.3 && Math.abs(Math.abs(g.pos.x) - 5.5) < 2 ? 0.22 : 0), g.pos.z, 0, 0, 0, g.pool! * (this.opts.generated ? 2.0 : 1.4), 1, g.pool! * (this.opts.generated ? 2.0 : 1.4))));
     pinst.renderOrder = 2;
     this.scene.add(pinst);
     const pts = new THREE.Points(geo, this.glowMat);

@@ -1,0 +1,32 @@
+[
+ {
+  "id": "elf_shield",
+  "ok": true,
+  "secs": 8
+ },
+ {
+  "id": "elf_body2",
+  "ok": true,
+  "secs": 8
+ },
+ {
+  "id": "nutcracker_body",
+  "ok": true,
+  "secs": 8
+ },
+ {
+  "id": "gingerbread_body",
+  "ok": true,
+  "secs": 7
+ },
+ {
+  "id": "santa_body",
+  "ok": true,
+  "secs": 8
+ },
+ {
+  "id": "reindeer_body",
+  "ok": true,
+  "secs": 8
+ }
+]

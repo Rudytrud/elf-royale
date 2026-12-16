@@ -41,3 +41,9 @@ env_presents
 env_banner
 env_candy_cane
 env_snow_rock
+elf_shield
+elf_body2
+nutcracker_body
+gingerbread_body
+santa_body
+reindeer_body

@@ -266,26 +266,27 @@ def walk(name="walk", L_s=0.6, stride=28, bounce=0.02, lean=6):
         set_rot("forearm.L", [(X, 20 + 10 * s)], f); set_rot("forearm.R", [(X, 20 - 10 * s)], f)
 
 def attack():
-    new_action("attack"); keys = STY.get("attack", "slash")
-    # timeline (frames): 0 ready, 7 anticipation peak, 11 strike, 15 follow-through, 24 recover
-    T = [0, 7, 11, 15, 24]
+    new_action("attack")
+    # 0 ready | 6 anticipation (sword high & back, weight back) | 10 strike (overhead diagonal chop) | 13 impact hold | 22 recover
+    T = [0, 6, 10, 13, 22]
     pose = {
-        "spine": [[(Z, 0)], [(Z, 25), (X, -6)], [(Z, -30), (X, 10)], [(Z, -38), (X, 12)], [(Z, 0)]],
-        "hips": [[(Z, 0)], [(Z, 12)], [(Z, -14)], [(Z, -16)], [(Z, 0)]],
-        "upper_arm.R": [[(Y, ARM_A)], [(Y, -40), (X, -60)], [(Y, 50), (X, 55)], [(Y, 70), (X, 70)], [(Y, ARM_A)]],
-        "forearm.R": [[(X, 12)], [(X, 70)], [(X, 5)], [(X, 15)], [(X, 12)]],
-        "upper_arm.L": [[(Y, -ARM_A)], [(Y, -20), (X, -35)], [(Y, -40), (X, -30)], [(Y, -40), (X, -25)], [(Y, -ARM_A)]],
-        "forearm.L": [[(X, 12)], [(X, 60)], [(X, 50)], [(X, 45)], [(X, 12)]],
-        "thigh.L": [[(X, 0)], [(X, 10)], [(X, -25)], [(X, -28)], [(X, 0)]],
-        "shin.L": [[(X, 0)], [(X, -10)], [(X, -20)], [(X, -18)], [(X, 0)]],
-        "thigh.R": [[(X, 0)], [(X, -8)], [(X, 18)], [(X, 20)], [(X, 0)]],
-        "head": [[(Z, 0)], [(Z, -15)], [(Z, 18)], [(Z, 20)], [(Z, 0)]],
-        "hat1": [[(X, 0)], [(X, 10), (Y, -10)], [(X, -8), (Y, 18)], [(X, -14), (Y, 25)], [(X, 0)]],
-        "hat2": [[(X, 0)], [(X, 15), (Y, -14)], [(X, -6), (Y, 10)], [(X, -20), (Y, 35)], [(X, 0)]],
+        "upper_arm.R": [[(Y, ARM_A)], [(X, -165), (Y, 10)], [(X, -20), (Y, 30)], [(X, 15), (Y, 35)], [(Y, ARM_A)]],
+        "forearm.R":   [[(X, 12)], [(X, 75)], [(X, 15)], [(X, 10)], [(X, 12)]],
+        "hand.R":      [[(X, 0)], [(X, 30)], [(X, -25)], [(X, -30)], [(X, 0)]],
+        "upper_arm.L": [[(Y, -ARM_A)], [(X, -35), (Y, -25)], [(X, -50), (Y, -20)], [(X, -45), (Y, -20)], [(Y, -ARM_A)]],
+        "forearm.L":   [[(X, 12)], [(X, 70)], [(X, 65)], [(X, 60)], [(X, 12)]],
+        "spine":       [[(X, 0)], [(X, -12), (Z, 18)], [(X, 18), (Z, -16)], [(X, 22), (Z, -20)], [(X, 0)]],
+        "hips":        [[(Z, 0)], [(Z, 10)], [(Z, -10)], [(Z, -12)], [(Z, 0)]],
+        "head":        [[(X, 0)], [(X, 8), (Z, -8)], [(X, -10), (Z, 8)], [(X, -12), (Z, 10)], [(X, 0)]],
+        "thigh.L":     [[(X, 0)], [(X, 8)], [(X, -30)], [(X, -32)], [(X, 0)]],
+        "shin.L":      [[(X, 0)], [(X, -6)], [(X, -25)], [(X, -22)], [(X, 0)]],
+        "thigh.R":     [[(X, 0)], [(X, -12)], [(X, 20)], [(X, 22)], [(X, 0)]],
+        "hat1":        [[(X, 0)], [(X, 14)], [(X, -16)], [(X, -22)], [(X, 0)]],
+        "hat2":        [[(X, 0)], [(X, 20)], [(X, -10)], [(X, -32)], [(X, 0)]],
     }
     for bn, seq in pose.items():
         for f, k in zip(T, seq): set_rot(bn, k, f)
-    for f, dz, dy in zip(T, [0, -0.015, 0.0, -0.01, 0], [0, 0.01, -0.04, -0.045, 0]):
+    for f, dz, dy in zip(T, [0, 0.01, -0.03, -0.035, 0], [0, 0.02, -0.06, -0.065, 0]):
         set_loc("hips", (0, dy * H * amp, dz * H), f)
 
 def hit():
@@ -315,7 +316,8 @@ def death():
     }.items():
         for f, k in zip(T, seq): set_rot(bn, k, f)
     # body tips backward and lands on the ground
-    for f, rx, dz, dy in zip(T, [0, -5, 0, 10, -88, -90], [0, 0, -0.12, -0.2, -0.38, -0.39], [0, 0.03, 0.02, 0.0, 0.1, 0.1]):
+    # stagger, buckle to the knees, topple backwards onto the snow (root pivots at the heels, body ends lying on the ground)
+    for f, rx, dz, dy in zip(T, [0, -4, 0, 6, -84, -86], [0, 0, -0.1, -0.16, -0.02, -0.02], [0, 0.03, 0.02, 0.0, 0.0, 0.0]):
         set_rot("root", [(X, rx)], f); set_loc("hips", (0, dy * H, dz * H), f)
 
 def victory():

@@ -56,7 +56,8 @@ export type AbilityId =
   | 'starfall'        // mage: area damage splash r=1.5
   | 'cannonball'      // siege: long-range splash vs structures
   | 'backstab'        // assassin: +100% dmg vs units below 50% hp
-  | 'cleave'          // heavy: area melee r=1.2
+  | 'cleave'          // (retired) heavy: area melee r=1.2
+  | 'ground_slam'     // heavy (Royal Polar Bear): every 3rd swing slams the ground — area damage + brief stun
   | 'frostbite';      // support: attacks slow target 35% for 2s; aura slows enemies
 
 export interface ClassStats {
@@ -85,7 +86,7 @@ export const CLASS_STATS: Record<CombatClass, ClassStats> = {
   mage: { hp: 520, damage: 140, interval: 1.6, speed: 1.0, range: 5.0, radius: 0.45, cost: 5, count: 1, targets: 'any', projectile: { speed: 8, kind: 'magic' }, splash: 1.5, ability: 'starfall', abilityName: 'Starfall', abilityText: 'Magic bolts burst on impact, damaging everything nearby.' },
   siege: { hp: 700, damage: 260, interval: 2.5, speed: 0.6, range: 6.5, radius: 0.6, cost: 5, count: 1, targets: 'structures', projectile: { speed: 7, kind: 'cannonball' }, splash: 1.0, ability: 'cannonball', abilityName: 'Toy Barrage', abilityText: 'Rolls toward towers and shells them from long range.' },
   assassin: { hp: 450, damage: 95, interval: 0.7, speed: 1.8, range: 0.8, radius: 0.4, cost: 3, count: 1, targets: 'low-hp', projectile: null, splash: 0, ability: 'backstab', abilityName: 'Mischief', abilityText: 'Hunts weakened units and deals double damage to targets below half health.' },
-  heavy: { hp: 1800, damage: 220, interval: 1.7, speed: 0.9, range: 1.1, radius: 0.75, cost: 7, count: 1, targets: 'any', projectile: null, splash: 1.2, ability: 'cleave', abilityName: 'Chain Cleave', abilityText: 'Every swing hits all enemies in front of it.' },
+  heavy: { hp: 2150, damage: 200, interval: 1.8, speed: 0.85, range: 1.0, radius: 0.75, cost: 7, count: 1, targets: 'any', projectile: null, splash: 0, ability: 'ground_slam', abilityName: 'Ground Slam', abilityText: 'Every third hammer swing slams the ground, damaging all nearby enemies and stunning them for 0.8 seconds.' },
   support: { hp: 700, damage: 55, interval: 1.2, speed: 0.9, range: 4.5, radius: 0.55, cost: 3, count: 1, targets: 'any', projectile: { speed: 9, kind: 'snowball' }, splash: 0, ability: 'frostbite', abilityName: 'Frostbite', abilityText: 'Snowballs slow their target by 35% for 2 seconds.' },
 };
 
@@ -114,6 +115,11 @@ export const SIM = {
   backstabMul: 2.0,
   frostSlamRadius: 2.0,
   cleaveReach: 0.6, // cleave centre sits this far in front of the heavy's edge
+  groundSlamEvery: 3, // heavy: every Nth swing is a Ground Slam
+  groundSlamRadius: 1.8, // tiles from the bear's centre (plus target radius)
+  groundSlamDamageMul: 1.25, // slam damage vs every enemy unit in the radius (and the main target)
+  groundSlamTowerMul: 1.0, // towers in the radius take normal hit damage and are never stunned
+  stunSec: 0.8,
   firstHitDelaySec: 0.2, // wind-up when a unit first enters attack range
   deadUnitLingerSec: 2.0, // dead units stay in state.units this long (death anim)
   stuckCheckSec: 3.0, // stuck detector: no 0.6-tile progress for this long -> nudge

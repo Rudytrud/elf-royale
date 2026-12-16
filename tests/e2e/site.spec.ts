@@ -157,9 +157,9 @@ describe('deck builder', () => {
     await slots.nth(7).locator('.tile').click();
     await page.getByRole('button', { name: 'Remove card from deck' }).click();
     expect(await seen(page.getByText('Add 1 more character to battle with this deck.'))).toBe(true);
-    await page.locator('.dk-coll .tile', { hasText: 'Krampus' }).click();
+    await page.locator('.dk-coll .tile', { hasText: 'Royal Polar Bear' }).click();
     await page.getByRole('button', { name: 'Add to Deck' }).click();
-    expect(await slots.nth(7).locator('.tile').getAttribute('aria-label')).toContain('Krampus');
+    expect(await slots.nth(7).locator('.tile').getAttribute('aria-label')).toContain('Royal Polar Bear');
 
     // reorder with buttons
     await slots.nth(0).locator('.tile').click();
@@ -170,11 +170,11 @@ describe('deck builder', () => {
     await page.reload();
     await slots.first().waitFor();
     expect(await page.locator('.dk-deck.is-active').textContent()).toContain('Frost Rush');
-    expect(await slots.nth(7).locator('.tile').getAttribute('aria-label')).toContain('Krampus');
+    expect(await slots.nth(7).locator('.tile').getAttribute('aria-label')).toContain('Royal Polar Bear');
     const active = await page.evaluate(() => JSON.parse(localStorage.getItem('elfroyale.activeDeck') || '[]'));
     expect(active).toHaveLength(8);
     expect(active[1]).toBe('starter:royal-elf');
-    expect(active[7]).toBe('starter:krampus');
+    expect(active[7]).toBe('starter:royal-polar-bear');
 
     // save as
     await page.getByRole('button', { name: 'Save As…' }).click();

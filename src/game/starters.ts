@@ -16,7 +16,7 @@ export const STARTERS: RosterEntry[] = [
   s('santa-king', 'Santa King', 'mage', { base: 'santa', outfit: 'royal_robe', outfitColor: '#c1121f', armor: 'none', weapon: 'snowflake_staff', accessory: 'crown' }),
   s('toy-cannon', 'Toy Cannon', 'siege', { base: 'toy_cannon', outfit: 'painted', outfitColor: '#1f7a3a', armor: 'brass', weapon: 'cannon', accessory: 'bow_ribbon' }),
   s('the-grump', 'The Grump', 'assassin', { base: 'grump', outfit: 'tattered_coat', outfitColor: '#7a1f2b', armor: 'none', weapon: 'twin_daggers', accessory: 'none' }),
-  s('krampus', 'Krampus', 'heavy', { base: 'krampus', outfit: 'fur', outfitColor: '#3b2a20', armor: 'chains', weapon: 'great_axe', accessory: 'horns' }),
+  s('royal-polar-bear', 'Royal Polar Bear', 'heavy', { base: 'polar_bear', outfit: 'royal_armor', outfitColor: '#1f5a32', armor: 'gold_trim', weapon: 'war_hammer', accessory: 'none' }),
   s('snowman', 'Snowman', 'support', { base: 'snowman', outfit: 'scarf', outfitColor: '#c1121f', armor: 'none', weapon: 'snowballs', accessory: 'top_hat' }),
 ];
 

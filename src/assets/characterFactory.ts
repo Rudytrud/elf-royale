@@ -78,7 +78,7 @@ interface HumanRecipe {
   /** paints keyed by mesh name, or by source atlas id as fallback */
   paints(O: string, look: CharacterLook): Partial<Record<string, CellPaint[]>>;
   bones?: Record<string, { pos?: [number, number, number]; scale?: [number, number, number] }>;
-  /** Additive local rotations applied after the clip each frame (e.g. Krampus hunch). */
+  /** Additive local rotations applied after the clip each frame (e.g. heavy hunch). */
   pose?: Record<string, [number, number, number]>;
   /** Default chibi-heroic proportions (head 1.15x, hands/weapons 1.3x) unless false. */
   chibi?: boolean;
@@ -148,8 +148,8 @@ function equip(ctx: Ctx, weaponId: string, shieldColor = '#c8102e', emblem: 'sno
     case 'candy_sword': ctx.grip('r1h', S.sword('candy')); break;
     case 'rider_sword': ctx.grip('r1h', S.sword('rider')); break;
     case 'twin_daggers': ctx.grip('knife', S.dagger(true)); ctx.grip('knife_l', S.dagger(true)); break;
-    case 'great_axe': { const ax = S.greatAxe(true); ax.scale.setScalar(base === 'krampus' ? 0.7 : 0.9); ax.position.set(base === 'krampus' ? -0.15 : 0, 0, 0); ctx.grip('r2h', ax); break; }
-    case 'candy_hammer': ctx.grip('r2h', S.maul()); break;
+    case 'great_axe': { const ax = S.greatAxe(true); ax.scale.setScalar(0.9); ax.position.set(0, 0, 0); ctx.grip('r2h', ax); break; }
+    case 'candy_hammer': case 'war_hammer': ctx.grip('r2h', S.maul()); break;
     case 'snowflake_staff': { const st = S.staff('snowflake'); st.position.set(-0.45, -0.05, 0.1); ctx.gripUpright('handslot.r', st, [0.12, 0, 0]); break; }
     case 'star_wand': { const w = S.staff('star'); w.scale.setScalar(0.6); ctx.grip('wand', w); break; }
     case 'snowballs': ctx.grip('throw', S.snowball(0.16)); break;
@@ -279,39 +279,28 @@ const RECIPES: Record<string, HumanRecipe> = {
       } else dressHead(ctx, { y: 0.88, R: 0.6 });
     },
   },
-  krampus: {
+  polar_bear: {
     skeleton: 'barbarian',
     meshes: [['barbarian', 'Barbarian_Body'], ['barbarian', 'Barbarian_ArmLeft'], ['barbarian', 'Barbarian_ArmRight'], ['barbarian', 'Barbarian_LegLeft'], ['barbarian', 'Barbarian_LegRight'], ['barbarian', 'Barbarian_Head']],
     paints: (O) => {
       const F = shadeHex(O, 0.1, 0.05), Fd = shadeHex(O, 0.04);
       return {
-        Barbarian_Head: [...cells([[0, 0]], '#3e2f2a'), ...cells([[1, 0]], Fd), ...cells([[2, 0]], '#130c0a')],
-        barbarian: [...cells([[6, 0]], Fd), ...cells([[2, 1]], F), ...cells([[7, 0]], '#2a1d16'), ...cells([[0, 1]], F), ...cells([[1, 1]], F), ...cells([[3, 0]], '#4a4f58'), ...cells([[7, 2]], '#2c211c'), ...cells([[3, 2]], '#16110e'), ...cells([[7, 1]], Fd), ...cells([[0, 0]], '#3e2f2a')],
+        Barbarian_Head: [...cells([[0, 0]], '#f1f1ec'), ...cells([[1, 0]], Fd), ...cells([[2, 0]], '#1d1d22')],
+        barbarian: [...cells([[6, 0]], Fd), ...cells([[2, 1]], F), ...cells([[7, 0]], '#b8902e'), ...cells([[0, 1]], F), ...cells([[1, 1]], F), ...cells([[3, 0]], '#b8902e'), ...cells([[7, 2]], '#e9e9e4'), ...cells([[3, 2]], '#c1121f'), ...cells([[7, 1]], Fd), ...cells([[0, 0]], '#f1f1ec')],
       };
     },
     bones: { chest: { scale: [1.12, 1.0, 1.1] } },
-    pose: { spine: [0.28, 0, 0], chest: [0.12, 0, 0], head: [-0.32, 0, 0] },
+    pose: { spine: [0.12, 0, 0], chest: [0.06, 0, 0], head: [-0.12, 0, 0] },
     dress(ctx) {
-      const { O } = ctx; const root = shadeHex(O, -0.02), tip = shadeHex(O, 0.18, -0.08);
-      ctx.add('head', S.face({ iris: '#ff1a0a', irisGlow: true, brow: 'scowl', browColor: '#120a08', browThick: 0.065, mouth: 'none', cheeks: null, lid: '#3e2f2a', lidAmount: 0.3, y: 0.46, r: 0.105 }));
-      for (const x of [-0.11, 0.11]) ctx.add('head', S.mesh(cached('kfang', () => cone(0.035, 0.16, 8)), mat({ color: '#f4eedf', rough: 0.35 })), [x, 0.12, 0.72], [Math.PI, 0, 0]);
-      // goat muzzle + nostrils + long lolling tongue
-      ctx.add('head', S.mesh(cached('kmuzzle', () => displace(blob(0.2, 1.15, 0.8, 1.7, 22), 0.015, 8, 141)), mat({ color: '#2e2320', rough: 0.6 })), [0, 0.24, 0.66]);
-      ctx.add('head', S.mesh(cached('knose', () => blob(0.08, 1.4, 0.7, 0.8, 14)), mat({ color: '#120c0a', rough: 0.3, clearcoat: 0.6 })), [0, 0.3, 0.78]);
-      ctx.add('head', S.mesh(cached('ktongue2', () => taperedTube([S.V(0, 0, 0), S.V(0.03, -0.12, 0.1), S.V(0.06, -0.3, 0.12), S.V(0.05, -0.45, 0.06)], (t) => 0.06 * (1 - t * 0.3), 16, 10).scale(1.5, 1, 0.55)), mat({ color: '#c2384a', rough: 0.35, clearcoat: 0.6 })), [0.05, 0.12, 0.66]);
-      // layered shag: mane, shoulder mantle, forearms, thighs
-      ctx.add('head', S.shag(0.42, 0.36, 0.36, 70, root, tip, 0.18, 3, 0.7), [0, 0.42, -0.32]);
-      ctx.add('chest', S.shag(0.62, 0.4, 0.5, 130, root, tip, 0.22, 5, 0.7), [0, 0.22, -0.05]);
-      for (const sd of ['l', 'r']) { ctx.add(`lowerarm.${sd}`, S.shag(0.17, 0.22, 0.17, 30, root, tip, 0.12, 7, 0.4, 0), [0, 0.16, 0]); ctx.add(`upperleg.${sd}`, S.shag(0.2, 0.2, 0.2, 34, root, tip, 0.14, 9, 0.6, 0), [0, 0.12, 0]); }
-      // cloven hooves
-      const hoofM = mat({ color: '#141010', rough: 0.3, clearcoat: 0.5 }); const hoof = cached('khoof', () => blob(0.09, 1, 0.8, 1.3, 14));
-      for (const sd of ['l', 'r']) for (const x of [-0.055, 0.055]) ctx.add(`lowerleg.${sd}`, S.mesh(hoof, hoofM), [x, 0.2, -0.12]);
-      // iron chains across chest + wrist with brass bells
-      ctx.add('chest', S.chainLinks([S.V(0.48, 0.34, 0.16), S.V(0.25, 0.1, 0.5), S.V(-0.05, -0.18, 0.52), S.V(-0.44, -0.4, 0.26)], 0.085));
-      ctx.add('lowerarm.l', S.chainLinks([S.V(0.16, 0.26, 0), S.V(0, 0.26, 0.17), S.V(-0.16, 0.26, 0), S.V(0, 0.26, -0.17), S.V(0.16, 0.26, 0.01)], 0.05));
-      for (const [x, y, z] of [[0.25, 0.04, 0.46], [-0.06, -0.24, 0.5], [-0.3, -0.38, 0.36]] as const) ctx.add('chest', S.bell(), [x, y, z], [0, 0, 0], 0.9);
-      if (ctx.look.accessory === 'horns') ctx.add('head', S.ramHorns(), [0, 0.76, -0.02]);
-      else dressHead(ctx, { y: 0.86, R: 0.6 });
+      // Fallback only (generated GLB is the real model): white bear head, round ears, black nose, red scarf, white fur.
+      const fur = '#f4f4ef', furTip = '#ffffff';
+      ctx.add('head', S.face({ iris: '#2a1a10', irisGlow: false, brow: 'scowl', browColor: '#d8d8d2', browThick: 0.05, mouth: 'none', cheeks: null, lid: '#f1f1ec', lidAmount: 0.2, y: 0.46, r: 0.105 }));
+      ctx.add('head', S.mesh(cached('pbmuzzle', () => blob(0.2, 1.15, 0.8, 1.5, 22)), mat({ color: '#f7f7f2', rough: 0.8 })), [0, 0.24, 0.62]);
+      ctx.add('head', S.mesh(cached('pbnose', () => blob(0.08, 1.4, 0.7, 0.8, 14)), mat({ color: '#141416', rough: 0.3, clearcoat: 0.6 })), [0, 0.3, 0.76]);
+      for (const x of [-0.3, 0.3]) ctx.add('head', S.mesh(cached('pbear', () => blob(0.1, 1, 0.55, 1, 14)), mat({ color: fur, rough: 0.85 })), [x, 0.62, -0.05]);
+      ctx.add('head', S.shag(0.42, 0.36, 0.36, 70, fur, furTip, 0.14, 3, 0.7), [0, 0.42, -0.32]);
+      ctx.add('chest', S.shag(0.62, 0.4, 0.5, 110, fur, furTip, 0.16, 5, 0.7), [0, 0.22, -0.05]);
+      ctx.add('chest', S.mesh(cached('pbscarf', () => new THREE.TorusGeometry(0.34, 0.08, 10, 28).rotateX(Math.PI / 2)), mat({ color: '#c1121f', rough: 0.9 })), [0, 0.5, 0.02]);
     },
   },
   grump: {

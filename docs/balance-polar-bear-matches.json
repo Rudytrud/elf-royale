@@ -1,0 +1,92 @@
+{
+ "N": 240,
+ "ai": "hard",
+ "heavy": {
+  "hp": 2150,
+  "damage": 200,
+  "interval": 1.8,
+  "speed": 0.85,
+  "range": 1,
+  "radius": 0.75,
+  "cost": 7,
+  "count": 1,
+  "targets": "any",
+  "projectile": null,
+  "splash": 0,
+  "ability": "ground_slam",
+  "abilityName": "Ground Slam",
+  "abilityText": "Every third hammer swing slams the ground, damaging all nearby enemies and stunning them for 0.8 seconds."
+ },
+ "inclusion": [
+  {
+   "class": "archer",
+   "cost": 3,
+   "games": 385,
+   "inclusionWinRate": 0.557
+  },
+  {
+   "class": "warrior",
+   "cost": 2,
+   "games": 383,
+   "inclusionWinRate": 0.509
+  },
+  {
+   "class": "support",
+   "cost": 3,
+   "games": 377,
+   "inclusionWinRate": 0.504
+  },
+  {
+   "class": "knight",
+   "cost": 4,
+   "games": 383,
+   "inclusionWinRate": 0.503
+  },
+  {
+   "class": "cavalry",
+   "cost": 4,
+   "games": 381,
+   "inclusionWinRate": 0.497
+  },
+  {
+   "class": "mage",
+   "cost": 5,
+   "games": 384,
+   "inclusionWinRate": 0.491
+  },
+  {
+   "class": "assassin",
+   "cost": 3,
+   "games": 391,
+   "inclusionWinRate": 0.491
+  },
+  {
+   "class": "tank",
+   "cost": 6,
+   "games": 380,
+   "inclusionWinRate": 0.487
+  },
+  {
+   "class": "heavy",
+   "cost": 7,
+   "games": 391,
+   "inclusionWinRate": 0.486
+  },
+  {
+   "class": "siege",
+   "cost": 5,
+   "games": 385,
+   "inclusionWinRate": 0.475
+  }
+ ],
+ "bearSwapWinRateVsStarter": {
+  "starter:royal-elf": 0.475,
+  "starter:gingerbread-archer": 0.15,
+  "starter:nutcracker": 0.325,
+  "starter:frost-golem": 0.375,
+  "starter:reindeer-rider": 0.225,
+  "starter:santa-king": 0.5375,
+  "starter:snowman": 0.3,
+  "starter:the-grump": 0.525
+ }
+}

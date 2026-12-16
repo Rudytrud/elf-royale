@@ -275,15 +275,43 @@ describe('damage and abilities', () => {
     expect(dmgTo(evs, t.id)[0].amount).toBe(CLASS_STATS.assassin.damage * SIM.backstabMul);
   });
 
-  it('cleave hits every enemy in the arc', () => {
+  it('Royal Polar Bear: every third swing is a Ground Slam that damages and stuns everyone nearby', () => {
+    const s = newMatch();
+    const [bear] = place(s, 0, 'heavy', { x: 9, y: 12 });
+    const [a] = place(s, 1, 'tank', { x: 9, y: 13.6 }); // big target so nobody dies early
+    const [b] = place(s, 1, 'warrior', { x: 10.2, y: 12.6 }); // inside the slam radius, not the bear's target
+    a.hp = a.maxHp = 1e6; b.hp = b.maxHp = 1e6;
+    const evs = collect(s, 20 * 8);
+    const swings = evs.filter((e) => e.t === 'attack' && e.sourceId === bear.id).length;
+    const slams = evs.filter((e) => e.t === 'ability' && e.ability === 'ground_slam' && e.unitId === bear.id);
+    expect(swings).toBeGreaterThanOrEqual(3);
+    expect(slams.length).toBe(Math.floor(swings / SIM.groundSlamEvery));
+    expect(evs.some((e) => e.t === 'splash' && e.kind === 'ground_slam')).toBe(true);
+    // the bystander is only ever hurt by slams, at slam strength, and gets stunned
+    // (damage events carry no source; towers may also plink the bystander, so match slam hits by tick + amount)
+    const slamDmg = CLASS_STATS.heavy.damage * SIM.groundSlamDamageMul;
+    const bSlamHits = dmgTo(evs, b.id).filter((h) => h.crit && Math.abs(h.amount - slamDmg) <= 0.5);
+    expect(bSlamHits.map((h) => h.tick)).toEqual(slams.map((e) => e.tick));
+    expect(evs.some((e) => e.t === 'stun' && e.unitId === b.id)).toBe(true);
+  });
+
+  it('stunned units neither move nor attack until the stun ends', () => {
     const s = newMatch();
     place(s, 0, 'heavy', { x: 9, y: 12 });
-    const [a] = place(s, 1, 'support', { x: 9, y: 13.6 });
-    const [b] = place(s, 1, 'warrior', { x: 9.9, y: 13.4 });
-    const evs = collect(s, 30);
-    expect(evs.some((e) => e.t === 'splash' && e.kind === 'cleave')).toBe(true);
-    expect(dmgTo(evs, a.id).length).toBeGreaterThan(0);
-    expect(dmgTo(evs, b.id).length).toBeGreaterThan(0);
+    const [v] = place(s, 1, 'warrior', { x: 9, y: 13.4 });
+    v.hp = v.maxHp = 1e6;
+    // run until the first slam lands
+    let stunEnd = -1; const evs: SimEvent[] = [];
+    for (let i = 0; i < 20 * 10 && stunEnd < 0; i++) { step(s); for (const e of s.events) { evs.push(e); if (e.t === 'stun' && e.unitId === v.id) stunEnd = e.untilTick; } }
+    expect(stunEnd).toBeGreaterThan(0);
+    const pos = { ...v.pos }; const attacksBefore = evs.filter((e) => e.t === 'attack' && e.sourceId === v.id).length;
+    let attacksDuring = 0;
+    while (s.tick < stunEnd - 1) { step(s); for (const e of s.events) if (e.t === 'attack' && e.sourceId === v.id) attacksDuring++; }
+    expect(attacksDuring).toBe(0);
+    expect(v.pos).toEqual(pos);
+    expect(attacksBefore).toBeGreaterThanOrEqual(0);
+    expect(SIM.stunSec).toBeGreaterThan(0.3);
+    expect(SIM.stunSec).toBeLessThanOrEqual(1.0); // "briefly"
   });
 
   it('mage projectile travels, then splashes', () => {

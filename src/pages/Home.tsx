@@ -10,7 +10,7 @@ import { charPath } from '../ui/data/routes';
 import '../ui/pages.css';
 
 const HomeLineup = lazy(() => import('../ui/three/HomeLineup'));
-const LINEUP = ['starter:snowman', 'starter:nutcracker', 'starter:gingerbread-archer', 'starter:royal-elf', 'starter:santa-king', 'starter:reindeer-rider', 'starter:krampus'];
+const LINEUP = ['starter:snowman', 'starter:nutcracker', 'starter:gingerbread-archer', 'starter:royal-elf', 'starter:santa-king', 'starter:reindeer-rider', 'starter:royal-polar-bear'];
 
 function Flourish() {
   return (

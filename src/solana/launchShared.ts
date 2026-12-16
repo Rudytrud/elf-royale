@@ -23,7 +23,7 @@ export const LAMPORTS_PER_SOL = 1_000_000_000;
 
 // ---- Input rules --------------------------------------------------------------
 export const LIMITS = { name: 32, ticker: 10, tickerMin: 2, description: 280, url: 200, charName: 24 } as const;
-export const BASE_MODELS: BaseModelId[] = ['elf', 'gingerbread', 'nutcracker', 'frost_golem', 'reindeer_rider', 'santa', 'toy_cannon', 'grump', 'krampus', 'snowman'];
+export const BASE_MODELS: BaseModelId[] = ['elf', 'gingerbread', 'nutcracker', 'frost_golem', 'reindeer_rider', 'santa', 'toy_cannon', 'grump', 'polar_bear', 'snowman'];
 export const COMBAT_CLASSES = Object.keys(CLASS_STATS) as CombatClass[];
 const PART_ID = /^[a-z0-9_]{1,32}$/;
 const HEX = /^#[0-9a-f]{6}$/;

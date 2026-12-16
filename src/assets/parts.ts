@@ -50,6 +50,7 @@ export const WEAPONS: WeaponDef[] = [
   { id: 'candy_sword', label: 'Candy-Cane Sword', animSet: '1h', classes: ['warrior', 'knight', 'assassin'], rigs: ['humanoid'] },
   { id: 'twin_daggers', label: 'Twin Icicle Daggers', animSet: 'dual', classes: ['assassin', 'warrior'], rigs: ['humanoid'] },
   { id: 'great_axe', label: 'Great Axe', animSet: '2h', classes: ['heavy', 'tank'], rigs: ['humanoid', 'golem'] },
+  { id: 'war_hammer', label: 'Royal War Hammer', animSet: '2h', classes: ['heavy', 'tank', 'knight'], rigs: ['humanoid', 'golem'] },
   { id: 'candy_hammer', label: 'Peppermint Maul', animSet: '2h', classes: ['heavy', 'tank'], rigs: ['humanoid', 'golem'] },
   { id: 'fists', label: 'Bare Fists', animSet: 'unarmed', classes: ['tank', 'heavy'], rigs: ['humanoid', 'golem'] },
   { id: 'candy_bow', label: 'Candy-Cane Bow', animSet: 'bow', classes: ['archer'], rigs: ['humanoid'] },
@@ -141,11 +142,11 @@ export const BASES: Record<BaseModelId, BaseDef> = {
     armors: HUMAN_ARMOR, accessories: fit(['none', 'santa_hat', 'crown', 'holly']), colorSlots: ['coat'],
     defaultLook: { outfit: 'tattered_coat', outfitColor: '#7a1f2b', armor: 'none', weapon: 'twin_daggers', accessory: 'none' },
   },
-  krampus: {
-    id: 'krampus', label: 'Krampus', kaykit: 'barbarian', rig: 'humanoid', scale: 1.32, defaultClass: 'heavy', classes: HUMANOID_CLASSES,
-    outfits: generic({ id: 'fur', label: 'Wild Fur', desc: 'Shaggy pelt with loincloth' }),
-    armors: HUMAN_ARMOR, accessories: fit(['none', 'horns', 'crown', 'holly']), colorSlots: ['fur'],
-    defaultLook: { outfit: 'fur', outfitColor: '#3b2a20', armor: 'chains', weapon: 'great_axe', accessory: 'horns' },
+  polar_bear: {
+    id: 'polar_bear', label: 'Royal Polar Bear', kaykit: 'barbarian', rig: 'humanoid', scale: 1.32, defaultClass: 'heavy', classes: ['heavy', 'tank', 'knight'],
+    outfits: generic({ id: 'royal_armor', label: 'Royal Armor', desc: 'Forest-green and antique-gold plate with a red Christmas scarf' }),
+    armors: HUMAN_ARMOR, accessories: fit(['none', 'crown', 'holly', 'santa_hat']), colorSlots: ['armor'],
+    defaultLook: { outfit: 'royal_armor', outfitColor: '#1f5a32', armor: 'gold_trim', weapon: 'war_hammer', accessory: 'none' },
   },
   snowman: {
     id: 'snowman', label: 'Snowman', kaykit: null, rig: 'snowman', scale: 1, defaultClass: 'support', classes: ['support', 'archer'],

@@ -19,6 +19,7 @@ const DOUBLE_TICK = MATCH.doubleSpiritAtSec * MATCH.tickRate;
 const REGULAR_END_TICK = MATCH.durationSec * MATCH.tickRate;
 const OVERTIME_END_TICK = (MATCH.durationSec + MATCH.overtimeSec) * MATCH.tickRate;
 const SLOW_TICKS = Math.round(SIM.slowSec * MATCH.tickRate);
+const STUN_TICKS = Math.round(SIM.stunSec * MATCH.tickRate);
 const LINGER_TICKS = Math.round(SIM.deadUnitLingerSec * MATCH.tickRate);
 const STUCK_TICKS = Math.round(SIM.stuckCheckSec * MATCH.tickRate);
 const FIRST_UNIT_ID = 100;
@@ -248,6 +249,7 @@ function spawnCard(s: SimState, team: Team, card: CardDef, pos: Vec2): number[] 
       lastAttackTick: -1,
       lastHitTick: -1,
       slowUntilTick: -1,
+      stunUntilTick: -1,
       charging: false,
       spawnTick: s.tick,
       deathTick: -1,
@@ -435,6 +437,13 @@ function applySlow(s: SimState, u: Unit, amount: number) {
   s.events.push({ t: 'slow', tick: s.tick, unitId: u.id, untilTick: u.slowUntilTick });
 }
 
+function applyStun(s: SimState, u: Unit) {
+  const until = s.tick + STUN_TICKS;
+  if (until <= u.stunUntilTick) return;
+  u.stunUntilTick = until; u.charging = false;
+  s.events.push({ t: 'stun', tick: s.tick, unitId: u.id, untilTick: until });
+}
+
 const slowMul = (s: SimState, u: Unit) => (u.slowUntilTick > s.tick ? 1 - u.slowFactor : 1);
 
 /** Damage every enemy of `team` within `radius` of `c` (edge-inclusive). */
@@ -603,6 +612,7 @@ function chooseTarget(s: SimState, u: Unit, current: Entity | null): Entity | nu
 
 function updateUnit(s: SimState, u: Unit) {
   const st = CLASS_STATS[u.combatClass];
+  if (u.stunUntilTick > s.tick) return; // stunned: frozen in place, attack timer paused
   let tgt: Entity | null = u.targetId !== null ? getEntity(s, u.targetId) ?? null : null;
   if (tgt && !canTarget(u, tgt)) tgt = null;
   // committed = already swinging at a target still in reach; otherwise free to retarget
@@ -703,7 +713,18 @@ function attack(s: SimState, u: Unit, tgt: Entity) {
   }
 
   // melee
-  if (st.ability === 'cleave') {
+  if (st.ability === 'ground_slam' && u.shots % SIM.groundSlamEvery === 0) {
+    const slamDmg = dmg * SIM.groundSlamDamageMul;
+    s.events.push({ t: 'splash', tick: s.tick, pos: { x: u.pos.x, y: u.pos.y }, radius: SIM.groundSlamRadius, kind: 'ground_slam' });
+    s.events.push({ t: 'ability', tick: s.tick, unitId: u.id, ability: 'ground_slam' });
+    for (const e of s.units) {
+      if (e.team === u.team || e.state === 'dead') continue;
+      if (dist(e.pos, u.pos) > SIM.groundSlamRadius + e.radius) continue;
+      damage(s, e, slamDmg, true, u.id);
+      if ((e.state as string) !== 'dead') applyStun(s, e);
+    }
+    if (isTower(tgt)) damage(s, tgt, dmg * SIM.groundSlamTowerMul, true, u.id);
+  } else if (st.ability === 'cleave') {
     const dir = norm({ x: tgt.pos.x - u.pos.x, y: tgt.pos.y - u.pos.y });
     const c = { x: u.pos.x + dir.x * (u.radius + SIM.cleaveReach), y: u.pos.y + dir.y * (u.radius + SIM.cleaveReach) };
     s.events.push({ t: 'splash', tick: s.tick, pos: c, radius: st.splash, kind: 'cleave' });

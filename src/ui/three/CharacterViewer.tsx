@@ -46,7 +46,7 @@ export default function CharacterViewer({ config, onFail }: { config: CharacterC
     let rig: CharacterRig | null = null, dead = false;
     lit.then(() => buildRig(config)).then((r) => {
       if (dead) { r.dispose?.(); return; }
-      rig = r; holder.add(r.root); normalize(r.root, config.look.base === 'frost_golem' || config.look.base === 'krampus' ? 2.15 : 1.95);
+      rig = r; holder.add(r.root); normalize(r.root, config.look.base === 'frost_golem' || config.look.base === 'polar_bear' ? 2.15 : 1.95);
       r.root.rotation.y = 0.35;
       setLoaded(true);
     }).catch(() => onFail());

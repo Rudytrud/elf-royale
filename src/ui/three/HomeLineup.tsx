@@ -15,7 +15,7 @@ const SLOTS: [string, number, number, number, number][] = [
   ['starter:santa-king', 1.6, 0.3, 1.7, -0.3],
   ['starter:the-grump', 2.6, -0.25, 1.3, -0.35],
   ['starter:reindeer-rider', 3.55, -0.85, 1.65, -0.55],
-  ['starter:krampus', 4.5, -1.5, 1.75, 0.2],
+  ['starter:royal-polar-bear', 4.5, -1.5, 1.75, 0.2],
 ];
 // Phones: large hero Elf flanked by four characters (r6 composition).
 const MOBILE_SLOTS: [string, number, number, number, number][] = [

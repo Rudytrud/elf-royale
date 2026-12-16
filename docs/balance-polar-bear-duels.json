@@ -1,0 +1,391 @@
+{
+ "krampus_old": {
+  "stats": {
+   "hp": 1800,
+   "damage": 220,
+   "interval": 1.7,
+   "speed": 0.9,
+   "range": 1.1,
+   "radius": 0.75,
+   "cost": 7,
+   "count": 1,
+   "targets": "any",
+   "projectile": null,
+   "splash": 1.2,
+   "ability": "cleave",
+   "abilityName": "Ground Slam",
+   "abilityText": "Every third hammer swing slams the ground, damaging all nearby enemies and stunning them for 0.8 seconds.",
+   "slamEvery": 3,
+   "stun": 0.8
+  },
+  "winRate": 0.432,
+  "avgMargin": -0.096,
+  "rows": [
+   {
+    "foes": "knight+archer",
+    "spirit": 7,
+    "winRate": 0,
+    "margin": -0.66
+   },
+   {
+    "foes": "warrior+mage",
+    "spirit": 7,
+    "winRate": 0.31,
+    "margin": -0.12
+   },
+   {
+    "foes": "assassin+knight",
+    "spirit": 7,
+    "winRate": 1,
+    "margin": 0.17
+   },
+   {
+    "foes": "cavalry+archer",
+    "spirit": 7,
+    "winRate": 0,
+    "margin": -0.44
+   },
+   {
+    "foes": "support+knight",
+    "spirit": 7,
+    "winRate": 0,
+    "margin": -0.67
+   },
+   {
+    "foes": "warrior+warrior+archer",
+    "spirit": 7,
+    "winRate": 0,
+    "margin": -0.35
+   },
+   {
+    "foes": "assassin+assassin",
+    "spirit": 6,
+    "winRate": 1,
+    "margin": 0.54
+   },
+   {
+    "foes": "mage+warrior",
+    "spirit": 7,
+    "winRate": 0.88,
+    "margin": 0.05
+   },
+   {
+    "foes": "tank",
+    "spirit": 6,
+    "winRate": 1,
+    "margin": 1.08
+   },
+   {
+    "foes": "cavalry+support",
+    "spirit": 7,
+    "winRate": 0,
+    "margin": -0.44
+   },
+   {
+    "foes": "warrior+warrior+warrior",
+    "spirit": 6,
+    "winRate": 1,
+    "margin": 0.45
+   },
+   {
+    "foes": "archer+archer",
+    "spirit": 6,
+    "winRate": 0,
+    "margin": -0.76
+   }
+  ]
+ },
+ "bear_v1": {
+  "stats": {
+   "hp": 2000,
+   "damage": 190,
+   "interval": 1.8,
+   "speed": 0.85,
+   "range": 1,
+   "radius": 0.75,
+   "cost": 7,
+   "count": 1,
+   "targets": "any",
+   "projectile": null,
+   "splash": 0,
+   "ability": "ground_slam",
+   "abilityName": "Ground Slam",
+   "abilityText": "Every third hammer swing slams the ground, damaging all nearby enemies and stunning them for 0.8 seconds.",
+   "slamEvery": 3,
+   "stun": 0.8
+  },
+  "winRate": 0.469,
+  "avgMargin": -0.122,
+  "rows": [
+   {
+    "foes": "knight+archer",
+    "spirit": 7,
+    "winRate": 0,
+    "margin": -0.66
+   },
+   {
+    "foes": "warrior+mage",
+    "spirit": 7,
+    "winRate": 0.63,
+    "margin": -0.03
+   },
+   {
+    "foes": "assassin+knight",
+    "spirit": 7,
+    "winRate": 1,
+    "margin": 0.2
+   },
+   {
+    "foes": "cavalry+archer",
+    "spirit": 7,
+    "winRate": 0,
+    "margin": -0.46
+   },
+   {
+    "foes": "support+knight",
+    "spirit": 7,
+    "winRate": 0,
+    "margin": -0.61
+   },
+   {
+    "foes": "warrior+warrior+archer",
+    "spirit": 7,
+    "winRate": 0,
+    "margin": -0.42
+   },
+   {
+    "foes": "assassin+assassin",
+    "spirit": 6,
+    "winRate": 1,
+    "margin": 0.32
+   },
+   {
+    "foes": "mage+warrior",
+    "spirit": 7,
+    "winRate": 1,
+    "margin": 0.12
+   },
+   {
+    "foes": "tank",
+    "spirit": 6,
+    "winRate": 1,
+    "margin": 1.08
+   },
+   {
+    "foes": "cavalry+support",
+    "spirit": 7,
+    "winRate": 0,
+    "margin": -0.44
+   },
+   {
+    "foes": "warrior+warrior+warrior",
+    "spirit": 6,
+    "winRate": 1,
+    "margin": 0.25
+   },
+   {
+    "foes": "archer+archer",
+    "spirit": 6,
+    "winRate": 0,
+    "margin": -0.82
+   }
+  ]
+ },
+ "bear_v2": {
+  "stats": {
+   "hp": 2150,
+   "damage": 200,
+   "interval": 1.8,
+   "speed": 0.85,
+   "range": 1,
+   "radius": 0.75,
+   "cost": 7,
+   "count": 1,
+   "targets": "any",
+   "projectile": null,
+   "splash": 0,
+   "ability": "ground_slam",
+   "abilityName": "Ground Slam",
+   "abilityText": "Every third hammer swing slams the ground, damaging all nearby enemies and stunning them for 0.8 seconds.",
+   "slamEvery": 3,
+   "stun": 0.8
+  },
+  "winRate": 0.5,
+  "avgMargin": -0.049,
+  "rows": [
+   {
+    "foes": "knight+archer",
+    "spirit": 7,
+    "winRate": 0,
+    "margin": -0.57
+   },
+   {
+    "foes": "warrior+mage",
+    "spirit": 7,
+    "winRate": 1,
+    "margin": 0.11
+   },
+   {
+    "foes": "assassin+knight",
+    "spirit": 7,
+    "winRate": 1,
+    "margin": 0.25
+   },
+   {
+    "foes": "cavalry+archer",
+    "spirit": 7,
+    "winRate": 0,
+    "margin": -0.43
+   },
+   {
+    "foes": "support+knight",
+    "spirit": 7,
+    "winRate": 0,
+    "margin": -0.59
+   },
+   {
+    "foes": "warrior+warrior+archer",
+    "spirit": 7,
+    "winRate": 0,
+    "margin": -0.39
+   },
+   {
+    "foes": "assassin+assassin",
+    "spirit": 6,
+    "winRate": 1,
+    "margin": 0.6
+   },
+   {
+    "foes": "mage+warrior",
+    "spirit": 7,
+    "winRate": 1,
+    "margin": 0.18
+   },
+   {
+    "foes": "tank",
+    "spirit": 6,
+    "winRate": 1,
+    "margin": 1.08
+   },
+   {
+    "foes": "cavalry+support",
+    "spirit": 7,
+    "winRate": 0,
+    "margin": -0.43
+   },
+   {
+    "foes": "warrior+warrior+warrior",
+    "spirit": 6,
+    "winRate": 1,
+    "margin": 0.34
+   },
+   {
+    "foes": "archer+archer",
+    "spirit": 6,
+    "winRate": 0,
+    "margin": -0.74
+   }
+  ]
+ },
+ "bear_v3": {
+  "stats": {
+   "hp": 2150,
+   "damage": 200,
+   "interval": 1.8,
+   "speed": 0.85,
+   "range": 1,
+   "radius": 0.75,
+   "cost": 7,
+   "count": 1,
+   "targets": "any",
+   "projectile": null,
+   "splash": 0,
+   "ability": "ground_slam",
+   "abilityName": "Ground Slam",
+   "abilityText": "Every third hammer swing slams the ground, damaging all nearby enemies and stunning them for 0.8 seconds.",
+   "slamEvery": 3,
+   "stun": 0.9
+  },
+  "winRate": 0.5,
+  "avgMargin": -0.048,
+  "rows": [
+   {
+    "foes": "knight+archer",
+    "spirit": 7,
+    "winRate": 0,
+    "margin": -0.57
+   },
+   {
+    "foes": "warrior+mage",
+    "spirit": 7,
+    "winRate": 1,
+    "margin": 0.11
+   },
+   {
+    "foes": "assassin+knight",
+    "spirit": 7,
+    "winRate": 1,
+    "margin": 0.26
+   },
+   {
+    "foes": "cavalry+archer",
+    "spirit": 7,
+    "winRate": 0,
+    "margin": -0.43
+   },
+   {
+    "foes": "support+knight",
+    "spirit": 7,
+    "winRate": 0,
+    "margin": -0.59
+   },
+   {
+    "foes": "warrior+warrior+archer",
+    "spirit": 7,
+    "winRate": 0,
+    "margin": -0.39
+   },
+   {
+    "foes": "assassin+assassin",
+    "spirit": 6,
+    "winRate": 1,
+    "margin": 0.6
+   },
+   {
+    "foes": "mage+warrior",
+    "spirit": 7,
+    "winRate": 1,
+    "margin": 0.18
+   },
+   {
+    "foes": "tank",
+    "spirit": 6,
+    "winRate": 1,
+    "margin": 1.08
+   },
+   {
+    "foes": "cavalry+support",
+    "spirit": 7,
+    "winRate": 0,
+    "margin": -0.43
+   },
+   {
+    "foes": "warrior+warrior+warrior",
+    "spirit": 6,
+    "winRate": 1,
+    "margin": 0.34
+   },
+   {
+    "foes": "archer+archer",
+    "spirit": 6,
+    "winRate": 0,
+    "margin": -0.74
+   }
+  ]
+ },
+ "referenceWinRates": {
+  "tank": 0.083,
+  "knight": 0.083,
+  "mage": 0.222
+ }
+}

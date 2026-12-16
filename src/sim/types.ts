@@ -45,6 +45,7 @@ export interface Unit {
   lastAttackTick: number; // tick of most recent attack start (renderer triggers anim)
   lastHitTick: number; // tick last damaged (renderer: hit reaction)
   slowUntilTick: number;
+  stunUntilTick: number; // stunned: no movement, no attacks, attack timer paused
   charging: boolean; // cavalry charge / elf dash active
   spawnTick: number;
   deathTick: number; // -1 while alive
@@ -105,7 +106,7 @@ export type SimEvent =
   | { t: 'deploy'; tick: number; team: Team; characterId: string; pos: Vec2; unitIds: number[] }
   | { t: 'attack'; tick: number; sourceId: number; targetId: number; melee: boolean }
   | { t: 'damage'; tick: number; targetId: number; amount: number; pos: Vec2; crit: boolean }
-  | { t: 'splash'; tick: number; pos: Vec2; radius: number; kind: Projectile['kind'] | 'cleave' | 'slam' }
+  | { t: 'splash'; tick: number; pos: Vec2; radius: number; kind: Projectile['kind'] | 'cleave' | 'slam' | 'ground_slam' }
   | { t: 'death'; tick: number; unitId: number; pos: Vec2 }
   | { t: 'tower_destroyed'; tick: number; towerId: number; team: Team; kind: TowerKind }
   | { t: 'ability'; tick: number; unitId: number; ability: string }
@@ -115,6 +116,7 @@ export type SimEvent =
   | { t: 'spawned'; tick: number; unitId: number } // spawn delay finished, unit starts acting
   | { t: 'tower_active'; tick: number; towerId: number } // castle woke up
   | { t: 'slow'; tick: number; unitId: number; untilTick: number }
+  | { t: 'stun'; tick: number; unitId: number; untilTick: number }
   | { t: 'knockback'; tick: number; unitId: number; from: Vec2; to: Vec2 };
 
 export type MatchPhase = 'regular' | 'double' | 'overtime' | 'ended';

@@ -16,7 +16,7 @@ export type SfxName = 'deploy' | 'sword' | 'bow' | 'magic' | 'cannon' | 'snowbal
 
 interface UnitView {
   id: number; team: Team; group: THREE.Group; rig: CharacterRig | null; shadow: THREE.Mesh;
-  bar: THREE.Group; barFill: THREE.Mesh; frost: THREE.Mesh;
+  bar: THREE.Group; barFill: THREE.Mesh; frost: THREE.Mesh; stun?: THREE.Group;
   prev: THREE.Vector3; cur: THREE.Vector3; rotY: number; state: string; dead: boolean; fade: number; spawnTick: number;
   maxHp: number; hpShown: number; scale: number; seen: number;
   sep: THREE.Vector3; holder?: THREE.Group; squash: number; disc: THREE.Mesh; barBaseY: number; level: number;
@@ -46,6 +46,14 @@ export class BattleRenderer {
   private barBg = new THREE.MeshBasicMaterial({ color: 0x0b1028, transparent: true, opacity: 0.95, depthTest: false, toneMapped: false });
   private barHi = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthTest: false, toneMapped: false });
   private barMats = { 0: new THREE.MeshBasicMaterial({ color: 0x5cb8ff, depthTest: false, transparent: true, toneMapped: false }), 1: new THREE.MeshBasicMaterial({ color: 0xff5a4e, depthTest: false, transparent: true, toneMapped: false }) };
+  private starMat = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!;
+    g.translate(32, 32); g.fillStyle = '#ffe14a'; g.strokeStyle = '#a86a00'; g.lineWidth = 4; g.beginPath();
+    for (let i = 0; i < 10; i++) { const r = i % 2 ? 12 : 28, a = -Math.PI / 2 + i * Math.PI / 5; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    g.closePath(); g.stroke(); g.fill();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.SpriteMaterial({ map: t, depthWrite: false, toneMapped: false });
+  })();
   private frostMat = new THREE.MeshBasicMaterial({ map: ringTexture(), color: 0x7fd8ff, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
   private projMats: Record<string, THREE.Material>;
   private projGeos: Record<string, THREE.BufferGeometry>;
@@ -147,6 +155,14 @@ export class BattleRenderer {
         if (v.state !== want && u.state !== 'spawning') { v.state = want; v.rig?.play(want as 'run' | 'idle'); }
       }
       v.frost.visible = u.slowUntilTick > s.tick && !v.dead;
+      const stunned = u.stunUntilTick > s.tick && !v.dead;
+      if (stunned && !v.stun) {
+        const g = new THREE.Group(); g.position.y = (v.barBaseY ?? 1.6) * 0.82;
+        for (let i = 0; i < 3; i++) { const sp = new THREE.Sprite(this.starMat); sp.scale.setScalar(0.28); sp.position.set(Math.cos(i * 2.094) * 0.32, 0, Math.sin(i * 2.094) * 0.32); g.add(sp); }
+        v.group.add(g); v.stun = g;
+      }
+      if (v.stun) { v.stun.visible = stunned; if (stunned) v.stun.rotation.y += 0.25; }
+      if (stunned && v.state !== 'idle') { v.state = 'idle'; v.rig?.play('idle'); }
       v.hpShown = u.hp / u.maxHp;
       (v as UnitView & { rotTarget?: number }).rotTarget = facingToRotY(u.facing);
     }
@@ -385,6 +401,7 @@ export class BattleRenderer {
         if (!v) break;
         const p = v.cur.clone().setY(0.2);
         if (e.ability === 'frost_slam' || e.ability === 'frostbite') this.fx.ring(p, 2, 0x8fdcff, 0.6);
+        else if (e.ability === 'ground_slam') { this.fx.ring(p, 2.3, 0xffffff, 0.55, 0.2, 1.0); this.fx.ring(p, 1.6, 0xb8e4ff, 0.4, 0.1, 0.8); this.fx.shake = Math.max(this.fx.shake, 0.22); this.fx.debrisBurst(p, 8); this.fx.puff(p.clone().setY(0.25), { size: 1.0, color: 0xeef6ff, count: 6, life: 0.9, rise: 0.25, spread: 2.2 }); }
         else if (e.ability === 'elf_charge' || e.ability === 'charge') this.fx.puff(p, { size: 0.6, color: 0xf4f8ff, count: 2, life: 0.5, rise: 0.2 });
         else if (e.ability === 'volley') this.fx.sparks(p.setY(1), 0xffd04a, 4, 1.5, 0.12, 0.3);
         break;

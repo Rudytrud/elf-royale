@@ -15,7 +15,7 @@ import { mat } from '../../assets/materials';
 import type { CombatClass } from '../../sim/config';
 
 const Q = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
-const ORDER = ['snowman', 'nutcracker', 'gingerbread-archer', 'frost-golem', 'royal-elf', 'santa-king', 'reindeer-rider', 'krampus', 'the-grump', 'toy-cannon'];
+const ORDER = ['snowman', 'nutcracker', 'gingerbread-archer', 'frost-golem', 'royal-elf', 'santa-king', 'reindeer-rider', 'royal-polar-bear', 'the-grump', 'toy-cannon'];
 
 function findConfig(id: string): CharacterConfig {
   const s = STARTERS.find((e) => e.config.id === `starter:${id}` || e.config.look.base === id) ?? STARTERS[0];
@@ -82,7 +82,7 @@ function Lineup() {
     const rigs = await Promise.all(ORDER.map((id) => buildCharacter(findConfig(id))));
     const out: { name: string; x: number; y: number }[] = [];
     // two rows like the homepage line-up: big units on a raised back wall, heroes in front
-    const BACK = ['nutcracker', 'frost-golem', 'santa-king', 'reindeer-rider', 'krampus'];
+    const BACK = ['nutcracker', 'frost-golem', 'santa-king', 'reindeer-rider', 'royal-polar-bear'];
     const FRONT = ['snowman', 'gingerbread-archer', 'royal-elf', 'the-grump', 'toy-cannon'];
     const riser = new THREE.Mesh(cached('riser', () => displace(new THREE.BoxGeometry(10, 1.1, 1.6, 40, 6, 8), 0.02, 3, 7, 2)), mat({ color: '#4f5872', rough: 0.9 }));
     riser.position.set(0, 0.55, -1.75); riser.receiveShadow = true; scene.add(riser);

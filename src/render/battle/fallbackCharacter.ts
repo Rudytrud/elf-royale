@@ -140,7 +140,7 @@ function buildLook(config: CharacterConfig): Limbs & { root: THREE.Group; extra?
     case 'nutcracker': return humanoid({ coat: c, pants: 0xf2f2f2, head: 0xf3d7b8, hat: 'shako', beard: 0xf2f2f2, weapon: 'sabre', scale: 1.08 });
     case 'santa': return humanoid({ coat: c, pants: c, head: skin, hat: config.look.accessory === 'crown' ? 'crown' : 'santa', beard: 0xffffff, weapon: 'staff', bulk: 1.18 });
     case 'grump': return humanoid({ coat: c, pants: 0x5a5470, head: 0x8a7f9e, hat: 'horns', weapon: 'daggers', ears: true, bulk: 1.1 });
-    case 'krampus': return humanoid({ coat: 0x3b2a20, pants: 0x2a1c14, head: 0x4a3426, hat: 'horns', weapon: 'axe', scale: 1.4, bulk: 1.25, beard: 0x2a1c14 });
+    case 'polar_bear': return humanoid({ coat: 0x1f5a32, pants: 0xf2f2ee, head: 0xf4f4f0, hat: 'none', weapon: 'axe', scale: 1.4, bulk: 1.3 });
     case 'reindeer_rider': {
       const rider = humanoid({ coat: c, pants: 0x3a2a1c, head: skin, hat: 'elf', hatColor: 0xc1121f, ears: true, weapon: 'lance', scale: 0.85 });
       const root = new THREE.Group();

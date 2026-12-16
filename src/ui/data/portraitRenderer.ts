@@ -32,7 +32,7 @@ async function rig() {
 type Preset = { span: number; pad: number; dx?: number; full?: boolean };
 const PRESETS: Record<string, Preset> = {
   elf: { span: 0.95, pad: 0.08, dx: 0.04 }, gingerbread: { span: 0.9, pad: 0.09 }, nutcracker: { span: 0.92, pad: 0.08 },
-  santa: { span: 0.94, pad: 0.08, dx: 0.06 }, grump: { span: 0.97, pad: 0.09 }, krampus: { span: 0.9, pad: 0.08 },
+  santa: { span: 0.94, pad: 0.08, dx: 0.06 }, grump: { span: 0.97, pad: 0.09 }, polar_bear: { span: 0.9, pad: 0.08 },
   snowman: { span: 0.9, pad: 0.09 }, frost_golem: { span: 1.02, pad: 0.09 }, reindeer_rider: { span: 0.9, pad: 0.08 },
   toy_cannon: { span: 1, pad: 0.1, full: true },
 };

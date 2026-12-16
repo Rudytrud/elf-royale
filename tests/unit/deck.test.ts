@@ -12,7 +12,7 @@ describe('deck validation', () => {
   });
   it('requires exactly 8 cards', () => {
     expect(validateDeck(STARTER_DECK.slice(0, 7)).errors[0].code).toBe('size');
-    expect(validateDeck([...STARTER_DECK, 'starter:krampus']).ok).toBe(false);
+    expect(validateDeck([...STARTER_DECK, 'starter:royal-polar-bear']).ok).toBe(false);
   });
   it('rejects duplicates', () => {
     const ids = [...STARTER_DECK.slice(0, 7), STARTER_DECK[0]];

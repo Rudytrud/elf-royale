@@ -15,12 +15,12 @@ let R: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.Perspecti
 async function rig() {
   if (R) return R;
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.0; // same tone curve as the battlefield
   renderer.setClearColor(0, 0);
   const scene = new THREE.Scene();
-  const key = new THREE.DirectionalLight('#ffd9a8', 3.0); key.position.set(2.5, 3.5, 3.2);
-  const rim = new THREE.DirectionalLight('#9fd4ff', 2.2); rim.position.set(-3, 2.5, -3);
-  const fill = new THREE.HemisphereLight('#bcd4ff', '#2a2040', 1.1);
+  const key = new THREE.DirectionalLight('#fff1e0', 2.2); // neutral, soft: no hot faces key.position.set(2.5, 3.5, 3.2);
+  const rim = new THREE.DirectionalLight('#cfe2ff', 1.1); rim.position.set(-3, 2.5, -3);
+  const fill = new THREE.HemisphereLight('#e6eeff', '#5a5266', 1.3);
   scene.add(key, rim, fill);
   const f = await loadFactory() as any;
   if (f?.characterEnvironment) { scene.environment = await f.characterEnvironment(renderer); (scene as any).environmentIntensity = 0.6; }

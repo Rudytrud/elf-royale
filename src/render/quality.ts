@@ -37,6 +37,7 @@ export function pickQuality(override?: string | null): QualityTier {
   };
   const o = override === 'medium' || override === 'low' ? 'balanced' : override;
   if (o && o in tiers) return tiers[o as QualityTier['name']];
+  try { if (new URLSearchParams(location.search).get('resetq') === '1') { localStorage.removeItem('er-quality'); localStorage.removeItem('er-quality-pinned'); } } catch { /* ignore */ }
   try { const saved = localStorage.getItem('er-quality'); if (saved && saved in tiers) return tiers[saved as QualityTier['name']]; } catch { /* private mode */ }
   return tiers.high;
 }

@@ -98,6 +98,8 @@ export async function buildModelCharacter(config: CharacterConfig, spec: ModelBa
   inst.traverse((o) => {
     const b = o as THREE.Bone; if (b.isBone) bones.set(b.name.replace(/_/g, '.').replace(/\.(L|R)$/, '.$1'), b);
     const sm = o as THREE.SkinnedMesh;
+    // rig exports carry a stray unskinned helper sphere: never render it
+    if ((o as THREE.Mesh).isMesh && !sm.isSkinnedMesh) { o.visible = false; return; }
     if (sm.isSkinnedMesh) {
       const lv = /LOD(\d)/.exec(sm.name)?.[1] ?? /LOD(\d)/.exec(sm.parent?.name ?? '')?.[1];
       lods[Math.min(2, Number(lv ?? 0))].push(sm);

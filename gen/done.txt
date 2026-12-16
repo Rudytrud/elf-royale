@@ -73,3 +73,6 @@ env_presents_glb
 env_banner_glb
 env_candy_cane_glb
 env_snow_rock_glb
+polar_bear_ref
+polar_bear_body
+polar_bear_hammer

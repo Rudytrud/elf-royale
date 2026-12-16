@@ -10,7 +10,10 @@ import type { TowerView } from './towers';
 import { getSharedEnv } from '../lighting2';
 
 type Team = 0 | 1;
-const ENV = (n: string) => `env/${n}.glb`;
+let envDir = 'env';
+/** diagnostics: load the untouched generator output (env_orig) instead of the texture-fixed set */
+export function setEnvDir(d: 'env' | 'env_orig') { envDir = d; }
+const ENV = (n: string) => `${envDir}/${n}.glb`;
 const cache = new Map<string, Promise<THREE.Object3D>>();
 function model(name: string): Promise<THREE.Object3D> {
   let p = cache.get(name);
@@ -22,7 +25,7 @@ function model(name: string): Promise<THREE.Object3D> {
           m.castShadow = true; m.receiveShadow = true;
           const mat = m.material as THREE.MeshStandardMaterial;
           mat.side = THREE.DoubleSide; // generated meshes have mixed winding
-          mat.roughness = Math.max(mat.roughness, 0.45); mat.metalness = Math.min(mat.metalness, 0.6); mat.envMap = getSharedEnv(); mat.envMapIntensity = 0.7;
+          mat.roughness = Math.max(mat.roughness, 0.45); mat.metalness = Math.min(mat.metalness, 0.6); mat.envMap = null;
           if (mat.map) { mat.map.colorSpace = THREE.SRGBColorSpace; mat.map.anisotropy = 4; }
         }
       });

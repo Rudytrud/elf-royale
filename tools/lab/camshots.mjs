@@ -14,7 +14,7 @@ for (const [w, h, fz] of jobs) {
     await p.waitForFunction((t) => (window).__elfBattle.state.tick >= t - 1, fz * 20, { timeout: 240000 });
     await p.waitForTimeout(3500);
     const n = await p.evaluate(() => (window).__elfBattle.state.units.length);
-    await p.screenshot({ path: `${out}/cam${cam}_${w}x${h}_t${fz}${extra.replace(/[^a-z0-9]/gi,'')}.jpg`, quality: 82 });
+    await p.screenshot({ path: `${out}/cam${cam}_${w}x${h}_t${fz}${extra.replace(/[^a-z0-9]/gi,'')}.jpg`, quality: 82, timeout: 240000 });
     console.log(cam, w, h, fz, 'units', n, ((Date.now() - t0) / 1000).toFixed(0) + 's');
   }
   await p.close();

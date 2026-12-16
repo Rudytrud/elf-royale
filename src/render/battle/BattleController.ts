@@ -10,25 +10,13 @@ import { setModelLodCamera } from '../../assets/modelCharacter';
 import { ArenaScene } from '../arena/ArenaScene';
 import { BattleRenderer, type SfxName } from './BattleRenderer';
 import { preloadRigs } from './adapters';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import type { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import type { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { applyRenderSettings } from '../renderSettings';
+import { PerfOverlay } from './perfOverlay';
+import { buildComposer, configureRenderer, DEFAULT_PIPELINE, type PipelineOptions } from '../pipeline';
 
-/** Cheap colour grade in display space: saturation 1.15, warm highlights, teal shadows. */
-const GradeShader = {
-  uniforms: { tDiffuse: { value: null } },
-  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
-    void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; float l = dot(c, vec3(0.299, 0.587, 0.114));
-      c = mix(vec3(l), c, 1.2);
-      c = (c - 0.5) * 1.08 + 0.5;
-      c += vec3(0.035, 0.018, -0.02) * smoothstep(0.55, 1.0, l);
-      c += vec3(-0.02, 0.012, 0.03) * (1.0 - smoothstep(0.0, 0.45, l));
-      gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }`,
-};
-import { pickQuality, PerfMonitor, isMobileDevice, type QualityTier } from '../quality';
+import { QUALITY_ORDER, pickQuality, PerfMonitor, isMobileDevice, type QualityTier } from '../quality';
 import { audio } from '../../audio/audio';
 import { simToWorld } from '../coords';
 
@@ -72,14 +60,13 @@ export class BattleController {
 
   constructor(private host: HTMLElement, private overlay: HTMLElement, private opts: BattleOptions) {
     this.quality = pickQuality(opts.quality);
-    const r = new THREE.WebGLRenderer({ antialias: this.quality.antialias, powerPreference: 'high-performance', preserveDrawingBuffer: false });
-    r.setPixelRatio(this.quality.pixelRatio);
-    r.shadowMap.enabled = this.quality.shadows;
-    r.shadowMap.type = THREE.PCFSoftShadowMap;
-    r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 0.9;
-    r.outputColorSpace = THREE.SRGBColorSpace;
+    applyRenderSettings(this.quality);
+    // MSAA lives on the composer's scene target; a multisampled canvas would only receive the final quad (wasted memory)
+    const r = new THREE.WebGLRenderer({ antialias: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+    r.info.autoReset = false;
+    configureRenderer(r, { pixelRatio: this.quality.pixelRatio, shadows: this.quality.shadows, exposure: this.pipe.exposure, tone: this.pipe.tone });
     r.domElement.className = 'er-canvas';
+    r.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); try { localStorage.setItem('er-quality', 'balanced'); } catch { /* ignore */ } setTimeout(() => location.reload(), 300); });
     host.appendChild(r.domElement);
     this.renderer = r;
     for (const e of opts.roster) this.configs.set(e.config.id, e.config);
@@ -89,40 +76,44 @@ export class BattleController {
     this.arena.useEnvironment(r);
     setModelLodCamera(this.arena.camera);
     this.view = new BattleRenderer(this.arena, overlay, (id) => this.configs.get(id), (n: SfxName, v?: number) => audio.play(n, v));
-    this.view.unitShadows = this.quality.name === 'high';
+    this.view.unitShadows = this.quality.unitShadows;
     this.state = createMatch({ seed: opts.seed, decks: [opts.deck.map(cardFromRoster), opts.aiDeck.map(cardFromRoster)], shuffle: true });
     const crowd = typeof location !== 'undefined' ? Number(new URLSearchParams(location.search).get('crowd') || 0) : 0;
     if (crowd > 0) this.spawnCrowd(Math.min(120, crowd));
     this.ais = [opts.demo ? createAI('hard', 0, { seed: opts.seed + 1 }) : null, createAI(opts.demo ? 'hard' : opts.aiLevel, 1, { seed: opts.seed + 2 })];
     this.buildComposer();
-    this.perf = new PerfMonitor(this.quality.name, () => this.downgrade(), !opts.quality);
+    const autoq = typeof location === 'undefined' || new URLSearchParams(location.search).get('autoq') !== '0';
+    let pinned = false; try { pinned = localStorage.getItem('er-quality-pinned') === '1'; } catch { /* ignore */ }
+    this.perf = new PerfMonitor(this.quality.name, () => this.downgrade(), !opts.quality && autoq && !pinned);
+    if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('perf') === '1') this.overlayPerf = new PerfOverlay(this.overlay, () => this.quality, (n) => this.setQualityProfile(n), () => this.perf);
     this.resize();
     this.view.onStep(this.state);
   }
 
   private composer: EffectComposer | null = null;
   private bloom: UnrealBloomPass | null = null;
+  /** dev/diagnostics: ?grade=1, ?msaa=0|2|4, ?bloom=0, ?exposure=x override the pipeline defaults */
+  private pipe: PipelineOptions = (() => {
+    const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
+    return { msaa: q.has('msaa') ? Number(q.get('msaa')) : DEFAULT_PIPELINE.msaa, bloom: q.get('bloom') !== '0' && DEFAULT_PIPELINE.bloom, grade: q.get('grade') === '1', exposure: q.has('exposure') ? Number(q.get('exposure')) : DEFAULT_PIPELINE.exposure, tone: q.get('tone') === 'aces' ? 'aces' : DEFAULT_PIPELINE.tone };
+  })();
   private buildComposer() {
     this.composer?.dispose();
     this.composer = null; this.bloom = null;
-    if (this.quality.name === 'low') return;
-    const c = new EffectComposer(this.renderer);
-    c.addPass(new RenderPass(this.arena.scene, this.arena.camera));
-    if (this.quality.name === 'high') {
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.5, 0.85);
-      c.addPass(this.bloom);
-    }
-    c.addPass(new OutputPass());
-    c.addPass(new ShaderPass(GradeShader));
-    this.composer = c;
+    const { composer, bloom } = buildComposer(this.renderer, this.arena.scene, this.arena.camera, { ...this.pipe, bloom: this.pipe.bloom && this.quality.bloom, msaa: Math.min(this.pipe.msaa, this.quality.msaa) });
+    this.composer = composer; this.bloom = bloom;
   }
 
   private downgrade() {
-    const order = ['high', 'medium', 'low'];
+    const order = QUALITY_ORDER;
     const i = order.indexOf(this.quality.name);
     if (i >= order.length - 1) return;
     const q = pickQuality(order[i + 1]);
+    try { localStorage.setItem('er-quality', q.name); } catch { /* ignore */ }
     this.quality = q;
+    applyRenderSettings(q);
+    this.view.unitShadows = q.unitShadows;
+    this.arena.key.shadow.radius = q.shadowRadius;
     this.perf.setTier(q.name);
     this.renderer.setPixelRatio(q.pixelRatio);
     this.renderer.shadowMap.enabled = q.shadows;
@@ -131,6 +122,7 @@ export class BattleController {
     this.arena.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m) m.needsUpdate = true; });
     this.buildComposer();
     this.resize();
+    this.perf.grace(performance.now());
   }
 
   resize() {
@@ -160,7 +152,9 @@ export class BattleController {
       const dtMs = Math.min(250, now - this.last);
       this.last = now;
       this.perf.frame(now, dtMs);
+      this.renderer.info.reset(); // counted per frame across all passes (autoReset is off)
       this.frame(dtMs / 1000);
+      this.overlayPerf?.frame(dtMs, now, this.renderer, this.state.units.reduce((n, u) => n + (u.hp > 0 ? 1 : 0), 0));
     };
     this.raf = requestAnimationFrame(loop);
   }
@@ -184,6 +178,21 @@ export class BattleController {
 
   /** dev/recording only (?speed=N): advance the sim N times faster than real time (timelapse captures on slow machines) */
   private simSpeed = typeof location !== 'undefined' ? Math.max(1, Math.min(16, Number(new URLSearchParams(location.search).get('speed') || 1))) : 1;
+
+  private overlayPerf: PerfOverlay | null = null;
+  /** switch profile live (perf overlay buttons); remembered on this device */
+  setQualityProfile(name: QualityTier['name']) {
+    try { localStorage.setItem('er-quality', name); localStorage.setItem('er-quality-pinned', '1'); } catch { /* ignore */ }
+    this.perf.enabled = false; // picked by hand: never auto-downgrade it
+    const q = pickQuality(name);
+    this.quality = q; applyRenderSettings(q); this.perf.setTier(q.name);
+    this.view.unitShadows = q.unitShadows;
+    this.renderer.setPixelRatio(q.pixelRatio);
+    this.renderer.shadowMap.enabled = q.shadows; this.arena.key.castShadow = q.shadows; this.arena.key.shadow.radius = q.shadowRadius;
+    if (q.shadows) { this.arena.key.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize); this.arena.key.shadow.map?.dispose(); this.arena.key.shadow.map = null as unknown as THREE.WebGLRenderTarget; }
+    this.arena.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m) m.needsUpdate = true; });
+    this.buildComposer(); this.resize();
+  }
 
   private freezeTick() { return this.opts.freezeAt != null ? Math.round(this.opts.freezeAt * MATCH.tickRate) : Infinity; }
 

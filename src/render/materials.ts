@@ -10,7 +10,7 @@ function make() {
   return {
     stone: std({ map: st.map, normalMap: st.normalMap, normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.88 }),
     stoneSmooth: std({ roughness: 0.85 }),
-    snow: std({ map: sn.map, normalMap: sn.normalMap, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.75, color: 0xf2f7ff }),
+    snow: std({ map: sn.map, normalMap: sn.normalMap, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.93, color: 0xdbe4f1 }), // soft, slightly cool; never clips to pure white
     wood: std({ map: wd.map, normalMap: wd.normalMap, roughness: 0.8 }),
     paint: std({ roughness: 0.6 }),
     cloth: std({ roughness: 0.92, side: THREE.DoubleSide }),
@@ -20,8 +20,8 @@ function make() {
     roof: std({ map: shingleTexture('#9b2f2a'), roughness: 0.8 }),
     awning: new THREE.MeshStandardMaterial({ map: stripeTexture(), roughness: 0.85, side: THREE.DoubleSide }),
     // emissive bits (windows, lantern glass, fairy lights, star)
-    glowWarm: new THREE.MeshStandardMaterial({ color: 0xffd28a, emissive: 0xffa53a, emissiveIntensity: 2.2, roughness: 0.4, vertexColors: true }),
-    glowWindow: new THREE.MeshStandardMaterial({ color: 0xffc36a, emissive: 0xffa040, emissiveIntensity: 2.6, roughness: 0.5 }),
+    glowWarm: new THREE.MeshStandardMaterial({ color: 0xffd28a, emissive: 0xffa53a, emissiveIntensity: 3.2, roughness: 0.4, vertexColors: true }),
+    glowWindow: new THREE.MeshStandardMaterial({ color: 0xffc36a, emissive: 0xffa040, emissiveIntensity: 3.6, roughness: 0.5 }),
     fairy: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
     ice: new THREE.MeshStandardMaterial({ color: 0xcfeeff, roughness: 0.15, metalness: 0.05, transparent: true, opacity: 0.92, emissive: 0x3a7fb8, emissiveIntensity: 0.25 }),
     dark: std({ roughness: 0.9, color: 0x222433 }),

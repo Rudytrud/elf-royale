@@ -1,3 +1,4 @@
+import { renderSettings } from '../renderSettings';
 // Bridges (wooden planks, rope rails, lantern posts) and perimeter walls (garlands + fairy lights).
 import * as THREE from 'three';
 import { StaticBatcher, rbox, cyl, sphere, mat, mul } from '../batcher';
@@ -12,6 +13,16 @@ export function bridgeDeckY(z: number): number {
   const half = 2.1;
   if (Math.abs(z) > half) return 0;
   return 0.06 + 0.12 * Math.cos((z / half) * Math.PI / 2);
+}
+
+let woodGrain: THREE.MeshStandardMaterial | null = null;
+/** Baked plank grain (public/tex/wood_grain.webp): warm but restrained wood, grain running along each plank. */
+function plankMaterial(): THREE.MeshStandardMaterial {
+  if (woodGrain) return woodGrain;
+  const t = new THREE.TextureLoader().load('/tex/wood_grain.webp', () => { woodGrain!.needsUpdate = true; });
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = renderSettings.anisotropy;
+  woodGrain = new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: 0.82 });
+  return woodGrain;
 }
 
 export function buildBridge(b: StaticBatcher, M: Mats, cx: number, halfWidth: number, seed: number): GlowSpot[] {
@@ -30,9 +41,9 @@ export function buildBridge(b: StaticBatcher, M: Mats, cx: number, halfWidth: nu
     const y = bridgeDeckY(z) - 0.06;
     const slope = Math.atan2(bridgeDeckY(z + 0.05) - bridgeDeckY(z - 0.05), 0.1);
     const pw = w + 0.2 + (r() - 0.5) * 0.22;
-    b.add(rbox(pw, 0.14, (half * 2) / n - 0.045, 0.04), mat(cx + (r() - 0.5) * 0.08, y, z, -slope + (r() - 0.5) * 0.02, (r() - 0.5) * 0.04, (r() - 0.5) * 0.03), M.wood, { color: [0x8e6a4c, 0x7f5f45, 0x997354, 0x86644a][Math.floor(r() * 4)], worldUV: 0.9 });
+    b.add(rbox(pw, 0.14, (half * 2) / n - 0.045, 0.04), mat(cx + (r() - 0.5) * 0.08, y, z, -slope + (r() - 0.5) * 0.02, (r() - 0.5) * 0.04, (r() - 0.5) * 0.03), plankMaterial(), { color: [0xd8c4b0, 0xcbb6a2, 0xe2cdb8, 0xd0bca8][Math.floor(r() * 4)], worldUV: 0.45 });
     // snow caught along both edges of the deck (inside the rails), never across the walkway
-    for (const sx of [-1, 1]) b.add(rbox(0.32 + r() * 0.12, 0.07, (half * 2) / n + 0.02, 0.035, 2), mat(cx + sx * (w / 2 - 0.12), y + 0.08, z, -slope, 0, 0), M.snow, { color: SNOW, castShadow: false });
+    for (const sx of [-1, 1]) if (r() < 0.7) b.add(rbox(0.16 + r() * 0.1, 0.045, (half * 2) / n + 0.02, 0.022, 2), mat(cx + sx * (w / 2 - 0.08), y + 0.07, z, -slope, 0, 0), M.snow, { color: SNOW, castShadow: false });
   }
   // stone abutments where the bridge meets each bank
   for (const sz of [-1, 1]) {
@@ -48,7 +59,7 @@ export function buildBridge(b: StaticBatcher, M: Mats, cx: number, halfWidth: nu
     for (const z of postZ) {
       const hgt = z === 0 ? 0.85 : 1.15;
       const y0 = bridgeDeckY(z) - 0.1;
-      b.add(rbox(0.24, hgt, 0.24, 0.06), mat(x, y0 + hgt / 2, z), M.wood, { color: 0x5c4332 });
+      b.add(rbox(0.24, hgt, 0.24, 0.06), mat(x, y0 + hgt / 2, z), M.wood, { color: 0x8a6a50 });
       b.add(rbox(0.3, 0.1, 0.3, 0.05), mat(x, y0 + hgt + 0.03, z), M.snow, { color: SNOW, castShadow: false });
       tops.push(new THREE.Vector3(x, y0 + hgt - 0.12, z));
       if (z !== 0) {
@@ -63,7 +74,7 @@ export function buildBridge(b: StaticBatcher, M: Mats, cx: number, halfWidth: nu
       const mid = a.clone().lerp(c, 0.5);
       const len = a.distanceTo(c);
       const tilt = Math.atan2(c.y - a.y, c.z - a.z);
-      for (const dy of [0, -0.38]) b.add(rbox(0.13, 0.11, len + 0.1, 0.04), mat(mid.x, mid.y + dy, mid.z, -tilt, 0, 0), M.wood, { color: dy ? 0x5c4332 : 0x6e5039 });
+      for (const dy of [0, -0.38]) b.add(rbox(0.13, 0.11, len + 0.1, 0.04), mat(mid.x, mid.y + dy, mid.z, -tilt, 0, 0), M.wood, { color: dy ? 0x8a6a50 : 0x9c7a5c });
       b.add(rbox(0.16, 0.05, len, 0.025), mat(mid.x, mid.y + 0.08, mid.z, -tilt, 0, 0), M.snow, { color: SNOW, castShadow: false });
     }
   }

@@ -1,9 +1,19 @@
 // Device quality tiers + frame-time monitor with automatic downgrade.
 export interface QualityTier {
-  name: 'high' | 'medium' | 'low';
+  name: 'ultra' | 'high' | 'balanced';
+  label: string;
   pixelRatio: number;
+  /** MSAA samples on the scene pass */
+  msaa: number;
   shadows: boolean;
   shadowMapSize: number;
+  /** PCF soft-shadow blur radius (softer = larger) */
+  shadowRadius: number;
+  anisotropy: number;
+  /** multiplies character LOD switch distances (higher = more detail kept on screen) */
+  lodScale: number;
+  unitShadows: boolean;
+  bloom: boolean;
   snowCount: number;
   pointLights: boolean;
   antialias: boolean;
@@ -14,43 +24,69 @@ export function isMobileDevice(): boolean {
   return window.matchMedia?.('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) < 600;
 }
 
+/** Profiles (Dec 16, after the owner's iPhone ran 40 troops smoothly at the old "high"): favour fidelity.
+ *  High is the default; the PerfMonitor steps Ultra -> High -> Balanced on sustained slow frames, never lower. */
+export const QUALITY_ORDER: QualityTier['name'][] = ['ultra', 'high', 'balanced'];
 export function pickQuality(override?: string | null): QualityTier {
   const mobile = isMobileDevice();
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
   const tiers: Record<QualityTier['name'], QualityTier> = {
-    high: { name: 'high', pixelRatio: Math.min(dpr, mobile ? 1.5 : 2), shadows: true, shadowMapSize: mobile ? 1024 : 2048, snowCount: mobile ? 500 : 1100, pointLights: true, antialias: true },
-    medium: { name: 'medium', pixelRatio: Math.min(dpr, mobile ? 1.25 : 1.5), shadows: true, shadowMapSize: 1024, snowCount: mobile ? 300 : 600, pointLights: false, antialias: !mobile },
-    low: { name: 'low', pixelRatio: 1, shadows: false, shadowMapSize: 512, snowCount: 200, pointLights: false, antialias: false },
+    ultra: { name: 'ultra', label: 'Ultra', pixelRatio: Math.min(dpr, mobile ? 3 : 2.5), msaa: 4, shadows: true, shadowMapSize: 2048, shadowRadius: 6, anisotropy: 16, lodScale: 3, unitShadows: true, bloom: true, snowCount: mobile ? 900 : 1600, pointLights: true, antialias: true },
+    high: { name: 'high', label: 'High', pixelRatio: Math.min(dpr, 2), msaa: 4, shadows: true, shadowMapSize: 2048, shadowRadius: 4, anisotropy: 8, lodScale: 2, unitShadows: true, bloom: true, snowCount: mobile ? 700 : 1100, pointLights: true, antialias: true },
+    balanced: { name: 'balanced', label: 'Balanced', pixelRatio: Math.min(dpr, 1.5), msaa: 4, shadows: true, shadowMapSize: 1024, shadowRadius: 4, anisotropy: 4, lodScale: 1, unitShadows: false, bloom: true, snowCount: mobile ? 350 : 600, pointLights: false, antialias: true },
   };
-  if (override && override in tiers) return tiers[override as QualityTier['name']];
+  const o = override === 'medium' || override === 'low' ? 'balanced' : override;
+  if (o && o in tiers) return tiers[o as QualityTier['name']];
+  try { const saved = localStorage.getItem('er-quality'); if (saved && saved in tiers) return tiers[saved as QualityTier['name']]; } catch { /* private mode */ }
   return tiers.high;
 }
 
 export interface PerfSample { t: number; fps: number; frameMs: number }
 declare global { interface Window { __elfPerf?: { samples: PerfSample[]; tier: string; downgrades: number; avgFps: () => number } } }
 
-/** Rolling frame-time monitor; calls onDowngrade when sustained frame time is too high. */
+/** Frame-time monitor with refresh-rate-aware, hysteresis-protected automatic step-down.
+ *  - 3 s warm-up (shader compiles), then the display interval is measured from the median frame time
+ *    (60 Hz, 120 Hz ProMotion, or 30 Hz in Low Power Mode) and the budget is 1.35x that interval.
+ *  - A second is "slow" when its average exceeds the budget or its p90 exceeds 1.25x the budget.
+ *  - 5 slow seconds (slow +1, good -0.5) step down one tier; 5 s grace after any change; never steps up.
+ *  - Catches thermal throttling late in a match (40-50 fps on a 60 Hz budget counts as slow). */
 export class PerfMonitor {
   private frames: number[] = [];
+  private startT = -1;
   private lastSample = 0;
-  private slowSeconds = 0;
+  private slow = 0;
+  private graceUntil = 0;
+  private warm: number[] = [];
+  intervalMs = 0;
   downgrades = 0;
-  constructor(private tier: string, private onDowngrade: () => void, private enabled = true) {
+  constructor(private tier: string, private onDowngrade: () => void, public enabled = true) {
     window.__elfPerf = { samples: [], tier, downgrades: 0, avgFps: () => { const s = window.__elfPerf!.samples; return s.length ? s.reduce((a, b) => a + b.fps, 0) / s.length : 0; } };
   }
   setTier(t: string) { this.tier = t; if (window.__elfPerf) window.__elfPerf.tier = t; }
+  /** call after a tier change: ignore the recompile hitch */
+  grace(now: number, ms = 5000) { this.graceUntil = now + ms; this.slow = 0; }
   frame(now: number, dtMs: number) {
+    if (this.startT < 0) { this.startT = now; this.graceUntil = now + 3000; }
     this.frames.push(dtMs);
+    if (now - this.startT < 3000) { this.warm.push(dtMs); return; }
+    if (!this.intervalMs && this.warm.length > 20) {
+      const w = [...this.warm].sort((a, b) => a - b); const med = w[Math.floor(w.length / 2)];
+      this.intervalMs = med < 11 ? 1000 / 120 : med < 20 ? 1000 / 60 : 1000 / 30; // snap to the display cadence
+    }
     if (now - this.lastSample < 1000) return;
     this.lastSample = now;
-    const avg = this.frames.reduce((a, b) => a + b, 0) / Math.max(1, this.frames.length);
-    this.frames.length = 0;
+    const f = this.frames; this.frames = [];
+    if (!f.length) return;
+    const avg = f.reduce((a, b) => a + b, 0) / f.length;
+    const p90 = [...f].sort((a, b) => a - b)[Math.floor(f.length * 0.9)];
     const fps = 1000 / Math.max(1, avg);
     const p = window.__elfPerf!;
     p.samples.push({ t: Math.round(now), fps: Math.round(fps * 10) / 10, frameMs: Math.round(avg * 10) / 10 });
-    if (p.samples.length > 120) p.samples.shift();
-    if (!this.enabled) return;
-    if (avg > 40) this.slowSeconds++; else this.slowSeconds = Math.max(0, this.slowSeconds - 1);
-    if (this.slowSeconds >= 4) { this.slowSeconds = 0; this.downgrades++; p.downgrades = this.downgrades; this.onDowngrade(); }
+    if (p.samples.length > 600) p.samples.shift();
+    if (!this.enabled || now < this.graceUntil || !this.intervalMs) return;
+    // 30 Hz (Low Power Mode) is a cap we cannot beat by lowering quality: judge against 60 Hz budget only when not capped
+    const budget = Math.max(this.intervalMs, 1000 / 60) * 1.35;
+    if (avg > budget || p90 > budget * 1.25) this.slow += 1; else this.slow = Math.max(0, this.slow - 0.5);
+    if (this.slow >= 5) { this.slow = 0; this.downgrades++; p.downgrades = this.downgrades; this.graceUntil = now + 5000; this.onDowngrade(); }
   }
 }

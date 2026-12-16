@@ -23,7 +23,7 @@ int main(int argc,char**argv){
     // domain warp so rows meander
     float wx=x+ (fbm(x*0.35f,y*0.35f,3,3)-0.5f)*0.5f, wy=y+(fbm(x*0.35f+9,y*0.35f,4,3)-0.5f)*0.5f;
     // running-bond flagstone cobbles: rows of rounded blocks with jittered widths, slight per-stone rotation
-    const float RH=0.86f, P=1.18f;
+    const float RH=1.12f, P=1.55f;
     int row=(int)floorf(wy/RH); float off=(row&1)?P*0.5f:0;
     float lx=wx-off; int k=(int)floorf(lx/P);
     float b0=(k+(rnd(k,row,1)-0.5f)*0.42f)*P, b1=(k+1+(rnd(k+1,row,1)-0.5f)*0.42f)*P;
@@ -55,8 +55,8 @@ int main(int argc,char**argv){
     float snow=clampf(inMortar*(0.55f+0.4f*snowAmt)*(1-lane*0.5f) + dust + edgeSnow + bank,0,1);
     // ---- colours (linear-ish sRGB values, tone mapped later by the renderer)
     float v=rnd(bx,by,6), t2=rnd(bx,by,7);
-    float base=0.58f+0.10f*v;
-    float r=base*(0.95f+0.04f*t2), g=base*(0.96f+0.02f*t2), b=base*(1.02f+0.03f*(1-t2));
+    float base=0.60f+0.09f*v;
+    float r=base*(0.97f+0.03f*t2), g=base*(0.98f+0.02f*t2), b=base*(1.01f+0.02f*(1-t2));
     if(rnd(bx,by,8)<0.10f){ r*=1.04f; g*=1.0f; b*=0.95f; }       // occasional warm sandstone
     if(rnd(bx,by,9)<0.10f){ r*=0.88f; g*=0.89f; b*=0.93f; }       // occasional dark basalt
     float spk=(fbm(x*14,y*14,21,3)-0.5f)*0.07f; r+=spk; g+=spk; b+=spk;

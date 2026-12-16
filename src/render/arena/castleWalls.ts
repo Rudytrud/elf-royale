@@ -1,4 +1,5 @@
 // Substantial crenellated castle walls for the generated arena: varied wall sections, corner towers with
+import { renderSettings } from '../renderSettings';
 // shingle roofs, gate towers at the river, lantern pillars, garlands with fairy lights and wreaths.
 // Everything sits outside the playfield (inner wall face at |x| = HALF_W + 0.1, |z| = HALF_H + 0.1).
 import * as THREE from 'three';
@@ -19,9 +20,9 @@ export function castleStoneMaterial(): THREE.MeshStandardMaterial {
   const tl = new THREE.TextureLoader();
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, normalScale: new THREE.Vector2(1.2, 1.2) });
   const a = tl.load('/tex/wall_albedo.webp', () => { m.needsUpdate = true; });
-  a.colorSpace = THREE.SRGBColorSpace; a.wrapS = a.wrapT = THREE.RepeatWrapping; a.anisotropy = 8;
+  a.colorSpace = THREE.SRGBColorSpace; a.wrapS = a.wrapT = THREE.RepeatWrapping; a.anisotropy = renderSettings.anisotropy;
   const n = tl.load('/tex/wall_normal.webp', () => { m.needsUpdate = true; });
-  n.wrapS = n.wrapT = THREE.RepeatWrapping; n.anisotropy = 8;
+  n.wrapS = n.wrapT = THREE.RepeatWrapping; n.anisotropy = renderSettings.anisotropy;
   m.map = a; m.normalMap = n;
   castleStone = m;
   return m;

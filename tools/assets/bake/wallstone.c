@@ -24,11 +24,11 @@ int main(){ const int N=512, R=5, K=3; float *ht=malloc(N*N*4); unsigned char *a
   float st=ss(0.02f,0.06f,e);
   float chip=fbm(u*16,v*16,3,16);
   float h=st*(0.6f+0.4f*sqrtf(cl((e-0.02f)/0.18f,0,1))) + (chip-0.5f)*0.25f*st + rh;
-  float base=0.66f+0.12f*rnd(kk,row,4);
+  float base=0.70f+0.10f*rnd(kk,row,4);
   float r=base*1.0f, g=base*0.985f, b=base*1.02f; if(rnd(kk,row,5)<0.2f){ r*=1.04f; b*=0.95f; }
   float sp=(fbm(u*40,v*40,7,40)-.5f)*0.10f; r+=sp; g+=sp; b+=sp;
   float ao=0.7f+0.3f*ss(0.0f,0.12f,e); r*=ao; g*=ao; b*=ao;
-  r=r*st+0.40f*(1-st); g=g*st+0.41f*(1-st); b=b*st+0.46f*(1-st);
+  r=r*st+0.52f*(1-st); g=g*st+0.53f*(1-st); b=b*st+0.58f*(1-st);
   float snow=(1-st)*0.35f*ss(0.45f,0.6f,fbm(u*8,v*8,11,8));   // frost in some joints
   r=r*(1-snow)+0.9f*snow; g=g*(1-snow)+0.93f*snow; b=b*(1-snow)+0.98f*snow;
   int i=py*N+px; ht[i]=h; al[i*3]=cl(r,0,1)*255; al[i*3+1]=cl(g,0,1)*255; al[i*3+2]=cl(b,0,1)*255; }

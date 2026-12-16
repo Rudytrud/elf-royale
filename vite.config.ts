@@ -2,6 +2,6 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 export default defineConfig({
   plugins: [react()],
-  build: { target: 'es2020', chunkSizeWarningLimit: 1500, rollupOptions: { input: { main: 'index.html', lab: 'lab.html' } } },
+  build: { target: 'es2020', chunkSizeWarningLimit: 1500, rollupOptions: { input: { main: 'index.html', lab: 'lab.html', diag: 'diag.html' } } },
   test: { environment: 'node', include: ['tests/unit/**/*.test.ts'] },
 } as any);

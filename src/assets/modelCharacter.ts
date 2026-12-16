@@ -1,3 +1,4 @@
+import { renderSettings } from '../render/renderSettings';
 // Generated-model characters (overhaul pipeline).
 // Each base ships one GLB produced by tools/assets/rig_biped.py:
 //   - "Rig" armature (bones: hips, spine, neck, head, hat1/2, clav/upper_arm/forearm/hand/prop .L/.R, thigh/shin/foot .L/.R)
@@ -76,10 +77,11 @@ function teamRing(radius: number): THREE.Mesh {
 function harmonise(m: THREE.MeshStandardMaterial) {
   m.metalness = Math.min(m.metalness, 0.65);
   m.roughness = Math.max(m.roughness, 0.38);
-  const env = getSharedEnv(); if (env) m.envMap = env;
-  m.envMapIntensity = 0.8;
+  m.envMap = null; // lit by scene.environment like everything else (one coherent IBL)
+  if (!m.metalnessMap) m.roughness = Math.max(m.roughness, 0.45);
   m.side = THREE.DoubleSide; // generated meshes have mixed winding; Blender renders them double-sided too
-  if (m.map) { m.map.anisotropy = 4; m.map.colorSpace = THREE.SRGBColorSpace; }
+  if (m.map) { m.map.anisotropy = renderSettings.anisotropy; m.map.colorSpace = THREE.SRGBColorSpace; }
+  if (m.normalMap) m.normalMap.anisotropy = renderSettings.anisotropy;
 }
 
 export async function buildModelCharacter(config: CharacterConfig, spec: ModelBaseSpec, opts: { lodBias?: number } = {}): Promise<CharacterRig> {
@@ -164,7 +166,7 @@ export async function buildModelCharacter(config: CharacterConfig, spec: ModelBa
     update(dt: number) {
       mixer.update(dt);
       const cam = rig._cam ?? lodCamera;
-      if (cam) { root.getWorldPosition(wp); const d = wp.distanceTo(cam.position) * (opts.lodBias ?? 1); setLod(d > d2 ? 2 : d > d1 ? 1 : 0); }
+      if (cam) { root.getWorldPosition(wp); const d = wp.distanceTo(cam.position) * (opts.lodBias ?? 1) / renderSettings.lodScale; setLod(d > d2 ? 2 : d > d1 ? 1 : 0); }
     },
     setCamera(c: THREE.Camera) { rig._cam = c; },
     setTeamTint(team: 0 | 1 | null) { ring.visible = team !== null; if (team !== null) (ring.material as THREE.MeshBasicMaterial).color.set(team === 0 ? '#3b8cff' : '#ff3b3b'); },

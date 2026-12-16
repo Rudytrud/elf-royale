@@ -17,7 +17,7 @@ function skyEnvScene(): THREE.Scene {
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `varying vec3 vP; uniform vec3 top, mid, bot, sun;
       void main(){ float y=vP.y; vec3 c = y>0. ? mix(mid, top, smoothstep(0.,0.6,y)) : mix(mid, bot, smoothstep(0.,0.35,-y));
-        float s = max(dot(normalize(vP), sun), 0.); c += vec3(1.,.85,.6)*pow(s, 64.)*6. + vec3(1.,.8,.6)*pow(s,6.)*.35;
+        float s = max(dot(normalize(vP), sun), 0.); c += vec3(1.,.85,.6)*pow(s, 64.)*2. + vec3(1.,.8,.6)*pow(s,6.)*.35;
         gl_FragColor = vec4(c,1.); }`,
   });
   s.add(new THREE.Mesh(g, m));

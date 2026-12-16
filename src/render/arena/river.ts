@@ -19,8 +19,8 @@ export function buildRiver(parent: THREE.Object3D, b: StaticBatcher, M: Mats) {
   const uniforms = {
     uTime: { value: 0 },
     uDeep: { value: new THREE.Color(0x0e3466) },
-    uWater: { value: new THREE.Color(0x1d68ad) },
-    uIce: { value: new THREE.Color(0x5d9fd4) },
+    uWater: { value: new THREE.Color(0x2484c6) },
+    uIce: { value: new THREE.Color(0x72c2ea) },
     uFrost: { value: new THREE.Color(0xe9f4fb) },
   };
   // Frozen river: cracked ice plates over dark water, a slow open channel down the middle, frosted banks.
@@ -53,9 +53,13 @@ export function buildRiver(parent: THREE.Object3D, b: StaticBatcher, M: Mats) {
           float chW = 0.07 + 0.05 * fbm(vec2(p.x * 0.4, 5.1));
           float open = smoothstep(chW, chW * 0.45, abs(vUv.y - ch)) * smoothstep(0.35, 0.55, fbm(vec2(p.x * 0.3, 9.0)) + 0.15);
           // ice plates
-          vec2 v = vor(p * vec2(1.25, 1.6) + vec2(2.0, 0.0));
-          float crack = smoothstep(0.05, 0.0, v.x);
-          float plate = 0.85 + v.y * 0.15;
+          // two plate scales, domain-warped, and cracks that fade in and out so the pattern never repeats
+          vec2 wp = p + vec2(fbm(p * 0.6) - 0.5, fbm(p * 0.6 + 7.3) - 0.5) * 1.4;
+          vec2 v = vor(wp * vec2(1.05, 1.5) + vec2(2.0, 0.0));
+          vec2 v2 = vor(wp * vec2(2.6, 3.2) + vec2(9.0, 4.0));
+          float show = smoothstep(0.35, 0.65, fbm(p * 0.45 + v.y * 3.0));
+          float crack = smoothstep(0.045, 0.0, v.x) * (0.35 + 0.65 * show) + smoothstep(0.03, 0.0, v2.x) * 0.35 * (1.0 - show);
+          float plate = 0.9 + v.y * 0.1 + (fbm(p * 2.0) - 0.5) * 0.12;
           vec3 ice = mix(uIce * 0.82, uIce, fbm(p * 1.3)) * plate;
           ice = mix(ice, uDeep * 1.4, crack * 0.55);                        // cracks show the dark water below
           float bub = smoothstep(0.72, 0.8, fbm(p * 3.5 + 4.0)) * 0.18; ice += bub;  // trapped air

@@ -1,6 +1,7 @@
 // North Pole Kingdom arena: assembles floor, river, bridges, walls, towers, set dressing,
 // lighting, glow decals, snowfall and the adaptive camera frame.
 import * as THREE from 'three';
+import { renderSettings } from '../renderSettings';
 import { ARENA, TOWERS } from '../../sim/config';
 import type { Team } from '../../sim/types';
 import { StaticBatcher, rbox, sphere, cyl, mat } from '../batcher';
@@ -21,9 +22,37 @@ export interface ArenaOptions { quality: QualityTier; /** overhaul: generated-mo
 /** Raised terrace the arena sits on (world units). */
 export const PLATEAU = { x: 15.8, z: 21.5, drop: 3.0 };
 
+export type LightingPreset = 'evening' | 'neutral' | 'balanced';
+interface LightRig { bg: number; fog: number; sky: number; ground: number; hemi: number; key: number; keyI: number; keyPos: [number, number, number]; rim: number; rimI: number }
+export const LIGHTING: Record<LightingPreset, LightRig> = {
+  // previous pass: dusk with low ambient (critics: crushed stone/foliage, harsh contrast)
+  evening: { bg: 0x1f2c4f, fog: 0x2a3a62, sky: 0xa2bbe6, ground: 0x414a60, hemi: 0.72, key: 0xffcfa0, keyI: 1.8, keyPos: [-15, 19, 10], rim: 0x8fb0ff, rimI: 0.8 },
+  // neutral white studio light for asset inspection
+  neutral: { bg: 0x8a96aa, fog: 0x8a96aa, sky: 0xffffff, ground: 0x8a8a8a, hemi: 1.1, key: 0xffffff, keyI: 2.2, keyPos: [-15, 22, 10], rim: 0xffffff, rimI: 0 },
+  // bright festive Christmas evening: soft winter ambient carries the shadows, balanced warm key, gentle cool rim
+  balanced: { bg: 0x2b3d68, fog: 0x31466f, sky: 0xc2cfea, ground: 0x625a62, hemi: 0.7, key: 0xffd7aa, keyI: 2.0, keyPos: [-14, 22, 11], rim: 0xa0bbff, rimI: 0.6 },
+};
+export function lightingPresetFromUrl(): LightingPreset {
+  try { const q = new URLSearchParams(location.search).get('light'); if (q === 'evening' || q === 'neutral' || q === 'balanced') return q; } catch { /* ssr */ }
+  return 'balanced';
+}
+
 export class ArenaScene {
   scene = new THREE.Scene();
   camera: THREE.PerspectiveCamera;
+  hemi!: THREE.HemisphereLight;
+  rim!: THREE.DirectionalLight;
+  /** One lighting system for the whole battlefield; presets exist for controlled comparisons (lab ?light=). */
+  setLighting(name: LightingPreset) {
+    const L = LIGHTING[name], s = this.scene;
+    (s.background as THREE.Color | null) instanceof THREE.Color ? (s.background as THREE.Color).set(L.bg) : (s.background = new THREE.Color(L.bg));
+    (s.fog as THREE.Fog).color.set(L.fog);
+    this.hemi.color.set(L.sky); this.hemi.groundColor.set(L.ground); this.hemi.intensity = L.hemi;
+    this.key.color.set(L.key); this.key.intensity = L.keyI; this.key.position.set(...L.keyPos);
+    this.rim.color.set(L.rim); this.rim.intensity = L.rimI;
+    this.lighting = name;
+  }
+  lighting: LightingPreset = 'balanced';
   private pineJob: Promise<void> = Promise.resolve();
   towers = new Map<string, TowerView>(); // key `${team}${slot}`
   key: THREE.DirectionalLight;
@@ -40,7 +69,8 @@ export class ArenaScene {
   /** resolves when generated models are placed (immediately for the procedural arena) */
   ready: Promise<void> = Promise.resolve();
   /** image-based ambient for PBR models (needs the renderer, so it is applied by the controller) */
-  useEnvironment(renderer: THREE.WebGLRenderer) { skyEnvMap(renderer); }
+  /** one image-based light for every material in the battlefield (legacy and generated alike) */
+  useEnvironment(renderer: THREE.WebGLRenderer) { const env = skyEnvMap(renderer); if (this.opts.generated && env) { this.scene.environment = env; this.scene.environmentIntensity = 0.55; } }
 
   constructor(private opts: ArenaOptions) {
     this.M = materials();
@@ -62,21 +92,16 @@ export class ArenaScene {
     sc.left = -14; sc.right = 14; sc.top = 19.5; sc.bottom = -19.5; sc.near = 8; sc.far = 70;
     key.shadow.bias = -0.0006;
     key.shadow.normalBias = 0.03;
-    key.shadow.radius = 3;
+    key.shadow.radius = opts.quality.shadowRadius * opts.quality.shadowMapSize / 2048; // world-constant penumbra
+    key.shadow.intensity = 0.75; // cool, soft shadows (ambient fills them)
     s.add(key, key.target);
     this.key = key;
     const rim = new THREE.DirectionalLight(0xb8d4ff, 0.5);
     rim.position.set(12, 14, -20);
     s.add(rim);
 
-    if (opts.generated) {
-      // Christmas evening: cool dusk ambient, low warm key (soft shadows), cool rim; lanterns/windows carry the warmth
-      s.background = new THREE.Color(0x1f2c4f);
-      (s.fog as THREE.Fog).color.set(0x2a3a62);
-      hemi.color.set(0xa2bbe6); hemi.groundColor.set(0x414a60); hemi.intensity = 0.72;
-      key.color.set(0xffcfa0); key.intensity = 1.8; key.position.set(-15, 19, 10);
-      rim.color.set(0x8fb0ff); rim.intensity = 0.8;
-    }
+    this.hemi = hemi; this.rim = rim;
+    if (opts.generated) this.setLighting(lightingPresetFromUrl());
     this.build();
     if (opts.generated) this.ready = Promise.all([dressTowers(this.towers), dressArena(this.scene), this.pineJob]).then(() => undefined);
   }
@@ -94,10 +119,10 @@ export class ArenaScene {
     if (this.opts.generated) {
       // baked cobblestone (tools/assets/bake/floor.c): unique over the whole arena, snow in the joints and along the walls
       const tl = new THREE.TextureLoader();
-      const lo = this.opts.quality.name === 'low';
+      const lo = this.opts.quality.name === 'balanced' && this.opts.quality.pixelRatio < 1.5;
       const albedo = tl.load(`/tex/floor_albedo${lo ? '_lo' : ''}.webp`, (t) => { floorMat.map = t; floorMat.needsUpdate = true; });
-      albedo.colorSpace = THREE.SRGBColorSpace; albedo.anisotropy = 8;
-      if (!lo) { const n = tl.load('/tex/floor_normal.webp', (t) => { floorMat.normalMap = t; floorMat.needsUpdate = true; }); n.anisotropy = 8; }
+      albedo.colorSpace = THREE.SRGBColorSpace; albedo.anisotropy = renderSettings.anisotropy;
+      if (!lo) { const n = tl.load('/tex/floor_normal.webp', (t) => { floorMat.normalMap = t; floorMat.needsUpdate = true; }); n.anisotropy = renderSettings.anisotropy; }
       floorMat.normalScale.set(0.9, 0.9);
       floorMat.roughness = 0.82;
     }
@@ -369,9 +394,9 @@ export class ArenaScene {
       fragmentShader: `uniform sampler2D uMap; varying vec3 vC; void main(){ vec4 t = texture2D(uMap, gl_PointCoord); gl_FragColor = vec4(vC * t.rgb * t.a * 1.05, 1.0); }`,
     });
     const pools = glows.filter((g) => g.pool);
-    const pm = new THREE.MeshBasicMaterial({ map: glowTexture('rgba(255,170,70,1)', 'rgba(255,120,30,0)'), transparent: true, opacity: this.opts.generated ? 0.85 : 0.5, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    const pm = new THREE.MeshBasicMaterial({ map: glowTexture('rgba(255,170,70,1)', 'rgba(255,120,30,0)'), transparent: true, opacity: this.opts.generated ? 0.25 : 0.5, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: !!this.opts.generated });
     const pinst = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), pm, pools.length);
-    pools.forEach((g, i) => pinst.setMatrixAt(i, mat(g.pos.x, 0.04 + (Math.abs(g.pos.z) < 2.3 && Math.abs(Math.abs(g.pos.x) - 5.5) < 2 ? 0.22 : 0), g.pos.z, 0, 0, 0, g.pool! * (this.opts.generated ? 2.0 : 1.4), 1, g.pool! * (this.opts.generated ? 2.0 : 1.4))));
+    pools.forEach((g, i) => pinst.setMatrixAt(i, mat(g.pos.x, 0.04 + (Math.abs(g.pos.z) < 2.3 && Math.abs(Math.abs(g.pos.x) - 5.5) < 2 ? 0.22 : 0), g.pos.z, 0, 0, 0, g.pool! * (this.opts.generated ? 1.45 : 1.4), 1, g.pool! * (this.opts.generated ? 1.45 : 1.4))));
     pinst.renderOrder = 2;
     this.scene.add(pinst);
     const pts = new THREE.Points(geo, this.glowMat);

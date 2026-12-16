@@ -122,12 +122,12 @@ export class BattleRenderer {
       buildRig(cfg).then((rig) => {
         if (!this.group.parent) { rig.dispose(); return; }
         const holder = new THREE.Group();
-        holder.scale.setScalar(tv.kind === 'castle' ? 2.0 : 1.75);
+        holder.scale.setScalar(tv.kind === 'castle' ? 2.5 : 2.0);
         holder.rotation.y = team === 0 ? Math.PI * 0.0 : 0;
         holder.add(rig.root);
         rig.setTeamTint(null);
         rig.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = false; });
-        holder.position.y = 0.3;
+        holder.position.y = tv.kind === 'castle' ? 0.75 : 0.45; // stand on the battlements, above the merlons
         tv.figureAnchor.clear();
         tv.figureAnchor.add(holder);
         holder.updateMatrixWorld(true);

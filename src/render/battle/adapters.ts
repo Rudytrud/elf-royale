@@ -1,3 +1,4 @@
+import { renderSitePortrait } from '../../ui/data/portraitRenderer';
 import { buildModelCharacter, hasModelBase, registerModelBase } from '../../assets/modelCharacter';
 import { MODEL_SPECS } from '../../assets/modelSpecs';
 // Adapter for the character factory (src/assets/characterFactory.ts, built by another agent).
@@ -82,6 +83,9 @@ export function getPortrait(config: CharacterConfig, size = 192): Promise<string
   const key = config.id + '@' + size;
   if (!portraitCache.has(key)) {
     portraitCache.set(key, (async () => {
+      if (hasModelBase(config.look.base)) {
+        try { const u = await renderSitePortrait(config, size); if (u) return u; } catch (e) { console.warn('[battle] model portrait failed', e); }
+      }
       const f = await loadFactory();
       if (f?.renderPortrait) {
         try {

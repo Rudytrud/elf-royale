@@ -8,13 +8,16 @@ const SHIELD = { file: 'chars2/props/elf_shield.glb', socket: 'prop.L' as const,
 const BOW = { file: 'chars2/props/candy_bow.glb', socket: 'prop.L' as const, pos: [0, 0.02, 0.02] as [number, number, number], rot: [1.57, 0, 0] as [number, number, number], scale: 1.0 };
 const STAFF = { file: 'chars2/props/snowflake_staff.glb', socket: 'prop.R' as const, pos: [0, 0.05, 0] as [number, number, number], rot: [0, 0, 0] as [number, number, number], scale: 0.78 };
 const SNOWBALL = { file: 'chars2/props/snowball.glb', socket: 'prop.R' as const, pos: [0, 0.03, 0.02] as [number, number, number], rot: [0, 0, 0] as [number, number, number], scale: 1 };
+const LANCE = { file: 'chars2/props/candy_lance.glb', socket: 'prop.R' as const, pos: [0, 0.0, 0] as [number, number, number], rot: [0, 0, 0] as [number, number, number], scale: 0.85 };
+const DAGGER_R = { ...SWORD, scale: 0.38 };
+const DAGGER_L = { ...SWORD, socket: 'prop.L' as const, scale: 0.38 };
 void SNOWBALL;
 
 export const MODEL_SPECS: Record<string, ModelBaseSpec> = {
   elf: {
     file: 'chars2/elf.glb', heightTiles: 0.92, ringRadius: 0.45,
     outfitHue: 0.33, outfitHueWidth: 0.08,
-    props: { sword_shield: [SWORD, SHIELD], candy_sword: [SWORD], sabre_shield: [SWORD, SHIELD] },
+    props: { sword_shield: [SWORD, SHIELD], candy_sword: [SWORD], sabre_shield: [SWORD, SHIELD], candy_bow: [BOW] },
     defaultProps: ['sword_shield'],
     lodDist: [14, 26],
   },
@@ -28,10 +31,26 @@ export const MODEL_SPECS: Record<string, ModelBaseSpec> = {
     props: { fists: [] }, defaultProps: ['fists'],
     lodDist: [14, 26],
   },
+  nutcracker: {
+    file: 'chars2/nutcracker.glb', heightTiles: 1.08, ringRadius: 0.48,
+    outfitHue: 0.99, outfitHueWidth: 0.05,
+    props: { sabre_shield: [SWORD, { ...SHIELD, scale: 0.36 }], sword_shield: [SWORD, SHIELD] }, defaultProps: ['sabre_shield'],
+    lodDist: [14, 26],
+  },
+  grump: {
+    file: 'chars2/grump.glb', heightTiles: 1.0, ringRadius: 0.5,
+    props: { twin_daggers: [DAGGER_R, DAGGER_L] }, defaultProps: ['twin_daggers'],
+    lodDist: [14, 26],
+  },
+  reindeer_rider: {
+    file: 'chars2/reindeer.glb', heightTiles: 1.12, ringRadius: 0.6,
+    props: { lance: [LANCE] }, defaultProps: ['lance'],
+    lodDist: [14, 26],
+  },
   santa: {
     file: 'chars2/santa.glb', heightTiles: 1.05, ringRadius: 0.5,
     outfitHue: 0.99, outfitHueWidth: 0.05,
-    props: { snowflake_staff: [STAFF] }, defaultProps: ['snowflake_staff'],
+    props: { snowflake_staff: [STAFF], candy_sword: [SWORD] }, defaultProps: ['snowflake_staff'],
     lodDist: [14, 26],
   },
 };

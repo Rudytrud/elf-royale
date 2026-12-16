@@ -94,9 +94,10 @@ for s, sh, el, hd, th, kn, an, to in (("L", shL, elbL, hL, thL, knL, ankL, toeL)
     hd_tip = hd + (hd - el).normalized() * 0.05 * H
     bone(f"hand.{s}", hd, hd_tip, f"forearm.{s}", True)
     bone(f"prop.{s}", hd, hd + Vector((0, 0, 0.06 * H)), f"hand.{s}", deform=False)
-    bone(f"thigh.{s}", th, kn, "hips")
-    bone(f"shin.{s}", kn, an, f"thigh.{s}", True)
-    bone(f"foot.{s}", an, to, f"shin.{s}", True)
+    if not P.get("legless"):  # snowman: no legs, the base is part of the hips
+        bone(f"thigh.{s}", th, kn, "hips")
+        bone(f"shin.{s}", kn, an, f"thigh.{s}", True)
+        bone(f"foot.{s}", an, to, f"shin.{s}", True)
 bpy.ops.object.mode_set(mode='OBJECT')
 
 # ---------- skin weights: diffusion ("bone heat") on a voxel proxy, transferred to body ----------
@@ -175,13 +176,17 @@ for i, target in enumerate(LODS):
     if i == 0:
         o = body
     else:
-        o = body.copy(); o.data = body.data.copy(); o.name = f"LOD{i}"; o.data.name = f"LOD{i}"
+        prev = lod_objs[-1]
+        o = prev.copy(); o.data = prev.data.copy(); o.name = f"LOD{i}"; o.data.name = f"LOD{i}"
         bpy.context.scene.collection.objects.link(o); o.parent = rig
         lod_objs.append(o)
-    r = min(1.0, target / max(tri_count(o), 1))
-    if r < 0.999:
+    for _pass in range(4):  # collapse stalls on seam-heavy generated meshes: weld + repeat until near target
+        r = min(1.0, target / max(tri_count(o), 1))
+        if r >= 0.97: break
         bpy.ops.object.select_all(action='DESELECT'); bpy.context.view_layer.objects.active = o; o.select_set(True)
-        d = o.modifiers.new("dec", 'DECIMATE'); d.ratio = r
+        if _pass > 0:
+            bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=0.0015); bpy.ops.object.mode_set(mode='OBJECT')
+        d = o.modifiers.new("dec", 'DECIMATE'); d.ratio = r; d.use_collapse_triangulate = True
         bpy.ops.object.modifier_move_to_index(modifier="dec", index=0)
         bpy.ops.object.modifier_apply(modifier="dec")
     print(f"[rig] LOD{i}: {tri_count(o)} tris")
@@ -249,6 +254,7 @@ def idle():
 def walk(name="walk", L_s=0.6, stride=28, bounce=0.02, lean=6):
     L_s *= STY.get("tempo", 1.0); stride *= STY.get("stride", 1.0); lean *= STY.get("lean", 1.0)
     march = STY.get("march", 0.0)
+    if P.get("legless"): bounce *= 3.0; lean *= 0.5   # hop/slide instead of steps
     new_action(name); L = int(L_s * FPS)
     for f in range(0, L + 1, 2):
         t = f / L * 2 * math.pi

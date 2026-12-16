@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 import type { CharacterConfig } from '../../game/characterConfig';
 import { loadFactory } from './factory';
+import { buildModelCharacter } from '../../assets/modelCharacter';
+import { MODEL_SPECS } from '../../assets/modelSpecs';
 
 export const PORTRAIT_ASPECT = 4 / 5; // card window (w/h)
 export const HEADROOM = 0; // bust renders sit fully inside the card (8–10% headroom inside the frame)
@@ -43,7 +45,10 @@ export async function renderSitePortrait(c: CharacterConfig, width = 256): Promi
   const P = await rig();
   const win = { w: width, h: Math.round(width / PORTRAIT_ASPECT) };
   const imgH = win.h; // no breakout: the whole bust (with headroom) sits inside the card
-  const r = await f.buildCharacter(c);
+  // overhaul: characters with generated models are portrayed from those models (same look as in battle)
+  const mb = MODEL_SPECS[c.look.base];
+  const r = mb ? await buildModelCharacter(c, mb) : await f.buildCharacter(c);
+  if (mb) { r.setTeamTint?.(null); P.cam.position.set(0, 0.5, 2.5); (r as unknown as { setCamera(c: THREE.Camera): void }).setCamera(P.cam); }
   try { r.play?.('idle'); r.update?.(0.6); } catch { /* ignore */ }
   P.scene.add(r.root);
   r.root.rotation.y = 0.38; r.root.updateMatrixWorld(true);

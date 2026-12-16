@@ -6,6 +6,10 @@ src, out = sys.argv[-2:]
 bpy.ops.wm.open_mainfile(filepath=src)
 sc = bpy.context.scene
 rig = bpy.data.objects['Rig']
+if rig.animation_data:
+    for t in rig.animation_data.nla_tracks: t.mute = True
+    rig.animation_data.action = None
+for pb in rig.pose.bones: pb.rotation_quaternion = (1, 0, 0, 0); pb.location = (0, 0, 0)
 for o in sc.objects:
     if o.type == 'MESH' and o.name not in ('LOD0',): o.hide_render = True
 lod0 = bpy.data.objects.get('LOD0')

@@ -26,7 +26,7 @@ addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); ca
 
 const cfg = (id: string, color?: string, weapon = 'default'): CharacterConfig => ({
   schema: 1, id, name: id, combatClass: 'knight' as any,
-  look: { base: base as any, outfit: 'default', outfitColor: color ?? '', armor: 'none', weapon, accessory: 'none' },
+  look: { base: base as any, outfit: 'default', outfitColor: color ?? '', armor: 'none', weapon: weapon === 'default' ? 'sword_shield' : weapon, accessory: 'none' },
 });
 
 type Unit = { rig: Awaited<ReturnType<typeof buildModelCharacter>>; team: 0 | 1; hp: number; state: string; t: number; target?: Unit; speed: number; cd: number; dead: number };
@@ -38,11 +38,12 @@ async function setup() {
   if (mode === 'showcase') {
     const rig = await buildModelCharacter(cfg('hero', qs.get('color') ?? ''), spec);
     rig.play((qs.get('anim') as any) ?? 'idle', { loop: true });
+    if (qs.get('bind')) { rig.mixer?.stopAllAction(); rig.root.traverse((o) => { const sm = o as THREE.SkinnedMesh; if (sm.isSkinnedMesh) sm.skeleton.pose(); }); (rig as any).update = () => {}; }
     scene.add(rig.root); (rig as any).setCamera(camera);
     units.push({ rig, team: 0, hp: 1, state: 'show', t: 0, speed: 0, cd: 0, dead: 0 });
     const a = Number(qs.get('angle') ?? 25) * Math.PI / 180; const dist = Number(qs.get('dist') ?? 4.2);
     const h = spec.heightTiles;
-    camera.position.set(Math.sin(a) * dist, h * 0.62, Math.cos(a) * dist); camera.lookAt(0, h * 0.5, 0);
+    const ly = Number(qs.get('lookY') ?? 0.5); camera.position.set(Math.sin(a) * dist, h * Math.max(0.62, ly + 0.05), Math.cos(a) * dist); camera.lookAt(0, h * ly, 0);
     light.key.target.position.set(0, 0, 0);
   } else if (mode === 'anims') {
     const acts = ['idle', 'run', 'attack', 'hit', 'death', 'cheer'];

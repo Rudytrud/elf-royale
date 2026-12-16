@@ -20,7 +20,7 @@ export interface ModelBaseSpec {
   ringRadius: number;
   /** dominant outfit hue of the texture (0..1) that outfitColor recolours; omit to disable recolouring */
   outfitHue?: number; outfitHueWidth?: number;
-  props: Record<string, PropSpec>;                 // weapon/armor/accessory id → prop
+  props: Record<string, PropSpec | PropSpec[]>;     // weapon/armor/accessory id → prop(s)
   defaultProps: string[];
   clipMap?: Partial<Record<RigAction, string>>;
   /** distance thresholds (world units) for LOD1/LOD2 */
@@ -73,7 +73,7 @@ function harmonise(m: THREE.MeshStandardMaterial) {
   m.metalness = Math.min(m.metalness, 0.65);
   m.roughness = Math.max(m.roughness, 0.38);
   m.envMapIntensity = 0.9;
-  m.side = THREE.FrontSide;
+  m.side = THREE.DoubleSide; // generated meshes have mixed winding; Blender renders them double-sided too
   if (m.map) { m.map.anisotropy = 4; m.map.colorSpace = THREE.SRGBColorSpace; }
 }
 
@@ -105,8 +105,8 @@ export async function buildModelCharacter(config: CharacterConfig, spec: ModelBa
   const looks = [config.look.weapon, config.look.armor, config.look.accessory].filter((x) => x && x !== 'none');
   const propIds = looks.filter((id) => spec.props[id]).length ? looks.filter((id) => spec.props[id]) : spec.defaultProps;
   let muzzle: THREE.Object3D | undefined;
-  for (const id of propIds) {
-    const ps = spec.props[id]; if (!ps) continue;
+  const propList = propIds.flatMap((id) => { const v = spec.props[id]; return v ? (Array.isArray(v) ? v : [v]).map((ps) => ({ id, ps })) : []; });
+  for (const { id, ps } of propList) {
     const sock = boneOf(ps.socket); if (!sock) continue;
     const pg = await loadGLB(ps.file);
     const p = pg.scene.clone(true);

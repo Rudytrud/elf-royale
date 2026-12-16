@@ -12,6 +12,11 @@ bpy.ops.wm.open_mainfile(filepath=src)
 body = bpy.data.objects[P.get("mesh", "RoyalElf")]
 bpy.context.view_layer.objects.active = body
 mw = body.matrix_world
+# consistent outward winding (generated meshes mix orientations; three.js culls back faces)
+bpy.ops.object.select_all(action='DESELECT'); body.select_set(True); bpy.context.view_layer.objects.active = body
+bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+bpy.ops.mesh.normals_make_consistent(inside=False)
+bpy.ops.object.mode_set(mode='OBJECT')
 V = np.array([tuple(mw @ v.co) for v in body.data.vertices])
 H = V[:, 2].max()
 
@@ -28,8 +33,9 @@ center = V[(np.abs(V[:, 0]) < 0.015 * H) & (V[:, 2] > 0.06 * H) & (V[:, 2] < 0.6
 crotch_z = center[:, 2].min() if len(center) else 0.3 * H
 crotch_z = float(np.clip(crotch_z, 0.15 * H, 0.45 * H))
 
-# hands: extreme |x| vertices between crotch and 0.75H
-mid = V[(V[:, 2] > crotch_z * 0.6) & (V[:, 2] < 0.7 * H)]
+# hands: extreme |x| vertices between crotch and just below the shoulders (excludes hats/pompoms/ears)
+_sz = P.get("shoulder_z", 0.55); _sz = _sz * H if _sz < 2 else _sz
+mid = V[(V[:, 2] > crotch_z * 0.6) & (V[:, 2] < _sz - 0.06 * H) & (np.abs(V[:, 1]) < 0.2 * H)]
 def hand(sign):
     s = mid[mid[:, 0] * sign > 0]
     ext = (s[:, 0] * sign).max()
@@ -52,7 +58,7 @@ head_top = H * P.get("head_top", 0.82)
 hips = Vector((0, 0, crotch_z + 0.03 * H))
 chest = Vector((0, 0, (hips.z + shoulder_z) / 2))
 neck = Vector((0, 0, neck_z))
-sh_x = torso_hw * P.get("shoulder_width", 1.1)
+sh_x = P["shoulder_x"] * H if "shoulder_x" in P else torso_hw * P.get("shoulder_width", 1.1)
 shL = Vector((sh_x, 0, shoulder_z - 0.02 * H)); shR = Vector((-sh_x, 0, shoulder_z - 0.02 * H))
 hL = Vector(handL); hR = Vector(handR)
 elbL = shL.lerp(hL, 0.5) + Vector((0, 0.02 * H, 0)); elbR = shR.lerp(hR, 0.5) + Vector((0, 0.02 * H, 0))
@@ -131,6 +137,19 @@ W /= np.maximum(W.sum(1, keepdims=True), 1e-9)
 tree = cKDTree(PV); dd, ii = tree.query(V, k=4)
 iw = 1.0 / np.maximum(dd, 1e-6); iw /= iw.sum(1, keepdims=True)
 BW = (W[ii] * iw[:, :, None]).sum(1)
+# per-bone spatial masks (e.g. hat bones may only move the floppy hat, never the forehead/hair)
+for bname, m in P.get("bone_masks", {}).items():
+    j = next((k for k, b in enumerate(deform) if b.name == bname), None)
+    if j is None: continue
+    ok = np.ones(len(V), bool)
+    if "zmin" in m: ok &= V[:, 2] >= m["zmin"] * H
+    if "xmin" in m: ok &= V[:, 0] * np.sign(m["xmin"]) >= abs(m["xmin"]) * H
+    if "ymax" in m: ok &= V[:, 1] <= m["ymax"] * H
+    moved = BW[:, j] * (~ok)
+    BW[:, j] *= ok
+    # give the removed influence back to the parent region bone (head by default)
+    pj = next((k for k, b in enumerate(deform) if b.name == m.get("to", "head")), None)
+    if pj is not None: BW[:, pj] += moved
 idx = np.argsort(-BW, 1)[:, 4:]; np.put_along_axis(BW, idx, 0, 1)
 BW /= np.maximum(BW.sum(1, keepdims=True), 1e-9)
 bpy.data.objects.remove(proxy, do_unlink=True)

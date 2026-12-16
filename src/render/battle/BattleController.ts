@@ -1,7 +1,7 @@
 // Owns the WebGL renderer, the arena, the battle renderer, the deterministic sim and the AI.
 // Fixed 20 Hz simulation via an accumulator, decoupled from the render frame rate.
 import * as THREE from 'three';
-import { createMatch, applyCommand, step, canDeploy, deployZones, isValidDeployPos, cardFromRoster, DT } from '../../sim/sim';
+import { debugSpawnCard, createMatch, applyCommand, step, canDeploy, deployZones, isValidDeployPos, cardFromRoster, DT } from '../../sim/sim';
 import { createAI, type AIController, type AILevel } from '../../ai/ai';
 import type { SimState, Team, Command, CommandResult, Vec2 } from '../../sim/types';
 import { MATCH } from '../../sim/config';
@@ -91,6 +91,8 @@ export class BattleController {
     this.view = new BattleRenderer(this.arena, overlay, (id) => this.configs.get(id), (n: SfxName, v?: number) => audio.play(n, v));
     this.view.unitShadows = this.quality.name === 'high';
     this.state = createMatch({ seed: opts.seed, decks: [opts.deck.map(cardFromRoster), opts.aiDeck.map(cardFromRoster)], shuffle: true });
+    const crowd = typeof location !== 'undefined' ? Number(new URLSearchParams(location.search).get('crowd') || 0) : 0;
+    if (crowd > 0) this.spawnCrowd(Math.min(120, crowd));
     this.ais = [opts.demo ? createAI('hard', 0, { seed: opts.seed + 1 }) : null, createAI(opts.demo ? 'hard' : opts.aiLevel, 1, { seed: opts.seed + 2 })];
     this.buildComposer();
     this.perf = new PerfMonitor(this.quality.name, () => this.downgrade(), !opts.quality);
@@ -161,6 +163,23 @@ export class BattleController {
       this.frame(dtMs / 1000);
     };
     this.raf = requestAnimationFrame(loop);
+  }
+
+  /** Stress / camera-test scene: N units placed deterministically at bridges, towers and lanes (dev only, ?crowd=N). */
+  private spawnCrowd(n: number) {
+    const s = this.state;
+    const spots: [number, number][] = [[3.5, 14], [14.5, 14], [3.5, 18.5], [14.5, 18.5], [3.5, 8], [14.5, 8], [3.5, 24], [14.5, 24], [6, 11], [12, 11], [6, 21], [12, 21], [9, 6], [9, 26], [2.5, 12], [15.5, 20]];
+    let placed = 0;
+    for (let i = 0; placed < n && i < n * 4; i++) {
+      const team = (i % 2) as 0 | 1;
+      const deck = team === 0 ? this.opts.deck : this.opts.aiDeck;
+      const card = cardFromRoster(deck[Math.floor(i / 2) % deck.length]);
+      const [x, y] = spots[Math.floor(i / 2) % spots.length];
+      const ring = Math.floor(i / spots.length / 2);
+      const jx = ((i * 37) % 7 - 3) * 0.35 * (1 + ring * 0.5), jy = ((i * 53) % 5 - 2) * 0.35;
+      const yy = team === 0 ? Math.min(y, 14.4) - (y > 16 ? 0 : 0) : Math.max(y, 17.6);
+      placed += debugSpawnCard(s, team, card, { x: Math.max(0.8, Math.min(17.2, x + jx)), y: Math.max(1, Math.min(31, (team === 0 ? yy : yy) + jy)) }).length;
+    }
   }
 
   private freezeTick() { return this.opts.freezeAt != null ? Math.round(this.opts.freezeAt * MATCH.tickRate) : Infinity; }

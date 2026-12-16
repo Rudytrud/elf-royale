@@ -81,6 +81,16 @@ export class ArenaScene {
     const lanes = ARENA.bridges.map((br) => ({ x0: br.x - 1.0, x1: br.x + 1.0, y0: 7.6, y1: H - 7.6 }));
     const ft = floorTextures({ cols: W, rows: H, px: 48, lanes, riverY0: ARENA.riverY0 - 0.45, riverY1: ARENA.riverY1 + 0.45 });
     const floorMat = new THREE.MeshStandardMaterial({ map: ft.map, normalMap: ft.normalMap, normalScale: new THREE.Vector2(1.0, 1.0), roughness: 0.85 });
+    if (this.opts.generated) {
+      // baked cobblestone (tools/assets/bake/floor.c): unique over the whole arena, snow in the joints and along the walls
+      const tl = new THREE.TextureLoader();
+      const lo = this.opts.quality.name === 'low';
+      const albedo = tl.load(`/tex/floor_albedo${lo ? '_lo' : ''}.webp`, (t) => { floorMat.map = t; floorMat.needsUpdate = true; });
+      albedo.colorSpace = THREE.SRGBColorSpace; albedo.anisotropy = 8;
+      if (!lo) { const n = tl.load('/tex/floor_normal.webp', (t) => { floorMat.normalMap = t; floorMat.needsUpdate = true; }); n.anisotropy = 8; }
+      floorMat.normalScale.set(0.9, 0.9);
+      floorMat.roughness = 0.82;
+    }
     for (const [y0, y1] of [[0, ARENA.riverY0 - 0.45], [ARENA.riverY1 + 0.45, H]] as const) {
       const g = new THREE.PlaneGeometry(W, y1 - y0);
       const uv = g.attributes.uv;
@@ -387,18 +397,21 @@ export class ArenaScene {
     const cam = this.camera;
     cam.aspect = aspect;
     const portrait = aspect < 0.9;
-    cam.fov = portrait ? 36 : 32;
-    const pitch = THREE.MathUtils.degToRad(portrait ? 56 : 52);
+    // Camera candidates (Loop 1). A = moderate top-down, B = low cinematic, C = balanced competitive.
+    const preset = CAMERA_PRESETS[cameraPresetId()];
+    const pv = portrait ? preset.portrait : preset.landscape;
+    cam.fov = pv.fov;
+    const pitch = THREE.MathUtils.degToRad(pv.pitch);
     const dir = new THREE.Vector3(0, Math.sin(pitch), Math.cos(pitch));
     const fitPts: THREE.Vector3[] = [];
-    // safe rect = viewport minus HUD bands; everything that matters must project inside it:
-    // the four outer wall corners (incl. wall height), both back walls and both king towers + kings.
-    const ex = HALF_W + 0.9, ez = HALF_H + 0.9;
-    for (const x of [-ex, ex]) for (const z of [-ez, ez]) for (const y of [0, 1.7]) fitPts.push(new THREE.Vector3(x, y, z));
-    for (const z of [-13, 13]) for (const x of [-2.4, 2.4]) fitPts.push(new THREE.Vector3(x, 0, z + (z < 0 ? -2.4 : 2.4)), new THREE.Vector3(x, 4.2, z));
-    fitPts.push(new THREE.Vector3(0, 7.2, -13), new THREE.Vector3(0, 7.2, 13));
-    for (const x of [-ex - 0.8, 0, ex + 0.8]) fitPts.push(new THREE.Vector3(x, 0, ez + 1.4));
-    const yTop = 1 - insets.top * 2, yBot = -1 + insets.bottom * 2, xm = portrait ? 0.92 : 0.9;
+    // Everything that matters must project inside the safe rect (viewport minus HUD bands):
+    // the playable floor, both king towers (with their kings) and, for the looser presets, the wall tops.
+    const ex = HALF_W + pv.margin, ez = HALF_H + pv.margin;
+    const nearZ = portrait ? ez : HALF_H - 0.1; // landscape: the near back wall may tuck under the card bar
+    for (const x of [-ex, ex]) for (const z of [-ez, nearZ]) for (const y of [0, pv.wallY]) fitPts.push(new THREE.Vector3(x, y, z));
+    for (const z of [-13, 13]) for (const x of [-2.4, 2.4]) fitPts.push(new THREE.Vector3(x, 0, z + (z < 0 ? -2.4 : 2.4)), new THREE.Vector3(x, 4.6, z));
+    fitPts.push(new THREE.Vector3(0, 6.6, -13));
+    const yTop = 1 - insets.top * 2, yBot = -1 + insets.bottom * 2, xm = pv.xm;
     let dist = 50;
     const target = new THREE.Vector3(0, 0, 0);
     const v = new THREE.Vector3();
@@ -465,6 +478,23 @@ export class ArenaScene {
       if (m.geometry) m.geometry.dispose();
     });
   }
+}
+
+export type CameraPresetId = 'A' | 'B' | 'C';
+interface CamView { pitch: number; fov: number; margin: number; wallY: number; xm: number }
+export const CAMERA_PRESETS: Record<CameraPresetId, { portrait: CamView; landscape: CamView }> = {
+  // A: moderate angled top-down (close to the previous camera, tighter fit)
+  A: { portrait: { pitch: 58, fov: 36, margin: 0.6, wallY: 1.2, xm: 0.98 }, landscape: { pitch: 54, fov: 32, margin: 0.8, wallY: 1.2, xm: 0.94 } },
+  // B: low cinematic
+  B: { portrait: { pitch: 40, fov: 40, margin: 0.0, wallY: 0, xm: 1.0 }, landscape: { pitch: 37, fov: 36, margin: 0.3, wallY: 0, xm: 0.97 } },
+  // C: balanced competitive
+  // C: balanced competitive (critic loop 1: blend of B's depth and C's framing; desktop framed by height like B)
+  C: { portrait: { pitch: 44, fov: 36, margin: 0, wallY: 0, xm: 1.0 }, landscape: { pitch: 40, fov: 30, margin: 0.4, wallY: 0, xm: 0.96 } },
+};
+export const DEFAULT_CAMERA: CameraPresetId = 'C';
+export function cameraPresetId(): CameraPresetId {
+  try { const q = new URLSearchParams(window.location.search).get('cam')?.toUpperCase(); if (q === 'A' || q === 'B' || q === 'C') return q; } catch { /* ssr */ }
+  return DEFAULT_CAMERA;
 }
 
 export function groundHeightAt(x: number, z: number): number {

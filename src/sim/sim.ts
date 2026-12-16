@@ -227,6 +227,9 @@ export function applyCommand(s: SimState, cmd: Command): CommandResult {
   return { ok: true };
 }
 
+/** Test/benchmark only: spawn a card's units without spending Spirit (used by the ?crowd= stress scene). */
+export function debugSpawnCard(s: SimState, team: Team, card: CardDef, pos: Vec2): number[] { return spawnCard(s, team, card, pos); }
+
 function spawnCard(s: SimState, team: Team, card: CardDef, pos: Vec2): number[] {
   const st = CLASS_STATS[card.combatClass];
   const ids: number[] = [];

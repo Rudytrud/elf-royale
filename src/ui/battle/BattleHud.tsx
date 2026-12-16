@@ -249,7 +249,7 @@ export function BattleHud({ ctl, aiLabel, demo, onPlayAgain }: Props) {
       )}
 
       <div className="er-bough tl" aria-hidden /><div className="er-bough tr" aria-hidden />
-      {result && <ResultScreen r={result} demo={demo} onPlayAgain={onPlayAgain} stats={{ towers: ctl.state.towers.filter((t) => t.team === 1 && t.destroyedTick >= 0).length, enemyTowers: ctl.state.towers.filter((t) => t.team === 0 && t.destroyedTick >= 0).length, time: result.durationTicks / 20, spirit: Math.round(ctl.state.players[0].spiritSpent) }} />}
+      {result && <ResultScreen r={result} demo={demo} onPlayAgain={onPlayAgain} stats={{ towers: ctl.state.towers.filter((t) => t.team === 1 && t.destroyedTick >= 0).length, enemyTowers: ctl.state.towers.filter((t) => t.team === 0 && t.destroyedTick >= 0).length, time: result.durationTicks / 20, spirit: Math.round(ctl.state.players[0].spiritSpent), weakest: ([0, 1] as const).map((tm) => { const ts = ctl.state.towers.filter((t) => t.team === tm && t.destroyedTick < 0); const w = ts.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]; return w ? { hp: Math.ceil(w.hp), pct: Math.round((100 * w.hp) / w.maxHp) } : null; }) }} />}
     </div>
   );
 }
@@ -264,7 +264,7 @@ function CrownIcon({ lit = true, big = false }: { lit?: boolean; big?: boolean }
   );
 }
 
-function ResultScreen({ r, demo, onPlayAgain, stats }: { r: MatchResult; demo: boolean; onPlayAgain: () => void; stats: { towers: number; enemyTowers: number; time: number; spirit: number } }) {
+function ResultScreen({ r, demo, onPlayAgain, stats }: { r: MatchResult; demo: boolean; onPlayAgain: () => void; stats: { towers: number; enemyTowers: number; time: number; spirit: number; weakest?: ({ hp: number; pct: number } | null)[] } }) {
   const outcome = r.winner === null ? 'draw' : r.winner === 0 ? 'win' : 'loss';
   useEffect(() => { audio.play(outcome === 'loss' ? 'defeat' : 'victory'); }, [outcome]);
   const title = demo ? (outcome === 'win' ? 'Blue Wins!' : outcome === 'loss' ? 'Red Wins!' : 'Draw') : outcome === 'win' ? 'Victory!' : outcome === 'loss' ? 'Defeat' : 'Draw';
@@ -282,6 +282,10 @@ function ResultScreen({ r, demo, onPlayAgain, stats }: { r: MatchResult; demo: b
         {(outcome !== 'loss' || demo) && <div className="er-burst-clip" aria-hidden><div className="er-burst" /></div>}
         <h1>{title}</h1>
         <p className="why">{reason[r.reason] ?? ''}</p>
+        {r.reason === 'tiebreak_hp' && stats.weakest && (
+          // explain the decision: each side's weakest standing tower (lower % loses)
+          <p className="why detail">Weakest tower: {demo ? 'Blue' : 'You'} {stats.weakest[0]?.hp ?? 0} ({stats.weakest[0]?.pct ?? 0}%) · {demo ? 'Red' : 'AI'} {stats.weakest[1]?.hp ?? 0} ({stats.weakest[1]?.pct ?? 0}%)</p>
+        )}
         <div className="er-result-crowns">
           <div className="side"><span className="who">{demo ? 'Blue AI' : 'You'}</span><div>{[0, 1, 2].map((i) => <span key={i} className="pop" style={{ animationDelay: `${0.35 + i * 0.22}s` }}><CrownIcon big lit={i < r.crowns[0]} /></span>)}</div></div>
           <span className="vs">vs</span>

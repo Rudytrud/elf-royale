@@ -1,0 +1,9 @@
+{
+ "id": "grump_sack2_glb",
+ "type": "glb",
+ "image_url": "https://elf-royale-overhaul.vercel.app/ref/cut2/grump_sack2.png",
+ "seed": 42,
+ "resolution": "1024",
+ "decimation_target": 80000,
+ "texture_size": 1024
+}

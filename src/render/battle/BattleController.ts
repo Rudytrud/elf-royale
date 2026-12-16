@@ -81,9 +81,10 @@ export class BattleController {
     this.state = createMatch({ seed: opts.seed, decks: [opts.deck.map(cardFromRoster), opts.aiDeck.map(cardFromRoster)], shuffle: true });
     const crowd = typeof location !== 'undefined' ? Number(new URLSearchParams(location.search).get('crowd') || 0) : 0;
     const bp = benchParams();
-    if (bp) { this.spawnCrowd(bp.troops); for (const u of this.state.units) { u.hp = u.maxHp = 1e9; } this.benchCfg = bp; }
+    if (bp) { this.spawnCrowd(bp.troops); this.benchCfg = bp; }
     else if (crowd > 0) this.spawnCrowd(Math.min(120, crowd));
     this.ais = [opts.demo ? createAI('hard', 0, { seed: opts.seed + 1 }) : null, createAI(opts.demo ? 'hard' : opts.aiLevel, 1, { seed: opts.seed + 2 })];
+    if (bp) this.ais = [null, null]; // benchmark: no card deployments, the troop count stays fixed
     this.buildComposer();
     const autoq = typeof location === 'undefined' || new URLSearchParams(location.search).get('autoq') !== '0';
     let pinned = false; try { pinned = localStorage.getItem('er-quality-pinned') === '1'; } catch { /* ignore */ }
@@ -101,6 +102,7 @@ export class BattleController {
     return { msaa: q.has('msaa') ? Number(q.get('msaa')) : DEFAULT_PIPELINE.msaa, bloom: q.get('bloom') !== '0' && DEFAULT_PIPELINE.bloom, grade: q.get('grade') === '1', exposure: q.has('exposure') ? Number(q.get('exposure')) : DEFAULT_PIPELINE.exposure, tone: q.get('tone') === 'aces' ? 'aces' : DEFAULT_PIPELINE.tone };
   })();
   private buildComposer() {
+    if (this.composer) for (const p of this.composer.passes) (p as { dispose?: () => void }).dispose?.(); // bloom targets leak otherwise
     this.composer?.dispose();
     this.composer = null; this.bloom = null;
     const { composer, bloom } = buildComposer(this.renderer, this.arena.scene, this.arena.camera, { ...this.pipe, bloom: this.pipe.bloom && this.quality.bloom, msaa: Math.min(this.pipe.msaa, this.quality.msaa) });
@@ -150,7 +152,7 @@ export class BattleController {
 
   start() {
     this.last = performance.now();
-    if (this.benchCfg) { this.perf.enabled = false; this.bench = new BenchRunner(this.overlay, this.benchCfg, performance.now() - this.bornAt, () => this.quality, this.renderer); }
+    if (this.benchCfg) { this.perf.enabled = false; this.bench = new BenchRunner(this.overlay, this.benchCfg, performance.now() - this.bornAt, () => this.quality, this.renderer, (profile, troops) => this.benchStep(profile, troops)); if (this.benchCfg.suite && this.quality.name !== 'balanced') this.benchStep('balanced', this.benchCfg.troops); }
     const loop = (now: number) => {
       this.raf = requestAnimationFrame(loop);
       const dtMs = Math.min(250, now - this.last);
@@ -159,7 +161,7 @@ export class BattleController {
       this.renderer.info.reset(); // counted per frame across all passes (autoReset is off)
       this.frame(dtMs / 1000);
       this.overlayPerf?.frame(dtMs, now, this.renderer, this.state.units.reduce((n, u) => n + (u.hp > 0 ? 1 : 0), 0));
-      this.bench?.frame(now, dtMs);
+      if (this.bench) { this.holdBenchScene(); this.bench.frame(now, dtMs); }
     };
     this.raf = requestAnimationFrame(loop);
   }
@@ -179,6 +181,29 @@ export class BattleController {
       const yy = team === 0 ? Math.min(y, 14.4) - (y > 16 ? 0 : 0) : Math.max(y, 17.6);
       placed += debugSpawnCard(s, team, card, { x: Math.max(0.8, Math.min(17.2, x + jx)), y: Math.max(1, Math.min(31, (team === 0 ? yy : yy) + jy)) }).length;
     }
+  }
+
+  /** benchmark: identical scene for the whole run — troops and towers can't die, the clock never runs out */
+  private holdBenchScene() {
+    const s = this.state;
+    for (const u of s.units) u.hp = u.maxHp;
+    for (const t of s.towers) t.hp = t.maxHp;
+    if (s.timeLeftSec < 120) s.timeLeftSec = 170;
+  }
+  /** benchmark suite: next step in the same page (reloading a WebGL page repeatedly crashes iOS Safari) */
+  private benchStep(profile: QualityTier['name'], troops: number) {
+    const s = this.state;
+    s.units.length = 0; s.projectiles.length = 0; s.timeLeftSec = 170;
+    this.spawnCrowd(troops);
+    if (profile !== this.quality.name) {
+      const q = pickQuality(profile);
+      this.quality = q; applyRenderSettings(q); this.view.unitShadows = q.unitShadows;
+      this.renderer.setPixelRatio(q.pixelRatio);
+      this.renderer.shadowMap.enabled = q.shadows; this.arena.key.castShadow = q.shadows; this.arena.key.shadow.radius = q.shadowRadius;
+      if (q.shadows) { this.arena.key.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize); this.arena.key.shadow.map?.dispose(); this.arena.key.shadow.map = null as unknown as THREE.WebGLRenderTarget; }
+      this.buildComposer(); this.resize();
+    }
+    this.view.onStep(s);
   }
 
   /** dev/recording only (?speed=N): advance the sim N times faster than real time (timelapse captures on slow machines) */
@@ -291,6 +316,7 @@ export class BattleController {
     cancelAnimationFrame(this.raf);
     this.view.dispose();
     this.arena.dispose();
+    if (this.composer) for (const p of this.composer.passes) (p as { dispose?: () => void }).dispose?.(); // bloom targets leak otherwise
     this.composer?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();

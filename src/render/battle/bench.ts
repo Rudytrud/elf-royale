@@ -20,15 +20,15 @@ export interface BenchResult {
 export function benchParams(): { troops: number; suite: boolean; step: number } | null {
   try {
     const q = new URLSearchParams(location.search); const b = q.get('bench'); if (!b) return null;
-    if (b === 'suite') { const step = Number(q.get('step') ?? 0); return { troops: BENCH_COUNTS[step % BENCH_COUNTS.length], suite: true, step }; }
+    if (b === 'suite') return { troops: BENCH_COUNTS[0], suite: true, step: 0 };
     return { troops: Math.max(1, Math.min(120, Number(b) || 20)), suite: false, step: 0 };
   } catch { return null; }
 }
 
 export class BenchRunner {
   private t0 = -1; private first = -1; private times: number[] = []; private warm: number[] = []; private calls = 0; private tris = 0; private n = 0;
-  private done = false; private el: HTMLDivElement;
-  constructor(private host: HTMLElement, private cfg: { troops: number; suite: boolean; step: number }, private loadMs: number, private getQ: () => QualityTier, private renderer: THREE.WebGLRenderer) {
+  private done = false; private el: HTMLDivElement; private results: BenchResult[] = [];
+  constructor(private host: HTMLElement, private cfg: { troops: number; suite: boolean; step: number }, private loadMs: number, private getQ: () => QualityTier, private renderer: THREE.WebGLRenderer, private nextStep: (profile: QualityTier['name'], troops: number) => void) {
     const el = document.createElement('div');
     el.style.cssText = 'position:absolute;left:6px;right:6px;top:calc(56px + env(safe-area-inset-top));z-index:45;font:600 12px/1.4 ui-monospace,Menlo,monospace;color:#e8f0ff;background:rgba(8,12,30,.86);border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:8px 10px;white-space:pre-wrap;pointer-events:auto';
     host.appendChild(el); this.el = el; this.status('loading…');
@@ -59,17 +59,20 @@ export class BenchRunner {
       avgFps: +(1000 / avg).toFixed(1), low1Fps: +(1000 / low1).toFixed(1), p50Ms: +pct(0.5).toFixed(1), p95Ms: +pct(0.95).toFixed(1), p99Ms: +pct(0.99).toFixed(1), maxMs: +s[N - 1].toFixed(1), frames: N,
       avgCalls: Math.round(this.calls / this.n), avgTrisK: Math.round(this.tris / this.n / 1000), when: new Date().toISOString(),
     };
-    let all: BenchResult[] = []; try { all = JSON.parse(localStorage.getItem('er-bench') || '[]'); } catch { /* ignore */ }
-    if (this.cfg.suite && this.cfg.step === 0) all = [];
-    all.push(r); try { localStorage.setItem('er-bench', JSON.stringify(all.slice(-40))); } catch { /* ignore */ }
+    this.results.push(r);
+    try { localStorage.setItem('er-bench', JSON.stringify(this.results)); } catch { /* ignore */ }
     const total = BENCH_COUNTS.length * BENCH_SUITE_PROFILES.length;
     if (this.cfg.suite && this.cfg.step + 1 < total) {
-      const next = this.cfg.step + 1; const u = new URL(location.href);
-      u.searchParams.set('step', String(next)); u.searchParams.set('quality', BENCH_SUITE_PROFILES[Math.floor(next / BENCH_COUNTS.length)]);
-      this.status(`done (${r.avgFps} fps avg, 1% low ${r.low1Fps}) · next run in 2 s…`);
-      setTimeout(() => { location.href = u.toString(); }, 2000); return;
+      const next = this.cfg.step + 1;
+      this.status(`done (${r.avgFps} fps avg, 1% low ${r.low1Fps}) · next step…`);
+      setTimeout(() => {
+        this.cfg = { ...this.cfg, step: next, troops: BENCH_COUNTS[next % BENCH_COUNTS.length] };
+        this.nextStep(BENCH_SUITE_PROFILES[Math.floor(next / BENCH_COUNTS.length)], this.cfg.troops);
+        this.first = -1; this.reset(); this.status('warming up…');
+      }, 500);
+      return;
     }
-    this.showSummary(this.cfg.suite ? all : [r]);
+    this.showSummary(this.results);
   }
   private showSummary(rows: BenchResult[]) {
     const head = 'profile  troops  avgFPS  1%low  p50  p95  p99   max  calls  tris(k)  res        load  1stframe';

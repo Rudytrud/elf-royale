@@ -1,0 +1,9 @@
+{
+ "id": "polar_bear_hammer",
+ "type": "edit",
+ "image_urls": "https://elf-royale-overhaul.vercel.app/ref/clean/elf_sword.png,https://elf-royale-overhaul.vercel.app/ref/royal_elf_ref.png",
+ "seed": 17,
+ "fast": true,
+ "steps": 8,
+ "prompt": "Picture 1 shows an isolated weapon render. Using exactly the same presentation (a single object alone, centered, vertical, front view, plain pure white background, no character, no hands), create only a massive royal war hammer: a big chunky forest-green metal hammer head with antique-gold bands and a gold snowflake emblem, on a long sturdy wooden shaft wrapped with brown leather and a gold pommel, hammer head at the top. Same 3D cartoon render style and material quality as picture 2."
+}

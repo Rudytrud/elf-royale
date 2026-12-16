@@ -84,7 +84,7 @@
 .er-card:focus-visible{outline:3px solid #ffe7a3;outline-offset:2px}
 .er-next{display:flex;flex-direction:column;align-items:center;gap:3px;margin-right:6px}
 .er-next-label{font:400 14px/1 var(--font-display);color:#fff;-webkit-text-stroke:1px #071030;paint-order:stroke fill}
-.er-card-next{width:calc(var(--card-w) * .76);cursor:default;box-shadow:0 3px 0 #071030}
+.er-card-next{width:calc(var(--card-w) * .62);cursor:default;box-shadow:0 3px 0 #071030}
 .er-card-next .er-drop{bottom:-10px}
 
 .er-drop{position:relative;display:inline-grid;place-items:center;width:34px;height:42px;pointer-events:none}

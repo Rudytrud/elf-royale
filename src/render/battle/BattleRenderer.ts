@@ -589,6 +589,8 @@ export class BattleRenderer {
         p.y = 0.9;
         this.fx.puff(p, { size: 1.0, color: 0x8a868e, count: 1, life: 1.6, rise: 1.0, spread: 0.6, opacity: 0.5 });
       }
+      // charred stone + rubble as a tower loses HP (reviews #1: a half-dead tower looked untouched)
+      for (const t of s.towers) if (t.destroyedTick < 0 && t.hp > 0) this.towerWear(t);
       // visible damage progression on standing towers: wisps of smoke below 60% HP, thicker smoke + embers below 30%
       for (const t of s.towers) {
         if (t.destroyedTick >= 0 || t.hp <= 0) continue;
@@ -767,6 +769,49 @@ export class BattleRenderer {
     const B = this._batches; if (!B) return;
     B.shadow.sync(); B.frost.sync(); B.disc[0].sync(); B.disc[1].sync(); B.barBg.sync(); B.barFill[0].sync(); B.barFill[1].sync(); B.barHi.sync();
   }
+
+  /** per-tower damage look: stone darkens/scorches with lost HP; rubble chunks at the base below 60% and 30% */
+  private wear = new Map<number, { mats: { m: THREE.MeshStandardMaterial; base: THREE.Color }[]; stage: number; level: number }>();
+  private towerWear(t: Tower) {
+    const tv = this.arena.towerAt(t.team, t.slot as 'L' | 'R' | 'C');
+    if (!tv) return;
+    let w = this.wear.get(t.id);
+    if (!w) {
+      // own material copies for this tower (same draw calls; the generated tower models share materials by default)
+      const mats: { m: THREE.MeshStandardMaterial; base: THREE.Color }[] = [];
+      tv.body.traverse((o) => {
+        const mesh = o as THREE.Mesh; if (!mesh.isMesh || !(mesh.material as THREE.MeshStandardMaterial).isMeshStandardMaterial) return;
+        const m = (mesh.material as THREE.MeshStandardMaterial).clone(); mesh.material = m; mats.push({ m, base: m.color.clone() });
+      });
+      w = { mats, stage: 0, level: 1 }; this.wear.set(t.id, w);
+    }
+    const f = t.hp / t.maxHp;
+    // 100% -> 1.0, 30% -> 0.62, 0% -> 0.5 brightness, with a warm scorch tint
+    const level = f >= 0.85 ? 1 : 0.5 + 0.5 * Math.max(0, (f - 0.0) / 0.85) ** 1.2;
+    if (Math.abs(level - w.level) > 0.02) {
+      w.level = level;
+      const scorch = new THREE.Color(0.52, 0.42, 0.36);
+      for (const { m, base } of w.mats) m.color.copy(base).multiplyScalar(level).lerp(scorch.clone().multiplyScalar(level * 0.6), (1 - level) * 0.6);
+    }
+    const stage = f < 0.3 ? 2 : f < 0.6 ? 1 : 0;
+    if (stage > w.stage) {
+      w.stage = stage;
+      // a few stone chunks fall to the base
+      const c = simToWorld(t.pos.x, t.pos.y);
+      for (let i = 0; i < 4 + stage * 3; i++) {
+        const a = Math.random() * Math.PI * 2, r = t.radius * (0.75 + Math.random() * 0.45);
+        const rock = new THREE.Mesh(this.rubbleGeo, this.rubbleMat);
+        rock.position.set(c.x + Math.cos(a) * r, 0.12, c.z + Math.sin(a) * r);
+        rock.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+        rock.scale.setScalar(0.18 + Math.random() * 0.2); rock.receiveShadow = true;
+        this.group.add(rock); this.rubble.push(rock);
+      }
+      this.sfx('towerHit', 0.5);
+    }
+  }
+  private rubbleGeo = new THREE.DodecahedronGeometry(1, 0);
+  private rubbleMat = new THREE.MeshStandardMaterial({ color: 0x77727c, roughness: 0.95 });
+  private rubble: THREE.Mesh[] = [];
 
   /** world position of a tower (for camera push-in) */
   towerWorld(team: Team, slot: 'L' | 'R' | 'C') { const tv = this.arena.towerAt(team, slot); return tv ? tv.group.position.clone() : new THREE.Vector3(); }

@@ -1,0 +1,10 @@
+/* Integration additions (not in the approved stylesheet): only layout glue for live components, using the approved tokens. */
+.mm-root{min-height:100vh;display:flex;flex-direction:column}
+.mm-root main{flex:1}
+.mm-root .mm-wallet-list{display:grid;gap:10px;margin:6px 0 14px}
+.mm-root .mm-viewer{position:relative;border-radius:12px;overflow:hidden;background:#aeb3b8;aspect-ratio:1/1;max-height:530px}
+.mm-root .mm-viewer canvas{display:block;width:100%!important;height:100%!important}
+.mm-root .mm-chart{margin-top:16px;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:#0d1c2b}
+.mm-root .mm-skeleton{background:linear-gradient(90deg,#132335,#1b2f45,#132335);background-size:200% 100%;animation:mm-shimmer 1.4s linear infinite;border-radius:8px}
+@keyframes mm-shimmer{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.mm-root .mm-skeleton{animation:none}}

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { Icon } from './Icon';
 
 interface T { id: number; text: string; tone: 'ok' | 'info' | 'err' }
-const useToasts = create<{ list: T[]; push(text: string, tone?: T['tone']): void; drop(id: number): void }>((set, get) => ({
+export const useToasts = create<{ list: T[]; push(text: string, tone?: T['tone']): void; drop(id: number): void }>((set, get) => ({
   list: [],
   push(text, tone = 'ok') {
     const id = Date.now() + Math.random();

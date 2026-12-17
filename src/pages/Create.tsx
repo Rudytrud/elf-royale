@@ -5,7 +5,6 @@ import { useNavigate } from 'react-router-dom';
 import { MMShell, MMPage } from '../ui/mm/MMShell';
 import { CLASS_LABEL } from '../ui/mm/roster';
 import { toast } from '../ui/components/Toast';
-import { loadFactory } from '../ui/data/factory';
 import { BASES, BASE_IDS, SWATCHES, validateLook } from '../assets/parts';
 import { CLASS_STATS } from '../sim/config';
 import type { BaseModelId } from '../game/characterConfig';
@@ -89,19 +88,9 @@ export default function Create() {
     io.observe(el); return () => io.disconnect();
   }, []);
 
-  // Token artwork: the factory's full-body render on the creator's teal spotlight; falls back to the live preview.
+  // Token artwork: a snapshot of the live 3D preview (the generated battle model, already loaded), so the
+  // token image matches the in-game character and no legacy model files are fetched.
   const takePortrait = async () => {
-    const f = await loadFactory();
-    if (f?.renderPortrait) {
-      try {
-        const fig = await (f.renderPortrait as (c: typeof config, n: number, o?: unknown) => Promise<string>)(config, 512, { framing: 'full', backdrop: 'transparent' });
-        const img = new Image(); img.src = fig; await img.decode();
-        const cv = document.createElement('canvas'); cv.width = cv.height = 512; const ctx = cv.getContext('2d')!;
-        const g = ctx.createRadialGradient(256, 210, 20, 256, 256, 370); g.addColorStop(0, '#2a8a8f'); g.addColorStop(0.5, '#134257'); g.addColorStop(1, '#081631');
-        ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512); ctx.drawImage(img, 0, 0, 512, 512);
-        setPortrait(cv.toDataURL('image/png')); return;
-      } catch { /* fall back */ }
-    }
     const u = preview.current?.snapshot(512); if (u) setPortrait(u);
   };
   const cfgKey = JSON.stringify(config);

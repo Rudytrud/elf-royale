@@ -20,7 +20,7 @@ declare const __BUILD__: string;
 export const BUILD_ID = typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev';
 
 export type BenchKind = 'fixed' | 'combat' | 'sustained';
-export interface BenchStep { kind: BenchKind; profile: QualityTier['name']; troops: number; measureMs: number; label?: string; iso?: IsoToggle; warmMs?: number }
+export interface BenchStep { timeline?: boolean; kind: BenchKind; profile: QualityTier['name']; troops: number; measureMs: number; label?: string; iso?: IsoToggle; warmMs?: number }
 /** feature-isolation toggles (GPU cost by elimination; iOS has no GPU timer queries) */
 export type IsoToggle = 'base' | 'nobloom' | 'nomsaa' | 'nopost' | 'nooutline' | 'nounits' | 'noenv' | 'dpr1' | 'noshadow' | 'noibl';
 export const ISO_TOGGLES: IsoToggle[] = ['nobloom', 'nomsaa', 'nopost', 'nooutline', 'nounits', 'noenv', 'dpr1', 'noshadow', 'noibl'];
@@ -48,6 +48,11 @@ export function benchParams(): BenchCfg | null {
       for (const t of ISO_TOGGLES) plan.push({ ...base, iso: t, label: t }, { ...base });
       return { name: 'isolate', plan };
     }
+    if (b === 'timeline') {
+      // 90 s on the 40-troop Balanced baseline, one log line per second; forces a shader/pipeline rebuild at 35 s and
+      // 65 s to test whether the fast/slow frame-time states are reset by it.
+      return { name: 'timeline', plan: [{ kind: 'fixed', profile: 'balanced', troops: 40, measureMs: 90000, warmMs: 5000, iso: 'base', timeline: true }] };
+    }
     if (b === 'sustained') return { name: 'sustained', plan: [{ kind: 'sustained', profile: prof, troops: 40, measureMs: 300000 }] };
     if (b === 'combat') return { name: 'combat', plan: [{ kind: 'combat', profile: prof, troops: 0, measureMs: 60000 }] };
     return { name: 'fixed', plan: [{ kind: 'fixed', profile: prof, troops: Math.max(1, Math.min(120, Number(b) || 20)), measureMs: 20000 }] };
@@ -68,6 +73,9 @@ export interface BenchHost {
   cpu: () => { sim: number; view: number; submit: number };
   troops: () => number;
   apply: (step: BenchStep) => void;
+  /** timeline diagnostics */
+  diag?: () => Record<string, number>;
+  poke?: (what: 'rebuild') => void;
 }
 
 const avg = (a: number[]) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
@@ -77,6 +85,7 @@ function low1(times: number[]) { const s = [...times].sort((a, b) => b - a); ret
 export class BenchRunner {
   private i = 0; private t0 = -1; private first = -1; private times: number[] = []; private warm: number[] = [];
   private calls = 0; private tris = 0; private cs = 0; private cv = 0; private cr = 0; private troopsSum = 0; private n = 0; private progs0 = 0;
+  private secBuf: number[] = []; private secSim = 0; private secN = 0; private secStart = -1; private tl: string[] = []; private poked = 0;
   private done = false; private el: HTMLDivElement; private results: BenchResult[] = []; private lastStatus = 0;
   constructor(hostEl: HTMLElement, private cfg: BenchCfg, private loadMs: number, private h: BenchHost) {
     const el = document.createElement('div');
@@ -101,10 +110,21 @@ export class BenchRunner {
     if (t < (this.step.warmMs ?? WARM_MS)) { this.warm.push(dtMs); if (now - this.lastStatus > 1000) { this.lastStatus = now; this.status(`warming up ${(t / 1000).toFixed(0)}/${(this.step.warmMs ?? WARM_MS) / 1000} s`); } return; }
     if (this.times.length === 0) this.progs0 = this.h.renderer.info.programs?.length ?? 0;
     const info = this.h.renderer.info.render, c = this.h.cpu();
+    if (this.step.timeline) this.timelineFrame(now, t - (this.step.warmMs ?? WARM_MS), dtMs, c.sim);
     this.times.push(dtMs); this.calls += info.calls; this.tris += info.triangles; this.cs += c.sim; this.cv += c.view; this.cr += c.submit; this.troopsSum += this.h.troops(); this.n++;
     // status text at most once a second (text layout is not free on phones)
     if (now - this.lastStatus > 1000) { this.lastStatus = now; this.status(`measuring ${((t - (this.step.warmMs ?? WARM_MS)) / 1000).toFixed(0)}/${this.step.measureMs / 1000} s`); }
     if (t >= (this.step.warmMs ?? WARM_MS) + this.step.measureMs) this.finishStep();
+  }
+  private timelineFrame(now: number, tm: number, dtMs: number, sim: number) {
+    if (this.secStart < 0) this.secStart = now;
+    this.secBuf.push(dtMs); this.secSim += sim; this.secN++;
+    if (now - this.secStart >= 1000) {
+      const f = [...this.secBuf].sort((a, b) => a - b), d = this.h.diag?.() ?? {};
+      this.tl.push(`${String(Math.round(tm / 1000)).padStart(3)}s  p50 ${f[Math.floor(f.length / 2)].toFixed(0).padStart(3)}  max ${f[f.length - 1].toFixed(0).padStart(3)}  sim ${(this.secSim / this.secN).toFixed(2)}  ${Object.entries(d).map(([k, v]) => `${k} ${v}`).join('  ')}`);
+      this.secBuf = []; this.secSim = 0; this.secN = 0; this.secStart = now;
+    }
+    if ((this.poked === 0 && tm > 35000) || (this.poked === 1 && tm > 65000)) { this.poked++; this.tl.push(`---- forced shader/pipeline rebuild ----`); this.h.poke?.('rebuild'); }
   }
   private finishStep() {
     const st = this.step, T = this.times, N = T.length;
@@ -143,14 +163,16 @@ export class BenchRunner {
     const head = 'test           profile  troops  avgFPS  1%low  p50  p95  p99   max  >33ms%  calls  tris(k)  cpu sim/view/submit ms  newShaders';
     const line = (r: BenchResult) => `${r.test.padEnd(14)} ${r.profile.padEnd(8)} ${String(r.avgTroops).padStart(6)} ${String(r.avgFps).padStart(7)} ${String(r.low1Fps).padStart(6)} ${String(r.p50Ms).padStart(4)} ${String(r.p95Ms).padStart(4)} ${String(r.p99Ms).padStart(4)} ${String(r.maxMs).padStart(5)} ${String(r.over33).padStart(7)} ${String(r.avgCalls).padStart(6)} ${String(r.avgTrisK).padStart(8)}  ${`${r.cpuSimMs}/${r.cpuViewMs}/${r.cpuSubmitMs}`.padStart(22)}  ${r.progsDuring}`;
     let iso = '';
+    if (this.tl.length) iso += `\nTimeline (per second; ms):\n${this.tl.join('\n')}`;
     if (this.cfg.name === 'isolate') {
       // saving of each feature = mean(base before, base after) - with feature off (p50 frame ms)
       const lines: string[] = [];
       for (let i = 1; i < rows.length - 1; i++) if (rows[i].test.startsWith('off:')) {
         const b = (rows[i - 1].p50Ms + rows[i + 1].p50Ms) / 2;
-        lines.push(`  ${rows[i].test.slice(4).padEnd(10)} base ${b.toFixed(1)} ms -> ${rows[i].p50Ms} ms  saves ${(b - rows[i].p50Ms).toFixed(1)} ms (${Math.round((100 * (b - rows[i].p50Ms)) / b)}%)`);
+        const unstable = Math.abs(rows[i - 1].p50Ms - rows[i + 1].p50Ms) > 0.25 * b;
+        lines.push(`  ${rows[i].test.slice(4).padEnd(10)} base ${b.toFixed(1)} ms -> ${rows[i].p50Ms} ms  saves ${(b - rows[i].p50Ms).toFixed(1)} ms (${Math.round((100 * (b - rows[i].p50Ms)) / b)}%)${unstable ? '  UNRELIABLE: baselines disagree' : ''}`);
       }
-      iso = `\nGPU cost by elimination (Balanced, 40 troops, p50 frame time):\n${lines.join('\n')}`;
+      iso += `\nGPU cost by elimination (Balanced, 40 troops, p50 frame time):\n${lines.join('\n')}`;
     }
     const win = rows.filter((r) => r.windows).map((r) => `\nsustained windows (s: avg / 1% low):\n${r.windows!.map((w) => `  ${String(w.t).padStart(3)}s  ${w.avgFps} / ${w.low1Fps}`).join('\n')}`).join('');
     const r0 = rows[0];

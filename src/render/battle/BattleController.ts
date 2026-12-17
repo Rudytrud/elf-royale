@@ -202,6 +202,11 @@ export class BattleController {
         renderer: this.renderer, quality: () => this.quality, cpu: () => this.cpuTiming,
         troops: () => this.state.units.reduce((n, u) => n + (u.hp > 0 ? 1 : 0), 0),
         apply: (st) => this.benchStep(st),
+        diag: () => {
+          const m = this.renderer.info.memory;
+          return { dom: document.getElementsByTagName('*').length, anims: (document.getAnimations?.() ?? []).length, progs: this.renderer.info.programs?.length ?? 0, geo: m.geometries, tex: m.textures, proj: this.state.projectiles.length, units: this.state.units.length };
+        },
+        poke: () => { this.arena.scene.traverse((o) => { const mm = (o as THREE.Mesh).material; if (mm) for (const x of Array.isArray(mm) ? mm : [mm]) x.needsUpdate = true; }); this.buildComposer(); this.resize(); },
       });
     }
     const loop = (now: number) => {

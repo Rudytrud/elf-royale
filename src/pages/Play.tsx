@@ -78,7 +78,7 @@ export default function Play() {
           <p>
             {selectedIncomplete
               ? `“${selected!.name}” has ${selected!.cards.filter(Boolean).length} of ${DECK_SIZE} characters, so battles use your last complete deck, shown below.`
-              : 'These eight characters are used in your next battle. The first four start in your hand.'}
+              : 'These eight characters are used in your next battle. The deck is shuffled at the start of each battle: four cards are in your hand and the rest rotate in as you play.'}
           </p>
           <ol className="mm-slots" aria-label="Battle deck, in rotation order">
             {battleDeck.map((e) => <DeckCard key={e.config.id} e={e} />)}

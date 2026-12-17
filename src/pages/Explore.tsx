@@ -92,8 +92,8 @@ export default function Explore() {
 
   let emptyState = null;
   if (!list.length) {
-    if (tab !== 'starter' && status.loading && !launched.length) emptyState = <div className="mm-xc-loading" role="status" aria-live="polite"><span className="mm-skeleton" aria-hidden="true" /><p>Loading verified launches…</p></div>;
-    else if (tab !== 'starter' && status.error && !launched.length) emptyState = <MMEmpty title="Live registry unavailable" text="Verified launches could not be loaded right now. Starter characters are still available, and launches appear here once the registry responds.">{clearBtn}</MMEmpty>;
+    if (tab !== 'starter' && status.loading && !launched.length && !(filtered && tab === 'all')) emptyState = <div className="mm-xc-loading" role="status" aria-live="polite"><span className="mm-skeleton" aria-hidden="true" /><p>Loading verified launches…</p></div>;
+    else if (tab !== 'starter' && status.error && !launched.length && !(filtered && tab === 'all')) emptyState = <MMEmpty title="Live registry unavailable" text="Verified launches could not be loaded right now. Starter characters are still available, and launches appear here once the registry responds.">{clearBtn}</MMEmpty>;
     else if (filtered) emptyState = <MMEmpty title="No matching characters" text="Try a different search or class.">{clearBtn}</MMEmpty>;
     else if (sort === 'trending') emptyState = <MMEmpty title="Nothing trending yet" text={launched.length ? 'Trending fills in once launched characters have live trading data.' : 'Launch the first character and it can start trending here.'}>{clearBtn}</MMEmpty>;
     else if (sort === 'bonded') emptyState = <MMEmpty title="No bonded characters yet" text="A character shows here once its coin completes the pump.fun bonding curve.">{clearBtn}</MMEmpty>;

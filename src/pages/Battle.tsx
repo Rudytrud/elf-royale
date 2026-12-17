@@ -7,6 +7,7 @@ import { BattleHud } from '../ui/battle/BattleHud';
 import { useRosterSafe } from '../ui/data/sources';
 import { recordPracticeMatch } from '../ui/data/practiceStats';
 import { resolveDeck, aiDeckFor } from '../ui/battle/deck';
+import { customAsRoster } from '../data/customCharacters';
 import type { AILevel } from '../ai/ai';
 import { audio } from '../audio/audio';
 import '../ui/battle/battle.css';
@@ -55,8 +56,19 @@ export default function Battle() {
   useEffect(() => {
     if (!stageRef.current || !overlayRef.current) return;
     const r = rosterRef.current;
-    const deck = demo ? aiDeckFor(seed + 3) : resolveDeck(r);
-    const c = new BattleController(stageRef.current, overlayRef.current, { deck, aiDeck: aiDeckFor(seed), roster: r, aiLevel: ai, seed, demo, freezeAt: freeze, quality, hudInsets: measureInsets });
+    let deck = demo ? aiDeckFor(seed + 3) : resolveDeck(r);
+    let rosterForMatch = r;
+    // "Try in battle" from the creator: /battle?preview=custom:<id> puts that saved (unlaunched, device-only)
+    // character into the match deck in place of the first card. Validated by loadCustomCharacters().
+    const previewId = params.get('preview');
+    if (!demo && previewId?.startsWith('custom:')) {
+      const custom = customAsRoster().find((c) => c.config.id === previewId);
+      if (custom && !deck.some((d) => d.config.id === custom.config.id)) {
+        deck = [custom, ...deck.slice(1)];
+        rosterForMatch = [...r, custom];
+      }
+    }
+    const c = new BattleController(stageRef.current, overlayRef.current, { deck, aiDeck: aiDeckFor(seed), roster: rosterForMatch, aiLevel: ai, seed, demo, freezeAt: freeze, quality, hudInsets: measureInsets });
     c.onEnd = (res) => {
       if (demo) return;
       const outcome = res.winner === null ? 'draw' : res.winner === 0 ? 'win' : 'loss';

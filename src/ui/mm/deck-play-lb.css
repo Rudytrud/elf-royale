@@ -32,3 +32,9 @@
 .mm-root .mm-ai-levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .mm-root .mm-ai-levels .mm-btn{padding-left:8px;padding-right:8px}
 .mm-root .mm-btn-danger{border-color:#a9574888;color:#f2c9c0}.mm-root .mm-btn-danger:hover{border-color:var(--red)}
+/* gameplay QC: all leaderboard columns fit a phone (no hidden Win rate column) */
+@media(max-width:500px){
+  .mm-root .mm-table th,.mm-root .mm-table td{padding:10px 6px;font-size:13px}
+  .mm-root .mm-table td:nth-child(2){white-space:normal;word-break:break-word}
+  .mm-root .mm-table-wrap{padding:8px}
+}

@@ -12,7 +12,7 @@ import { useRosterStatus } from '../data/roster';
 import { findByParam, charPath } from '../ui/data/routes';
 import { usd, pct, shortAddr, dateShort, pumpUrl, dexUrl } from '../ui/data/format';
 import { readPractice } from '../ui/data/practiceStats';
-import { useDecks, DECK_SIZE, HAND_SIZE } from '../ui/data/decks';
+import { useDecks, DECK_SIZE } from '../ui/data/decks';
 import { usePlayWith } from '../ui/components/ExploreCard';
 import { webglAvailable } from '../ui/three/webgl';
 import { CLASS_STATS } from '../sim/config';
@@ -79,7 +79,7 @@ function DeckActions({ entry }: { entry: RosterEntry }) {
         <button type="button" className="mm-btn mm-btn-outline" onClick={() => play(entry)}>Play with {entry.config.name}</button>
       </div>
       {deck && <p className="mm-notice" aria-live="polite">{onDeck
-        ? <>In <b className="mm-xc-em">{deck.name}</b>, slot {slot + 1}{slot < HAND_SIZE ? ' (opening hand)' : ''}.</>
+        ? <>In <b className="mm-xc-em">{deck.name}</b>, slot {slot + 1}.</>
         : full ? <><b className="mm-xc-em">{deck.name}</b> already has {DECK_SIZE} characters. Remove one in Manage deck to make room.</>
           : <>Adds to the next free slot in <b className="mm-xc-em">{deck.name}</b>.</>}</p>}
     </>

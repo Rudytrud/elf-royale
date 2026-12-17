@@ -17,7 +17,7 @@ export function usePlayWith() {
   const ensure = useDecks((s) => s.ensureInActive);
   return (e: RosterEntry) => {
     const r = ensure(e.config.id);
-    toast(r === 'swapped' ? `${e.config.name} swapped into your deck's opening hand` : `${e.config.name} is in your opening hand`);
+    toast(r === 'swapped' ? `${e.config.name} swapped into your battle deck` : `${e.config.name} is in your battle deck`);
     nav('/play');
   };
 }

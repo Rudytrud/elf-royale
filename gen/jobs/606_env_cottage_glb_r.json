@@ -1,0 +1,9 @@
+{
+ "id": "env_cottage_glb_r",
+ "type": "glb",
+ "image_url": "https://elf-royale-overhaul.vercel.app/ref/cut2/env_cottage.png",
+ "seed": 42,
+ "resolution": "512",
+ "decimation_target": 40000,
+ "texture_size": 1024
+}

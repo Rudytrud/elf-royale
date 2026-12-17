@@ -20,7 +20,10 @@ declare const __BUILD__: string;
 export const BUILD_ID = typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev';
 
 export type BenchKind = 'fixed' | 'combat' | 'sustained';
-export interface BenchStep { kind: BenchKind; profile: QualityTier['name']; troops: number; measureMs: number; label?: string }
+export interface BenchStep { kind: BenchKind; profile: QualityTier['name']; troops: number; measureMs: number; label?: string; iso?: IsoToggle; warmMs?: number }
+/** feature-isolation toggles (GPU cost by elimination; iOS has no GPU timer queries) */
+export type IsoToggle = 'base' | 'nobloom' | 'nomsaa' | 'nopost' | 'nooutline' | 'nounits' | 'noenv' | 'dpr1' | 'noshadow' | 'noibl';
+export const ISO_TOGGLES: IsoToggle[] = ['nobloom', 'nomsaa', 'nopost', 'nooutline', 'nounits', 'noenv', 'dpr1', 'noshadow', 'noibl'];
 export interface BenchCfg { plan: BenchStep[]; name: string }
 
 const WARM_MS = 12000; // all troops engaged + every projectile/effect type seen before measuring (validated Dec 16)
@@ -36,6 +39,15 @@ export function benchParams(): BenchCfg | null {
       { kind: 'fixed', profile: 'balanced', troops: 10, measureMs: 20000, label: 'repeat' },
       { kind: 'combat', profile: 'balanced', troops: 0, measureMs: 60000 },
     ] };
+    if (b === 'isolate') {
+      // Balanced, 40 troops, fixed scene. Every feature-off step sits between two baselines, so its saving is
+      // measured against the average of its neighbours (cancels thermal drift). ~4 min.
+      const plan: BenchStep[] = [];
+      const base: BenchStep = { kind: 'fixed', profile: 'balanced', troops: 40, measureMs: 8000, iso: 'base', warmMs: 4000 };
+      plan.push({ ...base, warmMs: 12000 });
+      for (const t of ISO_TOGGLES) plan.push({ ...base, iso: t, label: t }, { ...base });
+      return { name: 'isolate', plan };
+    }
     if (b === 'sustained') return { name: 'sustained', plan: [{ kind: 'sustained', profile: prof, troops: 40, measureMs: 300000 }] };
     if (b === 'combat') return { name: 'combat', plan: [{ kind: 'combat', profile: prof, troops: 0, measureMs: 60000 }] };
     return { name: 'fixed', plan: [{ kind: 'fixed', profile: prof, troops: Math.max(1, Math.min(120, Number(b) || 20)), measureMs: 20000 }] };
@@ -70,6 +82,9 @@ export class BenchRunner {
     const el = document.createElement('div');
     el.style.cssText = 'position:absolute;left:6px;right:6px;top:calc(56px + env(safe-area-inset-top));z-index:45;font:600 11px/1.35 ui-monospace,Menlo,monospace;color:#e8f0ff;background:rgba(8,12,30,.86);border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:8px 10px;white-space:pre;overflow-x:auto;pointer-events:auto;contain:content';
     hostEl.appendChild(el); this.el = el;
+    // keep the screen on for the whole run (iOS auto-lock paused a previous suite mid-step)
+    const lock = () => { (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<unknown> } }).wakeLock?.request('screen').catch(() => {}); };
+    lock(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') lock(); });
     this.h.apply(this.step); this.status('loading…');
   }
   private get step() { return this.cfg.plan[this.i]; }
@@ -83,13 +98,13 @@ export class BenchRunner {
     if (this.done) return;
     if (this.first < 0) { this.first = dtMs; this.t0 = now; return; }
     const t = now - this.t0;
-    if (t < WARM_MS) { this.warm.push(dtMs); if (now - this.lastStatus > 1000) { this.lastStatus = now; this.status(`warming up ${(t / 1000).toFixed(0)}/${WARM_MS / 1000} s`); } return; }
+    if (t < (this.step.warmMs ?? WARM_MS)) { this.warm.push(dtMs); if (now - this.lastStatus > 1000) { this.lastStatus = now; this.status(`warming up ${(t / 1000).toFixed(0)}/${(this.step.warmMs ?? WARM_MS) / 1000} s`); } return; }
     if (this.times.length === 0) this.progs0 = this.h.renderer.info.programs?.length ?? 0;
     const info = this.h.renderer.info.render, c = this.h.cpu();
     this.times.push(dtMs); this.calls += info.calls; this.tris += info.triangles; this.cs += c.sim; this.cv += c.view; this.cr += c.submit; this.troopsSum += this.h.troops(); this.n++;
     // status text at most once a second (text layout is not free on phones)
-    if (now - this.lastStatus > 1000) { this.lastStatus = now; this.status(`measuring ${((t - WARM_MS) / 1000).toFixed(0)}/${this.step.measureMs / 1000} s`); }
-    if (t >= WARM_MS + this.step.measureMs) this.finishStep();
+    if (now - this.lastStatus > 1000) { this.lastStatus = now; this.status(`measuring ${((t - (this.step.warmMs ?? WARM_MS)) / 1000).toFixed(0)}/${this.step.measureMs / 1000} s`); }
+    if (t >= (this.step.warmMs ?? WARM_MS) + this.step.measureMs) this.finishStep();
   }
   private finishStep() {
     const st = this.step, T = this.times, N = T.length;
@@ -102,7 +117,7 @@ export class BenchRunner {
       for (const d of T) { acc.push(d); el += d; if (el >= 30000) { windows.push({ t: windows.length * 30 + 30, avgFps: +(1000 / avg(acc)).toFixed(1), low1Fps: +low1(acc).toFixed(1) }); acc = []; el = 0; } }
     }
     const r: BenchResult = {
-      build: BUILD_ID, test: st.kind + (st.label ? `-${st.label}` : ''), profile: q.label, troops: Math.round(this.troopsSum / Math.max(1, this.n)),
+      build: BUILD_ID, test: st.iso ? (st.iso === 'base' ? 'base' : `off:${st.iso}`) : st.kind + (st.label ? `-${st.label}` : ''), profile: q.label, troops: Math.round(this.troopsSum / Math.max(1, this.n)),
       device: navigator.userAgent.replace(/^.*?\(([^)]*)\).*$/, '$1'), dpr: +this.h.renderer.getPixelRatio().toFixed(2), res: `${cv.width}x${cv.height}`, msaa: q.msaa, shadow: q.shadows ? q.shadowMapSize : 'off',
       loadMs: Math.round(this.loadMs), firstFrameMs: Math.round(this.first), warmupAvgFps: +(1000 / avg(this.warm)).toFixed(1),
       progsDuring: (this.h.renderer.info.programs?.length ?? 0) - this.progs0,
@@ -111,6 +126,7 @@ export class BenchRunner {
       avgCalls: Math.round(this.calls / this.n), avgTrisK: Math.round(this.tris / this.n / 1000), avgTroops: +(this.troopsSum / this.n).toFixed(1),
       cpuSimMs: +(this.cs / this.n).toFixed(2), cpuViewMs: +(this.cv / this.n).toFixed(2), cpuSubmitMs: +(this.cr / this.n).toFixed(2), windows, when: new Date().toISOString(),
     };
+    if (r.maxMs > 2000) r.test += ' INVALID: page paused (screen locked?)';
     this.results.push(r);
     try { localStorage.setItem('er-bench', JSON.stringify(this.results)); } catch { /* ignore */ }
     if (this.i + 1 < this.cfg.plan.length) {
@@ -126,9 +142,19 @@ export class BenchRunner {
     const rows = this.results;
     const head = 'test           profile  troops  avgFPS  1%low  p50  p95  p99   max  >33ms%  calls  tris(k)  cpu sim/view/submit ms  newShaders';
     const line = (r: BenchResult) => `${r.test.padEnd(14)} ${r.profile.padEnd(8)} ${String(r.avgTroops).padStart(6)} ${String(r.avgFps).padStart(7)} ${String(r.low1Fps).padStart(6)} ${String(r.p50Ms).padStart(4)} ${String(r.p95Ms).padStart(4)} ${String(r.p99Ms).padStart(4)} ${String(r.maxMs).padStart(5)} ${String(r.over33).padStart(7)} ${String(r.avgCalls).padStart(6)} ${String(r.avgTrisK).padStart(8)}  ${`${r.cpuSimMs}/${r.cpuViewMs}/${r.cpuSubmitMs}`.padStart(22)}  ${r.progsDuring}`;
+    let iso = '';
+    if (this.cfg.name === 'isolate') {
+      // saving of each feature = mean(base before, base after) - with feature off (p50 frame ms)
+      const lines: string[] = [];
+      for (let i = 1; i < rows.length - 1; i++) if (rows[i].test.startsWith('off:')) {
+        const b = (rows[i - 1].p50Ms + rows[i + 1].p50Ms) / 2;
+        lines.push(`  ${rows[i].test.slice(4).padEnd(10)} base ${b.toFixed(1)} ms -> ${rows[i].p50Ms} ms  saves ${(b - rows[i].p50Ms).toFixed(1)} ms (${Math.round((100 * (b - rows[i].p50Ms)) / b)}%)`);
+      }
+      iso = `\nGPU cost by elimination (Balanced, 40 troops, p50 frame time):\n${lines.join('\n')}`;
+    }
     const win = rows.filter((r) => r.windows).map((r) => `\nsustained windows (s: avg / 1% low):\n${r.windows!.map((w) => `  ${String(w.t).padStart(3)}s  ${w.avgFps} / ${w.low1Fps}`).join('\n')}`).join('');
     const r0 = rows[0];
-    const text = `Elf Royale benchmark · build ${BUILD_ID} · ${r0?.device ?? ''}\nBalanced res ${rows.find((r) => r.profile === 'Balanced')?.res ?? '-'} · High res ${rows.find((r) => r.profile === 'High')?.res ?? '-'} · load ${r0?.loadMs ?? 0} ms\n${head}\n${rows.map(line).join('\n')}${win}`;
+    const text = `Elf Royale benchmark · build ${BUILD_ID} · ${r0?.device ?? ''}\nBalanced res ${rows.find((r) => r.profile === 'Balanced')?.res ?? '-'} · High res ${rows.find((r) => r.profile === 'High')?.res ?? '-'} · load ${r0?.loadMs ?? 0} ms\n${head}\n${rows.map(line).join('\n')}${win}${iso}`;
     this.el.textContent = text + '\n';
     const mk = (label: string, fn: (b: HTMLButtonElement) => void) => { const b = document.createElement('button'); b.textContent = label; b.style.cssText = 'margin:6px 6px 0 0;font:700 12px system-ui;padding:6px 10px;border-radius:8px;border:1px solid #8aa0d0;background:#1b2550;color:#fff'; b.onclick = (e) => { e.stopPropagation(); fn(b); }; this.el.appendChild(b); };
     mk('Copy results', (b) => { navigator.clipboard?.writeText(text).then(() => { b.textContent = 'Copied ✓'; }); });

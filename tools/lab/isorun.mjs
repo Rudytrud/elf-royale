@@ -1,0 +1,10 @@
+import { chromium } from 'playwright';
+const b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+const errs = []; p.on('pageerror', (e) => errs.push(String(e)));
+await p.goto('http://localhost:5199/battle?bench=isolate&quality=balanced');
+await p.waitForFunction(() => window.__benchText, null, { timeout: 1500000, polling: 5000 });
+console.log(await p.evaluate(() => window.__benchText));
+console.log('errors', errs);
+await p.screenshot({ path: process.argv[2], type: 'jpeg', quality: 85 });
+await b.close();

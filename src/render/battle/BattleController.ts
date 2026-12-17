@@ -100,6 +100,40 @@ export class BattleController {
     this.view.onStep(this.state);
   }
 
+  /** benchmark feature isolation: restore every default, then switch one feature off */
+  private isoPipe: PipelineOptions | null = null; private isoEnv: THREE.Texture | null | undefined = undefined; private isoActive: string | null = null;
+  private applyIso(iso: string | null) {
+    if (!iso && !this.isoActive) return;
+    const scene = this.arena.scene;
+    if (this.isoPipe) { this.pipe = this.isoPipe; } else this.isoPipe = { ...this.pipe };
+    if (this.isoEnv === undefined) this.isoEnv = scene.environment;
+    // defaults
+    scene.environment = this.isoEnv;
+    for (const c of scene.children) c.visible = true;
+    this.view.group.visible = true;
+    scene.traverse((o) => { if (o.userData.isOutline || o.userData.outline) o.visible = true; });
+    this.renderer.shadowMap.enabled = this.quality.shadows; this.dirtyShadows();
+    this.renderer.setPixelRatio(this.fixedDpr || this.quality.pixelRatio);
+    let rebuild = this.isoActive === 'nobloom' || this.isoActive === 'nomsaa' || this.isoActive === 'nopost';
+    let matsDirty = this.isoActive === 'noshadow' || this.isoActive === 'noibl';
+    // one feature off
+    switch (iso) {
+      case 'nobloom': this.pipe = { ...this.pipe, bloom: false }; rebuild = true; break;
+      case 'nomsaa': this.pipe = { ...this.pipe, msaa: 0 }; rebuild = true; break;
+      case 'nooutline': scene.traverse((o) => { if (o.userData.isOutline || o.userData.outline) o.visible = false; }); break;
+      case 'nounits': this.view.group.visible = false; break;
+      case 'noenv': for (const c of scene.children) if (c !== this.view.group && !(c as THREE.Light).isLight && !(c as THREE.Camera).isCamera) c.visible = false; break;
+      case 'dpr1': this.renderer.setPixelRatio(1); break;
+      case 'noshadow': this.renderer.shadowMap.enabled = false; matsDirty = true; break;
+      case 'noibl': scene.environment = null; matsDirty = true; break;
+    }
+    if (matsDirty) scene.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) for (const mm of Array.isArray(m) ? m : [m]) mm.needsUpdate = true; });
+    if (rebuild || iso === 'dpr1' || this.isoActive === 'dpr1') this.buildComposer();
+    if (iso === 'nopost') { if (this.composer) { for (const p of this.composer.passes) (p as { dispose?: () => void }).dispose?.(); this.composer.dispose(); } this.composer = null; }
+    this.resize();
+    this.isoActive = iso && iso !== 'base' ? iso : null;
+  }
+
   private composer: EffectComposer | null = null;
   private bloom: UnrealBloomPass | null = null;
   /** dev/diagnostics: ?grade=1, ?msaa=0|2|4, ?bloom=0, ?exposure=x override the pipeline defaults */
@@ -234,6 +268,7 @@ export class BattleController {
       if (q.shadows) { this.arena.key.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize); this.arena.key.shadow.map?.dispose(); this.arena.key.shadow.map = null as unknown as THREE.WebGLRenderTarget; }
       this.buildComposer(); this.resize();
     }
+    this.applyIso(st.iso ?? null);
     this.view.onStep(this.state);
   }
 

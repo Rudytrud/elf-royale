@@ -67,7 +67,9 @@ async function place(parent: THREE.Object3D, name: string, x: number, z: number,
 export const LANTERN_H = 1.7;
 export const LANTERN_SPOTS: [number, number][] = (() => {
   const W = HALF_W, H = HALF_H;
-  return [[-W - 2.0, -5.2], [W + 2.0, 5.2], [-W - 2.0, 11.4], [W + 2.0, -11.6], [-3.6, H + 2.2], [3.6, H + 2.2], [-3.6, -H - 2.2], [3.6, -H - 2.2]];
+  return [[-W - 2.0, -5.2], [W + 2.0, 5.2], [-W - 2.0, 11.4], [W + 2.0, -11.6], [-3.6, H + 2.2], [3.6, H + 2.2], [-3.6, -H - 2.2], [3.6, -H - 2.2],
+    // village band behind the far wall + river-side lamps (CD review #1: empty top band and bare sides)
+    [-8.2, -H - 4.0], [8.2, -H - 4.0], [0, -H - 6.4], [-W - 2.4, 1.6], [W + 2.4, -1.6]];
 })();
 
 /** Visual tower heights. Models are normalised to height 1; footprint = height x model aspect
@@ -151,6 +153,14 @@ export async function dressArena(scene: THREE.Scene) {
   for (const [x, z, h] of [[W + 2.2, 11.2, 0.8], [-W - 2.1, 5.2, 0.75], [W + 2.0, -6.4, 0.7], [-W - 2.3, -12.5, 0.8], [-4.5, -H - 1.8, 0.75], [4.8, H + 1.8, 0.75]]) jobs.push(place(g, 'presents', x, z, h, rnd() * 6));
   for (const [x, z] of [[W + 1.6, 3.2], [-W - 1.6, -3.4], [W + 1.7, -12.8], [-W - 1.7, 12.6]]) jobs.push(place(g, 'candy_cane', x, z, 1.4, rnd() * 6));
   for (const [x, z] of [[-W - 3.6, 1.8], [W + 3.8, -2.2], [-W - 4.6, 14.5], [W + 4.2, -15.2]]) jobs.push(place(g, 'snow_rock', x, z, 0.9 + rnd() * 0.5, rnd() * 6));
+  // village band behind the far wall: stalls facing the arena, gift piles, candy canes, rocks
+  jobs.push(place(g, 'market_stall', -5.6, -H - 5.2, 2.5, 0));
+  jobs.push(place(g, 'market_stall', 5.8, -H - 5.4, 2.5, 0.15));
+  for (const [x, z, h] of [[-2.2, -H - 4.0, 0.8], [2.4, -H - 4.4, 0.85], [-10.4, -H - 3.0, 0.75], [10.6, -H - 3.2, 0.8], [0.4, -H - 8.2, 0.9]]) jobs.push(place(g, 'presents', x, z, h, rnd() * 6));
+  for (const [x, z] of [[-7.2, -H - 3.2], [7.0, -H - 3.0], [-3.8, -H - 7.0], [3.9, -H - 7.2]]) jobs.push(place(g, 'candy_cane', x, z, 1.5, rnd() * 6));
+  for (const [x, z] of [[-11.8, -H - 6.0], [12.2, -H - 6.4]]) jobs.push(place(g, 'snow_rock', x, z, 1.1 + rnd() * 0.5, rnd() * 6));
+  // river-side props on both outer walkways
+  jobs.push(place(g, 'presents', -W - 3.0, 2.6, 0.75, rnd() * 6), place(g, 'presents', W + 3.0, -2.8, 0.75, rnd() * 6));
   for (const [x, z, r] of [[-3.4, -H - 0.14, 0], [3.4, -H - 0.14, 0], [-3.4, H + 0.14, Math.PI], [3.4, H + 0.14, Math.PI]] as [number, number, number][]) jobs.push(place(g, 'banner', x, z, 1.7, r, 0.3));
   await Promise.all(jobs);
   return g;

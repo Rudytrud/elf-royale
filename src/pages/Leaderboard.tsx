@@ -81,11 +81,11 @@ export default function Leaderboard() {
       return Object.entries(practice.characters).map(([id, c]) => ({ key: id, name: charName(id), entry: byId.get(id), matches: c.battles, wins: c.wins, winRate: c.battles ? c.wins / c.battles : undefined })).sort(byMost).slice(0, 50);
     }
     if (board.status !== 'ok') return [];
-    if (tab === 'players') return board.players.map((p, i) => {
+    if (tab === 'players') return board.players.filter((p) => p && typeof p === 'object').map((p, i) => {
       const matches = num(p.matches); const wins = num(p.victories) ?? num(p.wins);
       return { key: String(p.wallet ?? p.name ?? i), name: String(p.name ?? 'Player').slice(0, 40), matches, wins, winRate: num(p.winRate) ?? (matches && wins !== undefined ? wins / matches : undefined) };
     }).sort(byMost).slice(0, 50);
-    return board.characters.map((c, i) => {
+    return board.characters.filter((c) => c && typeof c === 'object').map((c, i) => {
       const id = String(c.id ?? ''); const matches = num(c.battles) ?? num(c.matches); const wins = num(c.wins);
       return { key: id || String(i), name: charName(id), entry: byId.get(id), matches, wins, winRate: num(c.winRate) ?? (matches && wins !== undefined ? wins / matches : undefined) };
     }).sort((a, b) => (b.matches ?? 0) - (a.matches ?? 0)).slice(0, 50);

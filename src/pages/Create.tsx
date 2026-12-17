@@ -79,7 +79,8 @@ export default function Create() {
   // An interrupted launch (or ?step=4) jumps straight to the launch section.
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get('step');
-    if (localStorage.getItem('elfroyale.pendingLaunch') || q === '4') setTimeout(() => launchRef.current?.scrollIntoView({ block: 'start' }), 300);
+    let pending = false; try { pending = !!localStorage.getItem('elfroyale.pendingLaunch'); } catch { /* storage blocked */ }
+    if (pending || q === '4') setTimeout(() => launchRef.current?.scrollIntoView({ block: 'start' }), 300);
   }, []);
   // Render the token artwork only once the launch section is on screen (expensive on phones).
   useEffect(() => {
@@ -191,7 +192,7 @@ export default function Create() {
                   <button key={p.hex} type="button" className={`mm-swatch${color === p.hex ? ' mm-selected' : ''}`} style={{ ['--swatch' as string]: p.hex }}
                     aria-label={`Select ${p.label}`} aria-pressed={color === p.hex} title={p.label} onClick={() => s.setColor(p.hex)} />
                 ))}
-                <label className={`mm-swatch mm-swatch-custom${!isPreset ? ' mm-selected' : ''}`} style={{ ['--swatch' as string]: isPreset ? 'conic-gradient(#c1121f,#d9a02b,#1f7a3a,#2a5aa8,#6d2f9e,#c1121f)' : color }} title="Custom color">
+                <label className={`mm-swatch mm-swatch-custom${!isPreset ? ' mm-selected' : ''}`} style={{ ['--swatch' as string]: 'conic-gradient(#c1121f,#d9a02b,#1f7a3a,#2a5aa8,#6d2f9e,#c1121f)' }} title="Custom color">
                   <span className="mm-sr">Custom color</span>
                   <input type="color" value={color} onChange={(e) => s.setColor(e.target.value.toLowerCase())} />
                 </label>

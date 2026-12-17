@@ -18,7 +18,7 @@ type Slot = string | null;
 const pad = (c: Slot[]) => { const o = c.slice(0, DECK_SIZE); while (o.length < DECK_SIZE) o.push(null); return o; };
 
 function SlotArt({ c }: { c: MMChar }) {
-  const rendered = usePortrait(c.entry.config, 240, c.entry.portraitUrl);
+  const rendered = usePortrait(c.art ? undefined : c.entry.config, 240, c.art ? undefined : c.entry.portraitUrl);
   const src = c.art ?? rendered;
   return src
     ? <img src={src} alt={c.name} onError={(e) => { const i = e.currentTarget; if (!i.dataset.fb) { i.dataset.fb = '1'; i.src = '/mm/crest.webp'; } }} />
@@ -100,7 +100,7 @@ export default function Decks() {
               <div className="mm-inline mm-deck-manage">
                 <button type="button" className="mm-btn mm-btn-outline mm-btn-small" onClick={() => { store.create(); toast('New deck created — add eight characters'); }}>New deck</button>
                 <button type="button" className="mm-btn mm-btn-outline mm-btn-small" onClick={() => { store.duplicate(deck.id); toast(`Copied ${deck.name}`); }}>Duplicate</button>
-                <button type="button" className="mm-btn mm-btn-outline mm-btn-small" onClick={() => setConfirmDelete(true)}>Delete</button>
+                <button type="button" className="mm-btn mm-btn-outline mm-btn-small mm-btn-danger" onClick={() => setConfirmDelete(true)}>Delete</button>
               </div>
             </div>
             <ol className="mm-slots" aria-label="Deck cards, in rotation order">

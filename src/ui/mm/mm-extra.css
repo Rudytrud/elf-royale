@@ -8,3 +8,26 @@
 .mm-root .mm-skeleton{background:linear-gradient(90deg,#132335,#1b2f45,#132335);background-size:200% 100%;animation:mm-shimmer 1.4s linear infinite;border-radius:8px}
 @keyframes mm-shimmer{to{background-position:-200% 0}}
 @media(prefers-reduced-motion:reduce){.mm-root .mm-skeleton{animation:none}}
+/* Mobile QC (Dec 17): iOS safe areas (viewport-fit=cover) and 44px minimum touch targets on phones. */
+.mm-root .mm-navwrap{padding-left:max(5%,env(safe-area-inset-left));padding-right:max(5%,env(safe-area-inset-right))}
+.mm-root .mm-footer-inner{padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+.mm-root .mm-toast{bottom:calc(20px + env(safe-area-inset-bottom))}
+@media(max-width:800px){
+  .mm-root .mm-menu{min-width:44px;min-height:44px}
+  .mm-root .mm-wallet{min-height:44px}
+  .mm-root .mm-btn-small{min-height:44px}
+  .mm-root .mm-back{min-height:44px}
+  .mm-root .mm-footer-inner a{display:inline-flex;align-items:center;min-height:44px}
+  .mm-root .mm-close{min-width:44px;min-height:44px}
+  .mm-root .mm-swatch{width:44px;height:44px}
+  .mm-root summary{min-height:44px;display:flex;align-items:center}
+  .mm-root .mm-slot .mm-remove{width:34px;height:34px;font-size:22px;line-height:30px}
+  .mm-root .mm-slot-order button{width:34px;height:34px}
+}
+/* deck slot controls: 34px visible, 44px hit area (an invisible margin around each button) */
+@media(max-width:800px){
+  .mm-root .mm-slot .mm-remove,.mm-root .mm-slot-order button{position:relative}
+  .mm-root .mm-slot .mm-remove::after,.mm-root .mm-slot-order button::after{content:"";position:absolute;inset:-5px}
+}
+.mm-root .mm-viewer .mm-viewer-art{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;transition:opacity .35s}
+.mm-root .mm-viewer .viewer3d.is-loaded ~ .mm-viewer-art{opacity:0}

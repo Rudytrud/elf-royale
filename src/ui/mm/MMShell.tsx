@@ -92,17 +92,27 @@ export function MMShell({ children, title }: { children: ReactNode; title?: stri
   useEffect(() => { document.title = title ? `Merry Mayhem — ${title}` : 'Merry Mayhem — The Winter Kingdom'; }, [title]);
   // the approved page background also behind iOS overscroll
   useEffect(() => { const b = document.body.style.background; document.body.style.background = '#0b1725'; return () => { document.body.style.background = b; }; }, []);
+  // mobile menu: Escape or a tap outside closes it and returns focus to the toggle
+  const toggleRef = useRef<HTMLButtonElement>(null); const headerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => { setMenu(false); toggleRef.current?.focus(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    const onDown = (e: PointerEvent) => { if (headerRef.current && !headerRef.current.contains(e.target as Node)) close(); };
+    document.addEventListener('keydown', onKey); document.addEventListener('pointerdown', onDown);
+    return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onDown); };
+  }, [menu]);
   const isActive = (n: (typeof NAV)[number]) => n.end ? loc.pathname === n.to : loc.pathname.startsWith(n.to) || !!n.also?.some((p) => loc.pathname.startsWith(p));
   return (
     <div className="mm-root">
-      <header className="mm-header">
+      <header className="mm-header" ref={headerRef}>
         <div className="mm-navwrap">
           <Brand />
           <nav id="mm-nav" className={menu ? 'mm-open' : ''} aria-label="Main navigation">
             {NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.end} className={isActive(n) ? 'mm-active' : ''} aria-current={isActive(n) ? 'page' : undefined}>{n.label}</NavLink>)}
           </nav>
           <WalletBtn />
-          <button className="mm-menu" type="button" aria-label="Toggle navigation" aria-controls="mm-nav" aria-expanded={menu} onClick={() => setMenu(!menu)}>☰</button>
+          <button ref={toggleRef} className="mm-menu" type="button" aria-label="Toggle navigation" aria-controls="mm-nav" aria-expanded={menu} onClick={() => setMenu(!menu)}>☰</button>
         </div>
       </header>
       <main id="app" tabIndex={-1}>{children}</main>

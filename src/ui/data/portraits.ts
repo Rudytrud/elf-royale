@@ -4,7 +4,8 @@
 import { useEffect, useState } from 'react';
 import type { CharacterConfig } from '../../game/characterConfig';
 import { serializeConfig } from '../../game/characterConfig';
-import { renderSitePortrait } from './portraitRenderer';
+// the 3D portrait renderer (three.js + models) is loaded only when a portrait actually has to be rendered
+const renderSitePortrait = async (c: CharacterConfig, size: number) => (await import('./portraitRenderer')).renderSitePortrait(c, size);
 
 const mem = new Map<string, string>();
 const waiters = new Map<string, Set<(u: string) => void>>();

@@ -45,6 +45,8 @@ function Viewer({ c }: { c: MMChar }) {
           <Suspense fallback={<div className="mm-viewer-loading">Summoning character…</div>}>
             <CharacterViewer config={c.entry.config} onFail={() => setGl(false)} />
           </Suspense>
+          {/* approved artwork until the 3D model has loaded (hidden by CSS once .viewer3d.is-loaded) */}
+          {c.art && <img className="mm-viewer-art" src={c.art} alt="" aria-hidden="true" />}
         </div>
       ) : gl === false ? <MMPortrait c={c} className="mm-detail-portrait" eager /> : <div className="mm-viewer" aria-hidden="true">{cost}</div>}
       <p className="mm-notice">{gl === false

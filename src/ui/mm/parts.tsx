@@ -7,7 +7,8 @@ import type { MMChar } from './roster';
 
 /** approved art for starters; launched characters use the existing 3D portrait renderer (cached render) */
 export function MMPortrait({ c, className = '', eager, showCost = true }: { c: MMChar; className?: string; eager?: boolean; showCost?: boolean }) {
-  const rendered = usePortrait(c.entry.config, 240, c.entry.portraitUrl);
+  // approved art for starters: never start the 3D portrait renderer (it pulls three.js + model files)
+  const rendered = usePortrait(c.art ? undefined : c.entry.config, 240, c.art ? undefined : c.entry.portraitUrl);
   const src = c.art ?? rendered;
   return (
     <div className={`mm-portrait ${className}`}>

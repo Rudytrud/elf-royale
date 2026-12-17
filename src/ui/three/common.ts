@@ -41,6 +41,17 @@ function fallbackRig(c: CharacterConfig): CharacterRig {
 }
 
 export async function buildRig(c: CharacterConfig): Promise<CharacterRig> {
+  // Same generated, rigged models as the battle (src/assets/modelSpecs.ts); the legacy factory only for bases
+  // without a generated model. Loaded on demand, so pages without a 3D viewer never pull these modules.
+  const [{ MODEL_SPECS }, mc] = await Promise.all([import('../../assets/modelSpecs'), import('../../assets/modelCharacter')]);
+  const spec = MODEL_SPECS[c.look.base];
+  if (spec) {
+    try {
+      const rig = await mc.buildModelCharacter(c, spec);
+      try { rig.play?.('idle' as never, { loop: true } as never); } catch { /* default pose */ }
+      return rig as unknown as CharacterRig;
+    } catch (e) { console.warn('[site] generated model failed for', c.id, e); }
+  }
   const f = await loadFactory();
   if (f?.buildCharacter) {
     try {

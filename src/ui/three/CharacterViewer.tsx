@@ -21,7 +21,7 @@ export default function CharacterViewer({ config, onFail }: { config: CharacterC
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const scene = new THREE.Scene();
     const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-    cam.position.set(0.8, 1.75, 4.6);
+    cam.position.set(0.85, 1.65, 5.0); // whole plinth in frame in square (portrait-panel) containers
     const lit = stageLighting(scene, renderer);
     const lamp = new THREE.PointLight(0xffaa50, 5, 7, 1.6); lamp.position.set(-1.8, 1.6, 1.6); scene.add(lamp);
     const ped = pedestal(0.85); scene.add(ped);
@@ -38,7 +38,7 @@ export default function CharacterViewer({ config, onFail }: { config: CharacterC
     controls.enablePan = false; controls.enableDamping = true; controls.dampingFactor = 0.08;
     controls.minDistance = 3.0; controls.maxDistance = 7.5;
     controls.minPolarAngle = 0.7; controls.maxPolarAngle = 1.62;
-    controls.target.set(0, 0.98, 0);
+    controls.target.set(0, 0.82, 0);
     controls.autoRotate = !reduce; controls.autoRotateSpeed = 0.7;
     canvas.addEventListener('pointerdown', () => { controls.autoRotate = false; setDragged(true); });
     api.current = { spin: (d) => { controls.autoRotate = false; holder.rotation.y += d; } };

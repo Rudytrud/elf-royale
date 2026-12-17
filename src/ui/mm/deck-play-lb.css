@@ -28,3 +28,7 @@
   .mm-root .mm-toolbar .mm-lb-scope{width:100%}
 }
 .mm-root .mm-play-deck h3{margin-bottom:10px}
+/* visual QC: three difficulty buttons in one row on every width */
+.mm-root .mm-ai-levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mm-root .mm-ai-levels .mm-btn{padding-left:8px;padding-right:8px}
+.mm-root .mm-btn-danger{border-color:#a9574888;color:#f2c9c0}.mm-root .mm-btn-danger:hover{border-color:var(--red)}

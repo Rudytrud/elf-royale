@@ -24,11 +24,11 @@ const click = () => { audio.unlock(); audio.play('click'); };
 
 function DeckCard({ e }: { e: RosterEntry }) {
   const c = mmChar(e);
-  const rendered = usePortrait(e.config, 240, e.portraitUrl);
+  const rendered = usePortrait(c.art ? undefined : e.config, 240, c.art ? undefined : e.portraitUrl);
   const src = c.art ?? rendered;
   return (
     <li className="mm-slot">
-      {src ? <img src={src} alt={c.name} /> : <div className="mm-skeleton" style={{ width: '70%', height: '70%' }} aria-label={`${c.name} portrait loading`} />}
+      {src ? <img src={src} alt={c.name} loading="lazy" /> : <div className="mm-skeleton" style={{ width: '70%', height: '70%' }} aria-label={`${c.name} portrait loading`} />}
       <div className="mm-slot-name">{c.name}</div>
     </li>
   );
@@ -60,7 +60,7 @@ export default function Play() {
             <p>Take on the AI opponent with your deck. It follows the same rules and Spirit as you. Practice results stay on this device and are never ranked.</p>
             <div className="mm-ai-levels" role="group" aria-label="AI difficulty">
               {LEVELS.map((l) => (
-                <Link key={l.id} to={`/battle?ai=${l.id}`} className={`mm-btn ${l.id === 'easy' ? 'mm-btn-outline' : 'mm-btn-green'}`} onClick={click} aria-label={`Practice vs ${l.label} AI: ${l.desc}`}>
+                <Link key={l.id} to={`/battle?ai=${l.id}`} className={`mm-btn ${l.id === 'normal' ? 'mm-btn-green' : 'mm-btn-outline'}`} onClick={click} aria-label={`Practice vs ${l.label} AI: ${l.desc}`}>
                   {l.label}<small>{l.desc}</small>
                 </Link>
               ))}

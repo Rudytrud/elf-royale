@@ -11,6 +11,10 @@ const SNOWBALL = { file: 'chars2/props/snowball.glb', socket: 'prop.R' as const,
 const LANCE = { file: 'chars2/props/candy_lance.glb', socket: 'prop.R' as const, pos: [0, 0.0, 0] as [number, number, number], rot: [2.3, 0, 0] as [number, number, number], scale: 0.85 };
 const DAGGER_R = { file: 'chars2/props/iron_dagger.glb', socket: 'prop.R' as const, pos: [0, 0.02, 0.01] as [number, number, number], rot: [0.3, 0, 0] as [number, number, number], scale: 1.0 };
 const DAGGER_L = { ...DAGGER_R, socket: 'prop.L' as const };
+// generated Dec 16: the Grump's coal shovel + coal sack (its original design), Santa's ruby sword
+const SHOVEL = { file: 'chars2/props/coal_shovel.glb', socket: 'prop.R' as const, pos: [0, 0.02, 0.0] as [number, number, number], rot: [1.57, 0, 0] as [number, number, number], scale: 0.78 };
+const SACK = { file: 'chars2/props/coal_sack.glb', socket: 'prop.L' as const, pos: [0, -0.12, 0.02] as [number, number, number], rot: [0, 0, 0] as [number, number, number], scale: 0.34 };
+const SANTA_SWORD = { file: 'chars2/props/santa_sword.glb', socket: 'prop.R' as const, pos: [0, 0.02, 0.0] as [number, number, number], rot: [1.57, 0, 0] as [number, number, number], scale: 0.66 };
 const HAMMER = { file: 'chars2/props/war_hammer.glb', socket: 'prop.R' as const, pos: [0, 0.02, 0.0] as [number, number, number], rot: [1.57, 0, 0] as [number, number, number], scale: 0.62 };
 
 
@@ -47,7 +51,7 @@ export const MODEL_SPECS: Record<string, ModelBaseSpec> = {
   },
   grump: {
     file: 'chars2/grump.glb', heightTiles: 1.0, ringRadius: 0.5,
-    props: { twin_daggers: [DAGGER_R, DAGGER_L] }, defaultProps: ['twin_daggers'],
+    props: { twin_daggers: [SHOVEL, SACK] }, defaultProps: ['twin_daggers'],
     lodDist: [14, 26],
   },
   reindeer_rider: {
@@ -69,7 +73,7 @@ export const MODEL_SPECS: Record<string, ModelBaseSpec> = {
   santa: {
     file: 'chars2/santa.glb', heightTiles: 1.05, ringRadius: 0.5,
     outfitHue: 0.99, outfitHueWidth: 0.05,
-    props: { snowflake_staff: [STAFF], candy_sword: [SWORD] }, defaultProps: ['snowflake_staff'],
+    props: { snowflake_staff: [STAFF], candy_sword: [SANTA_SWORD] }, defaultProps: ['snowflake_staff'],
     lodDist: [14, 26],
   },
 };

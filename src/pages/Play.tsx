@@ -1,70 +1,96 @@
-// /play — mode select. Practice vs AI (Easy/Normal/Hard) is live; online PvP is honestly marked
-// "Coming soon" (no fake opponents). Shows the current deck and local practice stats.
-import { Link } from 'react-router-dom';
+// Merry Mayhem Play — approved design (merry-mayhem-frontend/dist/app.js play()), now in-app:
+// Practice vs AI (Easy/Normal/Hard -> /battle?ai=) and the AI-vs-AI demo (/battle?demo=1).
+// Online PvP is honestly marked as not available yet (no fake opponents). Shows the exact deck the
+// battle will use (resolveDeck reads 'elfroyale.activeDeck') and the practice record on this device.
 import { useMemo } from 'react';
-import { SiteShell } from '../ui/shell/SiteShell';
-import { Icon } from '../ui/components/Icon';
+import { Link } from 'react-router-dom';
+import { MMShell, MMPage } from '../ui/mm/MMShell';
+import { mmChar } from '../ui/mm/roster';
 import { useRosterSafe } from '../ui/data/sources';
+import { usePortrait } from '../ui/data/portraits';
 import { readPractice } from '../ui/data/practiceStats';
-import { BattleCard } from '../ui/battle/CardTray';
 import { resolveDeck } from '../ui/battle/deck';
+import { useDecks, isComplete, DECK_SIZE } from '../ui/data/decks';
 import { audio } from '../audio/audio';
-import '../ui/battle/battle.css';
+import type { RosterEntry } from '../game/characterConfig';
+import '../ui/mm/deck-play-lb.css';
 
 const LEVELS = [
   { id: 'easy', label: 'Easy', desc: 'Slow to react' },
   { id: 'normal', label: 'Normal', desc: 'Defends & pushes' },
   { id: 'hard', label: 'Hard', desc: 'Punishes mistakes' },
 ] as const;
+const click = () => { audio.unlock(); audio.play('click'); };
 
-export default function Play() {
-  const roster = useRosterSafe();
-  const deck = useMemo(() => resolveDeck(roster), [roster]);
-  const stats = useMemo(() => readPractice(), []);
-  const avg = deck.length ? deck.reduce((a, e) => a + (e.config ? cost(e.config.combatClass) : 0), 0) / deck.length : 0;
+function DeckCard({ e }: { e: RosterEntry }) {
+  const c = mmChar(e);
+  const rendered = usePortrait(e.config, 240, e.portraitUrl);
+  const src = c.art ?? rendered;
   return (
-    <SiteShell>
-      <main className="er-play">
-        <div className="er-play-inner">
-          <div className="er-play-head"><Icon name="swords" size={34} style={{ color: 'var(--gold-400)' }} /><h1>Choose your battle</h1></div>
-          <div className="er-play-grid">
-            <section className="er-panel" aria-labelledby="pr-h">
-              <h2 id="pr-h">Practice vs AI</h2>
-              <p>Three-minute battle against a computer opponent that follows the same rules and Spirit as you. Practice results are kept on this device only and are never ranked.</p>
-              <div className="er-diff">
-                {LEVELS.map((l) => (
-                  <Link key={l.id} to={`/battle?ai=${l.id}`} className={`er-btn ${l.id === 'hard' ? 'red' : 'green'}`} onClick={() => { audio.unlock(); audio.play('click'); }}>
-                    {l.label}<small>{l.desc}</small>
-                  </Link>
-                ))}
-              </div>
-              {stats.matches > 0 && (
-                <div className="er-stats" aria-label="Practice record on this device">
-                  <span>Practice matches <b>{stats.matches}</b></span><span>Wins <b>{stats.wins}</b></span><span>Losses <b>{stats.losses}</b></span><span>Best streak <b>{stats.bestStreak}</b></span>
-                </div>
-              )}
-            </section>
-            <section className="er-panel er-soon" aria-labelledby="pvp-h">
-              <h2 id="pvp-h">Online PvP <span className="er-badge">Coming soon</span></h2>
-              <p>Real-time battles against other players are not available yet. We will never fill matches with fake online opponents.</p>
-              <button className="er-btn navy" disabled aria-disabled="true"><Icon name="lock" size={18} /> Not available yet</button>
-            </section>
-          </div>
-          <section className="er-panel" style={{ marginTop: 22 }} aria-labelledby="deck-h">
-            <h2 id="deck-h">Your battle deck</h2>
-            <p>Average Spirit cost {avg.toFixed(1)}. Change cards in the deck builder — your active deck is used in every battle.</p>
-            <div className="er-deck">
-              {deck.map((e, i) => (
-                <BattleCard key={e.config.id} index={i} config={e.config} cost={cost(e.config.combatClass)} spirit={99} selected={false} shake={false} onPointerDown={() => {}} />
-              ))}
-            </div>
-            <Link to="/decks" className="er-btn navy"><Icon name="cards" size={18} /> Open deck builder</Link>
-          </section>
-        </div>
-      </main>
-    </SiteShell>
+    <li className="mm-slot">
+      {src ? <img src={src} alt={c.name} /> : <div className="mm-skeleton" style={{ width: '70%', height: '70%' }} aria-label={`${c.name} portrait loading`} />}
+      <div className="mm-slot-name">{c.name}</div>
+    </li>
   );
 }
 
-import { CLASS_STATS, type CombatClass } from '../sim/config';
-function cost(c: CombatClass) { return CLASS_STATS[c].cost; }
+export default function Play() {
+  const roster = useRosterSafe();
+  const battleDeck = useMemo(() => resolveDeck(roster), [roster]);
+  const stats = useMemo(() => readPractice(), []);
+  const { decks, activeId } = useDecks();
+  const selected = decks.find((d) => d.id === activeId);
+  const selectedIncomplete = selected && !isComplete(selected);
+  const avg = battleDeck.length ? (battleDeck.reduce((s, e) => s + mmChar(e).cost, 0) / battleDeck.length).toFixed(1) : '—';
+  return (
+    <MMShell title="Play">
+      <MMPage title="The North Pole arena" desc="Build your deck, deploy troops and defend your kingdom.">
+        <div className="mm-play-banner">
+          <img src="/mm/arena-concept.webp" alt="Merry Mayhem approved winter arena concept" />
+          <span className="mm-image-note" style={{ top: 12, bottom: 'auto' }}>Arena concept art</span>
+          <div>
+            <h2>Battle for the crown.</h2>
+            <p>Three-minute real-time strategy battles. Free to play.</p>
+            <Link className="mm-btn mm-btn-primary" to="/battle?ai=normal" onClick={click}>Play a match</Link>
+          </div>
+        </div>
+        <div className="mm-play-modes">
+          <section className="mm-panel" aria-labelledby="practice-h">
+            <h3 id="practice-h">Practice battle</h3>
+            <p>Take on the AI opponent with your deck. It follows the same rules and Spirit as you. Practice results stay on this device and are never ranked.</p>
+            <div className="mm-ai-levels" role="group" aria-label="AI difficulty">
+              {LEVELS.map((l) => (
+                <Link key={l.id} to={`/battle?ai=${l.id}`} className={`mm-btn ${l.id === 'easy' ? 'mm-btn-outline' : 'mm-btn-green'}`} onClick={click} aria-label={`Practice vs ${l.label} AI: ${l.desc}`}>
+                  {l.label}<small>{l.desc}</small>
+                </Link>
+              ))}
+            </div>
+          </section>
+          <section className="mm-panel" aria-labelledby="demo-h">
+            <h3 id="demo-h">Watch a battle</h3>
+            <p>See the two kingdoms compete automatically in demonstration mode.</p>
+            <Link className="mm-btn mm-btn-outline" to="/battle?demo=1" onClick={click}>Watch demo</Link>
+          </section>
+        </div>
+
+        <section className="mm-panel mm-play-deck" aria-labelledby="deck-h">
+          <h3 id="deck-h">Your battle deck</h3>
+          <p>
+            {selectedIncomplete
+              ? `“${selected!.name}” has ${selected!.cards.filter(Boolean).length} of ${DECK_SIZE} characters, so battles use your last complete deck, shown below.`
+              : 'These eight characters are used in your next battle. The first four start in your hand.'}
+          </p>
+          <ol className="mm-slots" aria-label="Battle deck, in rotation order">
+            {battleDeck.map((e) => <DeckCard key={e.config.id} e={e} />)}
+          </ol>
+          <div className="mm-stats">
+            <div className="mm-stat"><span>Average Spirit</span><strong>{avg}</strong></div>
+            <div className="mm-stat"><span>Practice record (this device)</span><strong>{stats.matches ? `${stats.wins}W · ${stats.losses}L` : '—'}</strong></div>
+          </div>
+          <Link className="mm-btn mm-btn-outline" to="/decks">Edit my deck</Link>
+        </section>
+        <p className="mm-notice">Online PvP is coming soon. Matches are never filled with fake online opponents.</p>
+      </MMPage>
+    </MMShell>
+  );
+}

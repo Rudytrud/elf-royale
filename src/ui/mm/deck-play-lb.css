@@ -1,0 +1,30 @@
+/* Layout glue for My deck / Play / Leaderboard (not in the approved stylesheet). Approved tokens only. */
+.mm-root ol.mm-slots{list-style:none;padding:0;margin-bottom:0}
+.mm-root .mm-deck-head{display:flex;flex-wrap:wrap;gap:12px 15px;align-items:flex-start}
+.mm-root .mm-deck-head .mm-deck-manage{align-self:flex-end}
+.mm-root .mm-deck-head .mm-field{flex:1 1 200px;max-width:300px;margin-bottom:0}
+.mm-root .mm-deck-head select{max-width:100%}
+.mm-root .mm-deck-manage{gap:8px}
+.mm-root .mm-deck-metrics .mm-btn+.mm-btn{margin-top:0}
+.mm-root .mm-deck-metrics a.mm-btn,.mm-root .mm-play-modes a.mm-btn,.mm-root .mm-play-banner a.mm-btn{text-decoration:none}
+.mm-root .mm-ai-levels{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.mm-root .mm-play-modes .mm-ai-levels .mm-btn{margin-top:0;flex:1 1 120px;flex-direction:column;gap:2px;line-height:1.2}
+.mm-root .mm-ai-levels small{font-weight:500;font-size:12px;opacity:.85}
+.mm-root .mm-play-deck{margin-top:20px}
+.mm-root .mm-play-deck .mm-slots{grid-template-columns:repeat(8,minmax(0,1fr))}
+.mm-root .mm-play-deck .mm-stats{margin:16px 0 0}
+.mm-root .mm-play-deck .mm-btn{margin-top:18px}
+.mm-root .mm-lb-scope{margin-left:auto}
+.mm-root .mm-lb-note{margin:-10px 0 18px}
+.mm-root .mm-table td.mm-num,.mm-root .mm-table th.mm-num{text-align:right;font-variant-numeric:tabular-nums}
+.mm-root .mm-table td.mm-muted{color:var(--muted)}
+.mm-root .mm-lb-loading{display:grid;gap:10px}
+@media(max-width:800px){
+  .mm-root .mm-lb-scope{margin-left:0}
+  .mm-root .mm-play-deck .mm-slots{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:500px){
+  .mm-root .mm-deck-head .mm-field{max-width:none;flex-basis:100%}
+  .mm-root .mm-toolbar .mm-lb-scope{width:100%}
+}
+.mm-root .mm-play-deck h3{margin-bottom:10px}

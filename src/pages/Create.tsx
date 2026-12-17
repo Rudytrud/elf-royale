@@ -1,169 +1,53 @@
-// /create — Character creator + launchpad (design-reference/04-character-creator.png).
-import { useEffect, useMemo, useRef, useState } from 'react';
+// /create — Merry Mayhem character creator + launchpad (approved design: merry-mayhem-frontend/dist/app.js creator()).
+// Live 3D preview, real parts registry options, real draft store and the real wallet launch flow.
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SiteShell } from '../ui/shell/SiteShell';
-import { CandyButton } from '../ui/components/kit';
-import { Icon, CLASS_ICON } from '../ui/components/Icon';
+import { MMShell, MMPage } from '../ui/mm/MMShell';
+import { CLASS_LABEL } from '../ui/mm/roster';
 import { toast } from '../ui/components/Toast';
 import { loadFactory } from '../ui/data/factory';
-import { sanitizeLook } from '../assets/parts';
-import { BASES, BASE_IDS, SWATCHES } from '../assets/parts';
-import { CLASS_LABEL, CLASS_STATS } from '../sim/config';
-import type { BaseModelId, CharacterConfig } from '../game/characterConfig';
-import { useCreator, optionsFor, type Category, type Step } from '../ui/create/useCreator';
+import { BASES, BASE_IDS, SWATCHES, validateLook } from '../assets/parts';
+import { CLASS_STATS } from '../sim/config';
+import type { BaseModelId } from '../game/characterConfig';
+import { useCreator, optionsFor } from '../ui/create/useCreator';
 import { PreviewStage, type PreviewHandle } from '../ui/create/PreviewStage';
-import { PartGlyph, ShirtIcon, HelmetIcon, PaletteIcon } from '../ui/create/icons';
-import { LaunchPanel, TokenForm } from '../ui/create/LaunchStep';
+import { LaunchPanel } from '../ui/create/LaunchStep';
 import { getLaunchStatus } from '../solana/launchClient';
+import { cleanTicker, LIMITS, sanitizeToken, type FieldErrors, type LaunchStatusResponse, type TokenForm } from '../solana/launchShared';
 import { saveCustomCharacter } from '../data/customCharacters';
-import type { FieldErrors, LaunchStatusResponse } from '../solana/launchShared';
-import '../ui/create/create.css';
+import { importLegacyDraft } from '../ui/mm/create/legacyDraft';
+import '../ui/mm/create/creator-mm.css';
 
-const STEPS: { n: Step; label: string; icon: JSX.Element }[] = [
-  { n: 1, label: 'Character', icon: <Icon name="crown" size={26} /> },
-  { n: 2, label: 'Customize', icon: <ShirtIcon size={24} /> },
-  { n: 3, label: 'Combat Class', icon: <Icon name="swords" size={24} /> },
-  { n: 4, label: 'Launch Token', icon: <Icon name="rocket" size={24} /> },
+importLegacyDraft();
+
+/** approved design swatches (presets); the model system accepts any #rrggbb, offered via the custom picker */
+const PRESETS = [
+  { hex: '#286344', label: 'Evergreen' }, { hex: '#8f3545', label: 'Berry red' }, { hex: '#35689c', label: 'Frost blue' },
+  { hex: '#b99a53', label: 'Antique gold' }, { hex: '#694d87', label: 'Plum' }, { hex: '#5f6976', label: 'Slate' },
 ];
+const colorName = (hex: string) => PRESETS.find((p) => p.hex === hex)?.label ?? SWATCHES.find((p) => p.hex === hex)?.label ?? hex;
 
-const TABS: { id: Category; label: string; icon: JSX.Element }[] = [
-  { id: 'outfit', label: 'Outfit', icon: <ShirtIcon size={22} /> },
-  { id: 'armor', label: 'Armor', icon: <HelmetIcon size={22} /> },
-  { id: 'weapon', label: 'Weapon', icon: <Icon name="sword" size={22} /> },
-  { id: 'accessory', label: 'Accessory', icon: <Icon name="crown" size={22} /> },
-  { id: 'color', label: 'Color', icon: <PaletteIcon size={22} /> },
-];
+function download(name: string, obj: unknown) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a'); a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
-function Stepper({ step, onStep }: { step: Step; onStep(s: Step): void }) {
+function TokField({ id, label, errors, max, area, placeholder, optional, onEdit }: {
+  id: keyof TokenForm; label: string; errors: FieldErrors; max?: number; area?: boolean; placeholder?: string; optional?: boolean; onEdit(id: string): void;
+}) {
+  const value = useCreator((s) => (s.token[id] as string | undefined) ?? '');
+  const setToken = useCreator((s) => s.setToken);
+  const err = errors[id];
+  const change = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    setToken({ [id]: id === 'ticker' ? cleanTicker(e.target.value) : e.target.value }); onEdit(id);
+  };
+  const common = { id: `tok-${id}`, name: id, value, maxLength: max, placeholder, onChange: change, 'aria-invalid': !!err || undefined, 'aria-describedby': err ? `tok-${id}-err` : undefined };
   return (
-    <nav className="stepper" aria-label="Creation steps">
-      <ol>
-        {STEPS.map((s) => (
-          <li key={s.n}>
-            <button type="button" className={`stepper__item ${s.n === step ? 'is-active' : ''} ${s.n < step ? 'is-done' : ''}`} aria-current={s.n === step ? 'step' : undefined} onClick={() => onStep(s.n)}>
-              <span className="stepper__num">{s.n === step ? s.icon : s.n}</span>
-              {s.n !== step && <span className="stepper__icon">{s.icon}</span>}
-              <span className="stepper__label">{s.label}</span>
-            </button>
-          </li>
-        ))}
-      </ol>
-    </nav>
-  );
-}
-
-function BaseTile({ id, active, onPick }: { id: BaseModelId; active: boolean; onPick(): void }) {
-  const b = BASES[id];
-  const cfg = useMemo<CharacterConfig>(() => ({ schema: 1, id: `base:${id}`, name: b.label, combatClass: b.defaultClass, look: { base: id, ...b.defaultLook } }), [id, b]);
-  const url = useFactoryRender(cfg, 224, 'bust');
-  return (
-    <button type="button" className={`base-tile ${active ? 'is-active' : ''}`} aria-pressed={active} aria-label={b.label} onClick={onPick} title={b.label} style={{ ['--outfit' as string]: b.defaultLook.outfitColor }}>
-      {url ? <img src={url} alt="" draggable={false} /> : <span className="base-tile__emblem" aria-hidden="true"><Icon name={CLASS_ICON[b.defaultClass]} size={34} /></span>}
-      <span className="base-tile__name">{b.label}</span>
-    </button>
-  );
-}
-
-function SummaryCard() {
-  const { look, combatClass, name } = useCreator();
-  const cfg = useMemo<CharacterConfig>(() => ({ schema: 1, id: 'summary', name, combatClass, look }), [look, combatClass, name]);
-  const url = useFactoryRender(cfg, 160, 'bust');
-  const sw = SWATCHES.find((x) => x.hex === look.outfitColor.toLowerCase());
-  return (
-    <aside className="summary" aria-label="Your character so far">
-      <div className="summary__img" style={{ ['--outfit' as string]: look.outfitColor }}>{url && <img src={url} alt="" />}</div>
-      <p className="summary__name">{name || BASES[look.base].label}</p>
-      <dl className="summary__rows">
-        <div><dt>Base</dt><dd>{BASES[look.base].label}</dd></div>
-        <div><dt>Class</dt><dd><Icon name={CLASS_ICON[combatClass]} size={15} />{CLASS_LABEL[combatClass]}</dd></div>
-        <div><dt>Color</dt><dd><i className="summary__dot" style={{ background: look.outfitColor }} />{sw?.label ?? look.outfitColor}</dd></div>
-      </dl>
-    </aside>
-  );
-}
-
-function ClassPanel() {
-  const { name, setName, combatClass, cycleClass, look } = useCreator();
-  const st = CLASS_STATS[combatClass];
-  const allowed = BASES[look.base].classes;
-  return (
-    <div className="side">
-      <label className="h-side" htmlFor="char-name">Character Name</label>
-      <div className="namebox"><input id="char-name" value={name} maxLength={24} onChange={(e) => setName(e.target.value)} autoComplete="off" spellCheck={false} /><Icon name="pencil" size={22} /></div>
-      <hr className="side__rule" />
-      <h2 className="h-side" id="cls-h">Combat Class</h2>
-      <div className="classpick" role="group" aria-labelledby="cls-h">
-        <button type="button" className="arrow" aria-label="Previous class" onClick={() => cycleClass(-1)} disabled={allowed.length < 2}><Icon name="chevronLeft" size={30} /></button>
-        <div className="classpick__pill" aria-live="polite"><Icon name={CLASS_ICON[combatClass]} size={30} /><span>{CLASS_LABEL[combatClass]}</span></div>
-        <button type="button" className="arrow" aria-label="Next class" onClick={() => cycleClass(1)} disabled={allowed.length < 2}><Icon name="chevronRight" size={30} /></button>
-      </div>
-      <div className="stats" title="Stats come from the class only. Looks never change combat power.">
-        <div className="stat"><span className="stat__ico stat__ico--hp"><Icon name="heart" size={26} /></span><span>Health</span><b className="num">{st.hp}</b></div>
-        <div className="stat"><span className="stat__ico stat__ico--dmg"><Icon name="sword" size={24} /></span><span>Damage</span><b className="num">{st.damage}</b></div>
-        <div className="stat"><span className="stat__ico stat__ico--sp"><Icon name="drop" size={26} /></span><span>Spirit Cost</span><b className="num">{st.cost}</b></div>
-      </div>
-      <p className="side__ability"><b>{st.abilityName}.</b> {st.abilityText}</p>
-    </div>
-  );
-}
-
-/** Full-body factory render (cached by the factory); null until ready or if the factory is unavailable. */
-/** Factory render (fresh per session; the factory caches by look). */
-function useFactoryRender(cfg: CharacterConfig, size: number, framing: 'full' | 'bust'): string | null {
-  const [url, setUrl] = useState<string | null>(null);
-  const key = JSON.stringify(cfg.look) + cfg.combatClass;
-  useEffect(() => {
-    let live = true; setUrl(null);
-    const t = setTimeout(() => {
-      void loadFactory().then((f) => (f?.renderPortrait as undefined | ((c: CharacterConfig, n: number, o?: unknown) => Promise<string>))?.(cfg, size, { framing }))
-        .then((u) => { if (live && typeof u === 'string') setUrl(u); }).catch(() => undefined);
-    }, 250);
-    return () => { live = false; clearTimeout(t); };
-  }, [key, size, framing]); // eslint-disable-line react-hooks/exhaustive-deps
-  return url;
-}
-
-function ItemThumb({ cat, id }: { cat: Exclude<Category, 'color'>; id: string }) {
-  const { look, combatClass, name } = useCreator();
-  const cfg = useMemo(() => ({ schema: 1 as const, id: `thumb:${cat}:${id}`, name, combatClass, look: sanitizeLook({ ...look, [cat]: id }, combatClass) }), [cat, id, look, combatClass, name]);
-  const url = useFactoryRender(cfg, 176, cat === 'accessory' ? 'bust' : 'full');
-  return url ? <img className={`item__img item__img--${cat}`} src={url} alt="" draggable={false} /> : <span className="item__glyph"><PartGlyph cat={cat} id={id} /></span>;
-}
-
-function Wardrobe() {
-  const { tab, setTab, look, combatClass, setPart, setColor } = useCreator();
-  const track = useRef<HTMLDivElement>(null);
-  const items = tab === 'color' ? [] : optionsFor(tab, look.base, combatClass);
-  const current = tab === 'color' ? '' : look[tab];
-  const scroll = (d: number) => track.current?.scrollBy({ left: d * track.current.clientWidth * 0.8, behavior: 'smooth' });
-  return (
-    <div className="wardrobe">
-      <div className="tabs" role="tablist" aria-label="Customize">
-        {TABS.map((t) => (
-          <button key={t.id} type="button" role="tab" id={`tab-${t.id}`} aria-label={t.label} title={t.label} aria-selected={tab === t.id} aria-controls="wardrobe-panel" className={`tab ${tab === t.id ? 'is-active' : ''}`} onClick={() => setTab(t.id)}>{t.icon}<span className="tab__label">{t.label}</span></button>
-        ))}
-      </div>
-      <div className="wardrobe__body" id="wardrobe-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-        {tab !== 'color' ? (
-          <>
-            <button type="button" className="arrow arrow--sm" aria-label="Scroll items left" onClick={() => scroll(-1)}><Icon name="chevronLeft" size={28} /></button>
-            <div className="carousel" ref={track}>
-              {items.map((o) => (
-                <button key={o.id} type="button" className={`item ${o.id === current ? 'is-active' : ''}`} aria-pressed={o.id === current} onClick={() => setPart(tab, o.id)} title={o.desc ?? o.label} style={{ ['--outfit' as string]: look.outfitColor }}>
-                  <ItemThumb cat={tab} id={o.id} />
-                  <span className="item__label">{o.label}</span>
-                </button>
-              ))}
-            </div>
-            <button type="button" className="arrow arrow--sm" aria-label="Scroll items right" onClick={() => scroll(1)}><Icon name="chevronRight" size={28} /></button>
-          </>
-        ) : <p className="wardrobe__hint">Pick an outfit colour. It tints the outfit only — never stats.</p>}
-        <div className="swatches" role="radiogroup" aria-label="Outfit colour">
-          {SWATCHES.map((s) => (
-            <button key={s.id} type="button" role="radio" aria-checked={look.outfitColor.toLowerCase() === s.hex} aria-label={s.label} title={s.label} className={`swatch ${look.outfitColor.toLowerCase() === s.hex ? 'is-active' : ''}`} style={{ ['--sw' as string]: s.hex }} onClick={() => setColor(s.hex)} />
-          ))}
-        </div>
-      </div>
+    <div className="mm-field">
+      <label htmlFor={`tok-${id}`}>{label}{optional && <span className="mm-muted mm-optional"> (optional)</span>}{max && area && <span className="mm-muted mm-count">{value.length}/{max}</span>}</label>
+      {area ? <textarea {...common} /> : <input type="text" autoComplete="off" spellCheck={false} {...common} />}
+      {err && <p className="mm-field-err" id={`tok-${id}-err`}>{err}</p>}
     </div>
   );
 }
@@ -171,19 +55,38 @@ function Wardrobe() {
 export default function Create() {
   const nav = useNavigate();
   const s = useCreator();
+  const { look, combatClass } = s;
   const config = useMemo(() => s.config(), [s.name, s.combatClass, s.look]); // eslint-disable-line react-hooks/exhaustive-deps
   const preview = useRef<PreviewHandle>(null);
+  const launchRef = useRef<HTMLDivElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<LaunchStatusResponse | null>(null);
   const [portrait, setPortrait] = useState<string | null>(null);
   const [tokErrors, setTokErrors] = useState<FieldErrors>({});
-  const step = s.step;
+  const [launchSeen, setLaunchSeen] = useState(false);
 
-  useEffect(() => { document.title = 'Create a Character — Elf Royale'; void getLaunchStatus().then(setStatus); }, []);
+  const base = BASES[look.base];
+  const st = CLASS_STATS[combatClass];
+  const outfits = optionsFor('outfit', look.base, combatClass);
+  const armors = optionsFor('armor', look.base, combatClass);
+  const weapons = optionsFor('weapon', look.base, combatClass);
+  const accessories = optionsFor('accessory', look.base, combatClass);
+  const color = look.outfitColor.toLowerCase();
+  const isPreset = PRESETS.some((p) => p.hex === color);
+  const labelOf = (list: { id: string; label: string }[], id: string) => list.find((o) => o.id === id)?.label ?? id;
+
+  useEffect(() => { void getLaunchStatus().then(setStatus); }, []);
+  // An interrupted launch (or ?step=4) jumps straight to the launch section.
   useEffect(() => {
-    const q = Number(new URLSearchParams(window.location.search).get('step'));
-    if (localStorage.getItem('elfroyale.pendingLaunch')) s.setStep(4);
-    else if (q >= 1 && q <= 4) s.setStep(q as Step);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    const q = new URLSearchParams(window.location.search).get('step');
+    if (localStorage.getItem('elfroyale.pendingLaunch') || q === '4') setTimeout(() => launchRef.current?.scrollIntoView({ block: 'start' }), 300);
+  }, []);
+  // Render the token artwork only once the launch section is on screen (expensive on phones).
+  useEffect(() => {
+    const el = launchRef.current; if (!el) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setLaunchSeen(true); io.disconnect(); } }, { rootMargin: '200px' });
+    io.observe(el); return () => io.disconnect();
+  }, []);
 
   // Token artwork: the factory's full-body render on the creator's teal spotlight; falls back to the live preview.
   const takePortrait = async () => {
@@ -200,12 +103,14 @@ export default function Create() {
     }
     const u = preview.current?.snapshot(512); if (u) setPortrait(u);
   };
+  const cfgKey = JSON.stringify(config);
   useEffect(() => {
-    if (step !== 4) return;
-    if (!s.token.name && !s.token.ticker) s.setToken({ name: config.name, ticker: config.name.replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase() });
-    const t = setTimeout(() => { void takePortrait(); }, 300);
+    if (!launchSeen) return;
+    const t = setTimeout(() => { void takePortrait(); }, 1200);
     return () => clearTimeout(t);
-  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [launchSeen, cfgKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const clearErr = (id: string) => { if (tokErrors[id]) { const n = { ...tokErrors }; delete n[id]; setTokErrors(n); } };
 
   const tryBattle = () => {
     const saved = saveCustomCharacter(config, portrait ?? preview.current?.snapshot(256) ?? undefined);
@@ -213,65 +118,131 @@ export default function Create() {
     nav(`/battle?preview=${encodeURIComponent(saved.config.id)}`);
   };
 
-  const next = () => s.setStep(Math.min(4, step + 1) as Step);
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!s.name.trim()) { toast('Enter a character name first'); nameRef.current?.focus(); return; }
+    const bad = validateLook(look, combatClass);
+    if (bad.length) { toast(bad[0]); return; }
+    // drafts may be incomplete; only flag fields that are filled in but invalid
+    const { errors } = sanitizeToken(s.token);
+    const filled = Object.fromEntries(Object.entries(errors).filter(([k]) => ((s.token as unknown as Record<string, string | undefined>)[k] ?? '').trim()));
+    setTokErrors(filled);
+    s.setToken({}); // persists the draft through the store
+    toast(Object.keys(filled).length ? 'Draft saved. Some token details need fixing before launch.' : 'Character draft saved on this device');
+  };
+
+  const exportDraft = () => {
+    download('merry-mayhem-character-draft.json', {
+      schemaVersion: 1, base: look.base, name: config.name, color, outfit: look.outfit, armor: look.armor, weapon: look.weapon,
+      accessory: look.accessory, role: combatClass, ticker: s.token.ticker, description: s.token.description,
+    });
+    toast('Configuration exported');
+  };
 
   return (
-    <SiteShell className="create-page">
-      <div className="create">
-        <header className="create__banner">
-          <h1><span className="create__ribbon">Create Your Character</span></h1>
-        </header>
-
-        <div className={`create__grid step-${step}`}>
-          <div className="create__rail">
-            <Stepper step={step} onStep={s.setStep} />
-            <SummaryCard />
-          </div>
-
-          <section className="bench" aria-label="Character workbench">
-            <span className="panel__snow" aria-hidden="true" />
-            {step < 4 ? (
-              <div className="bench__left">
-                <h2 className="h-side h-side--center">Base Model</h2>
-                <div className="basegrid">
-                  {BASE_IDS.map((id) => <BaseTile key={id} id={id} active={s.look.base === id} onPick={() => s.setBase(id)} />)}
-                </div>
-              </div>
-            ) : (
-              <div className="bench__left bench__left--form">
-                <h2 className="h-side">Token Details</h2>
-                <TokenForm errors={tokErrors} />
-              </div>
-            )}
-
-            <div className="bench__stage">
+    <MMShell title="Create your character">
+      <MMPage title="Create your character" desc="Choose a template and prepare a launch. All verified characters become available to players at no cost.">
+        <div className="mm-creator">
+          <div className="mm-panel mm-creator-preview">
+            <div className="mm-viewer mm-create-viewer">
+              <span className="mm-cost" title="Spirit cost">{st.cost}</span>
               <PreviewStage ref={preview} config={config} />
             </div>
-            {step < 4 && <div className="bench__wardrobe"><Wardrobe /></div>}
+            <h2 id="preview-name">{config.name}</h2>
+            <p id="preview-meta" className="mm-muted mm-preview-meta">{CLASS_LABEL[combatClass]} · {labelOf(outfits, look.outfit)} outfit · {labelOf(weapons, look.weapon)}</p>
+            <div className="mm-inline" style={{ marginTop: 12 }}>
+              <span id="preview-color" className="mm-color-chip" style={{ background: color }} />
+              <span className="mm-muted" style={{ fontSize: 14 }}>Selected color · {colorName(color)}</span>
+            </div>
+            <p className="mm-notice">Live 3D preview of the real game model. It updates with every change and matches how this character appears in battle. Drag to rotate. Looks never change combat stats.</p>
+          </div>
 
-            <div className="bench__right">
-              {step < 4 ? <ClassPanel /> : (
-                <LaunchPanel status={status} portrait={portrait} onRetakePortrait={() => { void takePortrait(); }} onTryBattle={tryBattle} errors={tokErrors} setErrors={setTokErrors} />
-              )}
+          <form id="create-form" className="mm-panel" onSubmit={save} noValidate>
+            <div className="mm-step-label">Character design</div>
+            <div className="mm-field">
+              <label htmlFor="base">Base template</label>
+              <select id="base" name="base" value={look.base} onChange={(e) => s.setBase(e.target.value as BaseModelId)}>
+                {BASE_IDS.map((id) => <option key={id} value={id}>{BASES[id].label}</option>)}
+              </select>
+            </div>
+            <div className="mm-field">
+              <label htmlFor="name">Character name</label>
+              <input ref={nameRef} id="name" name="name" maxLength={LIMITS.charName} placeholder="Your character name" autoComplete="off" value={s.name} onChange={(e) => s.setName(e.target.value)} />
+            </div>
+            <div className="mm-formrow">
+              <div className="mm-field">
+                <label htmlFor="role">Combat class</label>
+                <select id="role" name="role" value={combatClass} onChange={(e) => s.setClass(e.target.value as typeof combatClass)} aria-describedby="role-note">
+                  {base.classes.map((c) => <option key={c} value={c}>{CLASS_LABEL[c]} · {CLASS_STATS[c].cost} Spirit</option>)}
+                </select>
+              </div>
+              <div className="mm-field">
+                <label htmlFor="outfit">Outfit</label>
+                <select id="outfit" name="outfit" value={look.outfit} onChange={(e) => s.setPart('outfit', e.target.value)}>
+                  {outfits.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                </select>
+              </div>
+            </div>
+            <p id="role-note" className="mm-notice mm-role-note"><b>{st.abilityName}.</b> {st.abilityText} Health {st.hp} · Damage {st.damage}.</p>
+            <div className="mm-field" role="group" aria-labelledby="color-label">
+              <label id="color-label">Outfit color</label>
+              <div className="mm-swatches">
+                {PRESETS.map((p) => (
+                  <button key={p.hex} type="button" className={`mm-swatch${color === p.hex ? ' mm-selected' : ''}`} style={{ ['--swatch' as string]: p.hex }}
+                    aria-label={`Select ${p.label}`} aria-pressed={color === p.hex} title={p.label} onClick={() => s.setColor(p.hex)} />
+                ))}
+                <label className={`mm-swatch mm-swatch-custom${!isPreset ? ' mm-selected' : ''}`} style={{ ['--swatch' as string]: isPreset ? 'conic-gradient(#c1121f,#d9a02b,#1f7a3a,#2a5aa8,#6d2f9e,#c1121f)' : color }} title="Custom color">
+                  <span className="mm-sr">Custom color</span>
+                  <input type="color" value={color} onChange={(e) => s.setColor(e.target.value.toLowerCase())} />
+                </label>
+              </div>
+            </div>
+            <div className="mm-formrow">
+              <div className="mm-field">
+                <label htmlFor="weapon">Weapon appearance</label>
+                <select id="weapon" name="weapon" value={look.weapon} onChange={(e) => s.setPart('weapon', e.target.value)}>
+                  {weapons.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                </select>
+              </div>
+              <div className="mm-field">
+                <label htmlFor="accessory">Accessory</label>
+                <select id="accessory" name="accessory" value={look.accessory} onChange={(e) => s.setPart('accessory', e.target.value)}>
+                  {accessories.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="mm-field">
+              <label htmlFor="armor">Armor</label>
+              <select id="armor" name="armor" value={look.armor} onChange={(e) => s.setPart('armor', e.target.value)}>
+                {armors.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+              </select>
             </div>
 
-            <div className="bench__actions">
-              {step < 4 ? (
-                <>
-                  <button type="button" className="outline-btn bench__try" onClick={tryBattle}><Icon name="swords" size={20} /><span>Try in battle</span></button>
-                  <CandyButton tone="green" size="xl" className="bench__continue" onClick={next}>Continue<Icon name="chevronRight" size={30} /></CandyButton>
-                </>
-              ) : (
-                <>
-                  <CandyButton tone="navy" icon="arrowLeft" onClick={() => s.setStep(3)}>Back to character</CandyButton>
-                  <button type="button" className="outline-btn" onClick={tryBattle}><Icon name="swords" size={20} /><span>Try in battle</span></button>
-                </>
-              )}
+            <hr className="mm-divider" />
+            <div className="mm-step-label">Token details</div>
+            <TokField id="name" label="Token name" errors={tokErrors} max={LIMITS.name} placeholder={config.name} onEdit={clearErr} />
+            <TokField id="ticker" label="Ticker" errors={tokErrors} max={LIMITS.ticker} placeholder="e.g. ELF" onEdit={clearErr} />
+            <TokField id="description" label="Description" errors={tokErrors} max={LIMITS.description} area placeholder="Tell players about your character" onEdit={clearErr} />
+            <TokField id="website" label="Website" errors={tokErrors} optional placeholder="https://…" onEdit={clearErr} />
+            <div className="mm-formrow">
+              <TokField id="x" label="X" errors={tokErrors} optional placeholder="@handle" onEdit={clearErr} />
+              <TokField id="telegram" label="Telegram" errors={tokErrors} optional placeholder="t.me/group" onEdit={clearErr} />
             </div>
-            <p className="create__note">Try in battle saves an unlaunched preview on this device for practice against the AI. It isn't a coin and other players can't see it.</p>
-          </section>
+            <div className="mm-inline">
+              <button className="mm-btn mm-btn-primary" type="submit">Save character draft</button>
+              <button className="mm-btn mm-btn-outline" type="button" onClick={exportDraft}>Export configuration</button>
+              <button className="mm-btn mm-btn-outline" type="button" onClick={tryBattle}>Try in battle</button>
+            </div>
+            <p className="mm-notice">Drafts are saved on this device as you edit. Try in battle saves an unlaunched practice preview; it isn't a coin and other players can't see it.</p>
+
+            <hr className="mm-divider" />
+            <div ref={launchRef} className="mm-launch" id="launch">
+              {status === null && <div className="mm-status-note" role="status">Checking the launch service…</div>}
+              <LaunchPanel status={status} portrait={portrait} onRetakePortrait={() => { void takePortrait(); }} onTryBattle={tryBattle} errors={tokErrors} setErrors={setTokErrors} />
+            </div>
+          </form>
         </div>
-      </div>
-    </SiteShell>
+      </MMPage>
+    </MMShell>
   );
 }

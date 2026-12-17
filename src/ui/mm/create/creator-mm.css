@@ -1,0 +1,87 @@
+/* Creator layout glue (approved tokens only): live 3D stage inside .mm-viewer, custom colour swatch,
+   field errors, and the existing launch flow (src/ui/create/LaunchStep.tsx) restyled to the approved
+   status-note / button language. Everything is scoped under .mm-root .mm-creator. */
+.mm-root .mm-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.mm-root .mm-creator-preview h2{overflow-wrap:anywhere}
+.mm-root .mm-preview-meta{font-size:16px}
+.mm-root .mm-color-chip{width:24px;height:24px;border-radius:50%;border:1px solid #71869b;flex:none}
+.mm-root .mm-role-note{margin:-6px 0 18px}
+.mm-root .mm-role-note b{color:#dbe4ec}
+.mm-root .mm-optional{font-weight:400}
+.mm-root .mm-count{float:right;font-weight:400;font-size:12px}
+.mm-root .mm-field-err{margin-top:6px;font-size:13px;color:#f0a493}
+.mm-root .mm-field [aria-invalid=true]{border-color:var(--red)}
+.mm-root .mm-creator .mm-inline .mm-btn{flex:none}
+
+/* custom colour: any #rrggbb the model system accepts */
+.mm-root .mm-swatch-custom{position:relative;display:block;margin:0;cursor:pointer;overflow:hidden}
+.mm-root .mm-swatch-custom input{position:absolute;inset:0;width:100%;height:100%;min-height:0;padding:0;border:0;opacity:0;cursor:pointer}
+.mm-root .mm-swatch-custom:focus-within{outline:2px solid var(--gold);outline-offset:3px}
+.mm-root .mm-swatch{cursor:pointer}
+
+/* live 3D stage (PreviewStage) inside the approved viewer */
+.mm-root .mm-create-viewer{max-height:480px;touch-action:pan-y}
+.mm-root .mm-create-viewer .mm-cost{z-index:3}
+.mm-root .mm-create-viewer .stage{position:absolute;inset:0}
+.mm-root .mm-create-viewer .stage__glow{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 42%,#cbd1d4,#8a969f 75%);pointer-events:none}
+.mm-root .mm-create-viewer .stage__castle{display:none}
+.mm-root .mm-create-viewer .stage__canvas{position:absolute;inset:0;cursor:grab;touch-action:pan-y}
+.mm-root .mm-create-viewer .stage__canvas:active{cursor:grabbing}
+.mm-root .mm-create-viewer .stage__loading{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:7px;background:#0b1725d9;color:var(--cream);font-size:13px;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis}
+.mm-root .mm-creator .stage__spinner{width:16px;height:16px;border-radius:50%;border:2px solid #e9c98255;border-top-color:var(--gold);animation:mm-spin .8s linear infinite;display:inline-block;flex:none}
+@keyframes mm-spin{to{transform:rotate(360deg)}}
+.mm-root .mm-create-viewer .stage__rot{position:absolute;z-index:2;bottom:12px;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:#0c1a29cc;border:1px solid #71819472;color:var(--cream);cursor:pointer}
+.mm-root .mm-create-viewer .stage__rot:hover{border-color:var(--gold)}
+.mm-root .mm-create-viewer .stage__rot svg{width:20px;height:20px}
+.mm-root .mm-create-viewer .stage__rot--l{left:12px}
+.mm-root .mm-create-viewer .stage__rot--r{right:12px}
+
+/* existing launch flow, approved styling */
+.mm-root .mm-launch .launch{display:grid;gap:14px;color:#dbe4ec;font-size:14px}
+.mm-root .mm-launch .h-side{font-family:var(--sans);font-size:12px;font-weight:400;color:var(--gold);text-transform:uppercase;letter-spacing:.12em;margin:0}
+.mm-root .mm-launch .launch__art{display:flex;gap:14px;align-items:center}
+.mm-root .mm-launch .launch__img{width:84px;height:84px;flex:none;border-radius:8px;overflow:hidden;background:#0e1a28;border:1px solid var(--border);display:grid;place-items:center}
+.mm-root .mm-launch .launch__img img{width:100%;height:100%;object-fit:cover}
+.mm-root .mm-launch .launch__tok{font-family:var(--serif);font-size:22px;color:var(--cream);overflow-wrap:anywhere}
+.mm-root .mm-launch .launch__tick{color:var(--gold);font-weight:700;margin:2px 0 4px}
+.mm-root .mm-launch .linkbtn{background:none;border:0;padding:0;color:var(--gold);font-weight:600;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.mm-root .mm-launch .linkbtn:disabled{opacity:.5;cursor:not-allowed}
+.mm-root .mm-launch .launch__wallet{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted)}
+.mm-root .mm-launch .launch__wallet b{color:var(--cream)}
+.mm-root .mm-launch .note{display:flex;gap:10px;align-items:flex-start;padding:12px 15px;border-radius:7px;background:#e9c98211;border:1px solid #e9c98244;font-size:14px;color:#e7d7b7}
+.mm-root .mm-launch .note p{margin:0}
+.mm-root .mm-launch .note svg{flex:none;margin-top:2px}
+.mm-root .mm-launch .note--err{background:#a9574822;border-color:#a9574888;color:#f3d2cb}
+.mm-root .mm-launch .candy{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:7px;min-height:47px;padding:12px 24px;line-height:1.25;font-size:14px;letter-spacing:.01em;font-weight:700;border:1px solid var(--gold);background:var(--gold);color:#192330;box-shadow:0 5px 20px #0002;cursor:pointer;white-space:nowrap;transition:background .18s,transform .18s}
+.mm-root .mm-launch .candy::before{display:none}
+.mm-root .mm-launch .candy:not(:disabled):hover{background:#f7d998;transform:translateY(-1px)}
+.mm-root .mm-launch .candy:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.mm-root .mm-launch .candy:disabled{opacity:.55;cursor:not-allowed}
+.mm-root .mm-launch .candy--red{background:#0c1a29a0;color:var(--cream);border-color:#71819472;box-shadow:none}
+.mm-root .mm-launch .candy--red:not(:disabled):hover{background:#0c1a29a0;border-color:var(--gold)}
+.mm-root .mm-launch .candy--block{display:flex;width:100%}
+.mm-root .mm-launch .candy svg{width:18px;height:18px}
+.mm-root .mm-launch .launch__fine,.mm-root .mm-launch .launch__msg{font-size:13px;color:var(--muted);margin:0}
+.mm-root .mm-launch .launch__msg{color:#e7d7b7}
+.mm-root .mm-launch .howto{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:13px;color:var(--muted)}
+.mm-root .mm-launch .howto li{display:flex;align-items:center;gap:8px}
+.mm-root .mm-launch .howto b{color:#dbe4ec}
+.mm-root .mm-launch .howto__n{width:22px;height:22px;flex:none;border-radius:50%;display:grid;place-items:center;background:#213b53;border:1px solid #8cabc8;color:#eef4fc;font-weight:800;font-size:12px}
+.mm-root .mm-launch .soon,.mm-root .mm-launch .review,.mm-root .mm-launch .track{display:grid;gap:12px;padding:15px;border-radius:7px;background:#e9c98211;border:1px solid #e9c98244}
+.mm-root .mm-launch .soon__badge{display:none}
+.mm-root .mm-launch .soon h3,.mm-root .mm-launch .review h3,.mm-root .mm-launch .track h3{font-family:var(--serif);font-size:22px;font-weight:500;color:var(--cream)}
+.mm-root .mm-launch .soon p{color:#e7d7b7}
+.mm-root .mm-launch .review__fees{margin:0;display:grid;gap:6px}
+.mm-root .mm-launch .review__fees>div{display:flex;justify-content:space-between;gap:12px}
+.mm-root .mm-launch .review__fees dt small{display:block;color:var(--muted);font-size:12px}
+.mm-root .mm-launch .review__fees dd{margin:0;font-weight:700;color:var(--cream)}
+.mm-root .mm-launch .review__total{border-top:1px solid var(--border);padding-top:6px;font-weight:700}
+.mm-root .mm-launch .review__facts{margin:0;padding-left:18px;display:grid;gap:4px;color:var(--muted)}
+.mm-root .mm-launch .review__facts b{color:var(--cream)}
+.mm-root .mm-launch .review__promise{display:flex;align-items:center;gap:6px;color:#e7d7b7;margin:0}
+.mm-root .mm-launch .track__steps{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.mm-root .mm-launch .track__steps li{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.mm-root .mm-launch .track__steps li.is-done,.mm-root .mm-launch .track__steps li.is-active{color:var(--cream)}
+.mm-root .mm-launch .track__dot{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#213b53;border:1px solid #8cabc8;font-size:12px;font-weight:800}
+.mm-root .mm-launch .track__steps li.is-done .track__dot{background:var(--green);border-color:#60976b}
+.mm-root .mm-launch .track__steps li.is-active .track__dot{border-color:var(--gold)}

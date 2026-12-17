@@ -1,0 +1,37 @@
+/* Explore + Character profile glue for live components (not in the approved stylesheet). Approved tokens only. */
+/* 3D viewer inside the approved detail-portrait frame */
+.mm-root .mm-viewer .mm-cost{z-index:3}
+.mm-root .mm-viewer .viewer3d{position:absolute;inset:0}
+.mm-root .mm-viewer .viewer3d canvas{touch-action:pan-y;cursor:grab}
+.mm-root .mm-viewer .viewer3d canvas:active{cursor:grabbing}
+.mm-root .mm-viewer .viewer3d canvas:focus-visible{outline:2px solid var(--gold);outline-offset:-4px}
+.mm-root .mm-viewer .viewer3d__hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);margin:0;z-index:2;padding:5px 11px;border-radius:5px;background:#0a1322c9;border:1px solid #ffffff35;color:#e0e9f3;font-size:12px;white-space:nowrap;pointer-events:none;transition:opacity .6s}
+.mm-root .mm-viewer .viewer3d__hint.is-gone{opacity:0}
+.mm-root .mm-viewer .viewer3d__loading,.mm-root .mm-viewer-loading{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--serif);font-size:20px;color:#192330}
+.mm-root .mm-xc-portrait-panel{align-self:start}
+/* back link row + prev/next */
+.mm-root .mm-xc-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.mm-root .mm-xc-top .mm-back{margin-bottom:20px}
+.mm-root .mm-xc-pager{display:flex;gap:8px;margin:-6px 0 14px;height:30px}
+.mm-root .mm-xc-pager .mm-btn{min-height:30px;min-width:34px;padding:2px 10px;font-size:17px}
+.mm-root .mm-xc-em{color:var(--cream);font-weight:650}
+.mm-root .mm-xc-mint{overflow-wrap:anywhere;color:var(--cream);margin:9px 0}
+.mm-root .mm-xc-link{color:var(--gold);text-decoration:underline;text-underline-offset:2px}
+.mm-root .mm-xc-linkbtn{background:none;border:0;padding:0 0 0 4px;color:var(--gold);font-size:inherit;text-decoration:underline;text-underline-offset:2px}
+.mm-root .mm-xc-sk{display:inline-block;width:70%;height:1em;vertical-align:middle}
+.mm-root .mm-xc-trade{margin-top:15px}
+/* collapsible combat stats */
+.mm-root .mm-xc-more{margin-top:18px}
+.mm-root .mm-xc-more summary{cursor:pointer;color:var(--cream);font-weight:650;font-size:15px;width:max-content}
+.mm-root .mm-xc-more summary:focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:4px}
+/* chart */
+.mm-root .mm-xc-charthead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--border);font-size:13px;color:var(--muted)}
+.mm-root .mm-xc-charthead .mm-tabs{padding:3px;gap:3px}
+.mm-root .mm-xc-charthead .mm-tab{padding:5px 10px;font-size:13px}
+.mm-root .mm-xc-chartbody{padding:10px;min-height:220px;display:grid}
+.mm-root .mm-xc-chartsk{width:100%;min-height:220px}
+.mm-root .mm-xc-chartna{align-self:center;text-align:center;font-size:14px;max-width:380px;margin:auto}
+/* explore loading */
+.mm-root .mm-xc-loading{padding:55px 24px;text-align:center;border:1px dashed #3e5368;border-radius:12px;background:#101e2e}
+.mm-root .mm-xc-loading .mm-skeleton{display:block;width:180px;height:14px;margin:0 auto 14px}
+@media(max-width:500px){.mm-root .mm-toolbar select{flex:1}}

@@ -2,13 +2,14 @@
 //   localStorage 'elfroyale.decks'      -> { version: 1, decks: Deck[], activeId }
 //   localStorage 'elfroyale.activeDeck' -> string[8] character ids (read by battle)
 import { create } from 'zustand';
-import { STARTER_DECK } from '../../game/starters';
+import { STARTER_DECK, STARTERS } from '../../game/starters';
 import { MATCH } from '../../sim/config';
+import { LEGACY_ID, migrateIds } from '../mm/roster';
 
 export const DECK_SIZE = MATCH.deckSize; // 8
 export const HAND_SIZE = MATCH.handSize; // 4
 export interface Deck { id: string; name: string; cards: (string | null)[]; updatedAt: number }
-interface Stored { version: 1; decks: Deck[]; activeId: string }
+export interface Stored { version: 1; decks: Deck[]; activeId: string }
 
 const K_DECKS = 'elfroyale.decks';
 const K_ACTIVE = 'elfroyale.activeDeck';
@@ -52,8 +53,45 @@ interface DeckStore extends Stored {
   ensureInActive(charId: string): 'already' | 'added' | 'swapped';
 }
 
+// One-time import of the deck saved by the standalone Merry Mayhem preview site
+// ('elf-royale-deck' = design ids like 'elf', 'elf-royale-deckName'). Added as an extra deck;
+// existing 'elfroyale.*' decks are never overwritten and the legacy keys are left untouched.
+export const K_LEGACY_DECK = 'elf-royale-deck';
+export const K_LEGACY_NAME = 'elf-royale-deckName';
+export const K_LEGACY_DONE = 'elfroyale.legacyImported';
+type Kv = Pick<Storage, 'getItem' | 'setItem'>;
+export function importLegacyDeck(s: Stored, store: Kv, known: Set<string>, fresh = false): { stored: Stored; imported?: Deck } {
+  try {
+    if (store.getItem(K_LEGACY_DONE)) return { stored: s };
+    const raw = store.getItem(K_LEGACY_DECK);
+    if (raw === null) return { stored: s }; // nothing yet: check again next visit
+    store.setItem(K_LEGACY_DONE, '1');
+    let ids: unknown; try { ids = JSON.parse(raw); } catch { return { stored: s }; }
+    if (!Array.isArray(ids)) return { stored: s };
+    const cards = migrateIds(ids.slice(0, 32), known).slice(0, DECK_SIZE);
+    if (!cards.length) return { stored: s };
+    let name = 'Imported deck';
+    try { const n = JSON.parse(store.getItem(K_LEGACY_NAME) ?? 'null'); if (typeof n === 'string' && n.trim()) name = n.trim().slice(0, 24); } catch { /* keep default */ }
+    const d: Deck = { id: `legacy-${uid()}`, name, cards: pad(cards), updatedAt: Date.now() };
+    // a first-time visitor whose only deck is the imported one battles with it (if complete)
+    const activate = fresh && isComplete(d);
+    return { stored: { version: 1, decks: [...s.decks, d], activeId: activate ? d.id : s.activeId }, imported: d };
+  } catch { return { stored: s }; }
+}
+const KNOWN_IDS = new Set([...STARTERS.map((e) => e.config.id), ...Object.values(LEGACY_ID)]);
+function loadWithLegacy(): Stored {
+  const s = load();
+  if (typeof window === 'undefined') return s;
+  try {
+    const fresh = !localStorage.getItem(K_DECKS);
+    const r = importLegacyDeck(s, localStorage, KNOWN_IDS, fresh);
+    if (r.imported) persist(r.stored);
+    return r.stored;
+  } catch { return s; }
+}
+
 export const useDecks = create<DeckStore>((set, get) => {
-  const init = load();
+  const init = loadWithLegacy();
   const commit = (p: Partial<Stored>) => { set(p as Partial<DeckStore>); const s = get(); persist({ version: 1, decks: s.decks, activeId: s.activeId }); };
   return {
     ...init,

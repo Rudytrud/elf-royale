@@ -11,6 +11,7 @@ const SNOWBALL = { file: 'chars2/props/snowball.glb', socket: 'prop.R' as const,
 const LANCE = { file: 'chars2/props/candy_lance.glb', socket: 'prop.R' as const, pos: [0, 0.0, 0] as [number, number, number], rot: [2.3, 0, 0] as [number, number, number], scale: 0.85 };
 const DAGGER_R = { file: 'chars2/props/iron_dagger.glb', socket: 'prop.R' as const, pos: [0, 0.02, 0.01] as [number, number, number], rot: [0.3, 0, 0] as [number, number, number], scale: 1.0 };
 const DAGGER_L = { ...DAGGER_R, socket: 'prop.L' as const };
+const HAMMER = { file: 'chars2/props/war_hammer.glb', socket: 'prop.R' as const, pos: [0, 0.02, 0.0] as [number, number, number], rot: [1.57, 0, 0] as [number, number, number], scale: 0.62 };
 
 
 export const MODEL_SPECS: Record<string, ModelBaseSpec> = {
@@ -24,6 +25,13 @@ export const MODEL_SPECS: Record<string, ModelBaseSpec> = {
   gingerbread: {
     file: 'chars2/gingerbread.glb', heightTiles: 0.9, ringRadius: 0.45,
     props: { candy_bow: [BOW] }, defaultProps: ['candy_bow'],
+    lodDist: [14, 26],
+  },
+  // Royal Polar Bear (heavy, Ground Slam): generated body Dec 16, rigged with the heavy/slam profile
+  polar_bear: {
+    file: 'chars2/polar_bear.glb', heightTiles: 1.32, ringRadius: 0.75,
+    outfitHue: 0.39, outfitHueWidth: 0.07,
+    props: { war_hammer: [HAMMER] }, defaultProps: ['war_hammer'],
     lodDist: [14, 26],
   },
   frost_golem: {

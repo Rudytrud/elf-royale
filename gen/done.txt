@@ -76,3 +76,11 @@ env_snow_rock_glb
 polar_bear_ref
 polar_bear_body
 polar_bear_hammer
+elf_body2_s123_glb
+elf_body2_s7_glb
+polar_bear_body_glb
+polar_bear_hammer_glb
+santa_sword2_glb
+nutcracker_staff2_glb
+grump_shovel2_glb
+grump_sack2_glb

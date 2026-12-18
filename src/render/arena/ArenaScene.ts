@@ -278,15 +278,18 @@ export class ArenaScene {
     const dress = (fn: () => void) => { fn(); };
     dress(() => {
       // left side
-      glows.push(...cabin(b, M, -13.0, -9.5, Math.PI / 2, 1.35));
-      glows.push(...cabin(b, M, -13.0, 8.5, Math.PI / 2, 1.35, 3.2, 2.6));
+      // generated mode: the TRELLIS cottage replaces these placeholder cabins (generatedEnv COTTAGE_SPOTS)
+      if (!this.opts.generated) {
+        glows.push(...cabin(b, M, -13.0, -9.5, Math.PI / 2, 1.35));
+        glows.push(...cabin(b, M, -13.0, 8.5, Math.PI / 2, 1.35, 3.2, 2.6));
+      }
       snowman(b, M, -11.6, 3.6, 1.05, 0.6);
       glows.push(...xmasTree(b, M, -11.9, -3.8, 1.15, 4));
       glows.push(lanternPost(b, M, -11.2, -13.2, 2.1), lanternPost(b, M, -11.2, 13.5, 2.1), lanternPost(b, M, -11.0, 1.9, 1.9));
       presentPile(b, M, -11.3, 5.8, 3); presentPile(b, M, -11.8, -6.4, 5); presentPile(b, M, -12.6, 14.8, 9);
       candyCane(b, candy, -10.9, 10.6, 0.9, 0.4); candyCane(b, candy, -11.1, -1.8, 0.8, -0.5);
       // right side
-      glows.push(...cabin(b, M, 13.0, -7.8, -Math.PI / 2, 1.35), ...cabin(b, M, 13.2, 16.9, -Math.PI / 2, 1.25), ...cabin(b, M, -13.0, -16.6, Math.PI / 2, 1.6, 3.8, 2.8));
+      if (!this.opts.generated) glows.push(...cabin(b, M, 13.0, -7.8, -Math.PI / 2, 1.35), ...cabin(b, M, 13.2, 16.9, -Math.PI / 2, 1.25), ...cabin(b, M, -13.0, -16.6, Math.PI / 2, 1.6, 3.8, 2.8));
       if (!this.opts.generated) glows.push(...marketStall(b, M, 13.0, 8.2, -Math.PI / 2, 1.05));
       glows.push(...xmasTree(b, M, 11.9, 3.9, 1.05, 6));
       glows.push(lanternPost(b, M, 11.2, -13.2, 2.1), lanternPost(b, M, 11.2, 13.5, 2.1), lanternPost(b, M, 11.0, -1.9, 1.9));

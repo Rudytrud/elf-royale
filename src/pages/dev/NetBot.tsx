@@ -7,7 +7,9 @@ import { createAI } from '../../ai/ai';
 import { step } from '../../sim/sim';
 import { Lockstep } from '../../net/lockstep';
 import { newOnlineMatch, applyTickInputs, simHash, quantize } from '../../net/replay';
-import { onlineCall, connectTransport, type OnlineMatch } from '../../net/onlineClient';
+import { onlineCall, connectTransport, savePass, type OnlineMatch } from '../../net/onlineClient';
+import { OnlineBattle } from '../OnlineBattle';
+import '../../ui/battle/battle.css';
 import type { RosterEntry } from '../../game/characterConfig';
 import type { Team } from '../../sim/types';
 
@@ -56,6 +58,22 @@ async function bot(log: (s: string) => void, m: OnlineMatch, token: string, spee
 export default function NetBot() {
   const [lines, setLines] = useState<string[]>([]);
   const [running, setRunning] = useState(false);
+  const [uiMatch, setUiMatch] = useState<string | null>(null);
+
+  /** UI check: this tab plays seat `seat` with the real battle screen; a headless bot plays the other seat. */
+  async function runUi(seat: 0 | 1) {
+    setRunning(true); setLines([]);
+    try {
+      const host = await onlineCall<{ match: OnlineMatch; token: string }>('invite', { name: seat === 0 ? 'You' : 'BotHost', deck: deckIds[seat === 0 ? 0 : 1] });
+      const guest = await onlineCall<{ match: OnlineMatch; token: string }>('join', { name: seat === 1 ? 'You' : 'BotGuest', deck: deckIds[seat === 1 ? 0 : 1], code: host.match.code });
+      const human = seat === 0 ? host : guest, botSide = seat === 0 ? guest : host;
+      savePass(human.match.id, human.token);
+      const bm = (await onlineCall<{ match: OnlineMatch }>('state', { id: botSide.match.id, token: botSide.token })).match;
+      setUiMatch(human.match.id);
+      void bot(log, bm, botSide.token, 1, null).then(() => log('bot done'));
+    } catch (e) { log(`ERROR ${(e as Error).message}`); }
+  }
+  if (uiMatch) return <div style={{ position: 'fixed', inset: 0 }}><OnlineBattle id={uiMatch} /><pre id="netbot-log" style={{ position: 'fixed', left: 0, bottom: 0, maxHeight: 80, overflow: 'auto', fontSize: 10, color: '#fff', background: '#0008', margin: 0, zIndex: 99, pointerEvents: 'none' }}>{lines.slice(-6).join('\n')}</pre></div>;
   const log = (s: string) => { console.log('[netbot]', s); setLines((l) => [...l, `${new Date().toISOString().slice(11, 19)} ${s}`]); };
 
   async function run(mode: 'invite' | 'quick' | 'leave') {
@@ -93,7 +111,9 @@ export default function NetBot() {
       <h1>Online battle self-test</h1>
       <button disabled={running} onClick={() => run('invite')}>Invite + join</button>{' '}
       <button disabled={running} onClick={() => run('quick')}>Quick match</button>{' '}
-      <button disabled={running} onClick={() => run('leave')}>Leave mid-match</button>
+      <button disabled={running} onClick={() => run('leave')}>Leave mid-match</button>{' '}
+      <button disabled={running} onClick={() => runUi(0)}>UI as seat 0 vs bot</button>{' '}
+      <button disabled={running} onClick={() => runUi(1)}>UI as seat 1 (flipped) vs bot</button>
       <pre id="netbot-log" style={{ whiteSpace: 'pre-wrap' }}>{lines.join('\n')}</pre>
     </div>
   );

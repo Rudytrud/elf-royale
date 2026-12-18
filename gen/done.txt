@@ -84,3 +84,4 @@ santa_sword2_glb
 nutcracker_staff2_glb
 grump_shovel2_glb
 grump_sack2_glb
+env_cottage_glb_r

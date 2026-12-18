@@ -2,7 +2,6 @@
 // The database (Supabase) is reached only through the mm_* functions, which check MM_DB_SECRET.
 // Results are never taken from a client: the server re-simulates the input log (src/net/replay.ts).
 import { createHash, randomBytes, verify as edVerify, createPublicKey, randomInt } from 'node:crypto';
-import { PublicKey } from '@solana/web3.js';
 import { STARTERS } from '../../src/game/starters.js';
 import type { RosterEntry } from '../../src/game/characterConfig.js';
 import { CLASS_STATS, MATCH } from '../../src/sim/config.js';
@@ -79,14 +78,26 @@ export function verifyWallet(w: any, nowMs = Date.now()): string | null {
   const { address, ts, sig } = w as { address?: unknown; ts?: unknown; sig?: unknown };
   if (typeof address !== 'string' || typeof sig !== 'string' || typeof ts !== 'number') throw new HttpError(400, 'wallet', 'Wallet proof is incomplete.');
   if (Math.abs(nowMs - ts) > 15 * 60_000) throw new HttpError(400, 'wallet', 'Wallet proof expired. Sign again.');
-  let pk: Uint8Array;
-  try { pk = new PublicKey(address).toBytes(); } catch { throw new HttpError(400, 'wallet', 'Invalid wallet address.'); }
+  const pk = base58Decode(address);
+  if (!pk || pk.length !== 32) throw new HttpError(400, 'wallet', 'Invalid wallet address.');
   const der = Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), Buffer.from(pk)]);
   const key = createPublicKey({ key: der, format: 'der', type: 'spki' });
   const sigBuf = Buffer.from(sig, 'base64');
   if (sigBuf.length !== 64) throw new HttpError(400, 'wallet', 'Invalid wallet signature.');
   if (!edVerify(null, Buffer.from(walletMessage(address, ts)), key, sigBuf)) throw new HttpError(400, 'wallet', 'Wallet signature did not match.');
   return address;
+}
+
+// Solana addresses are base58; decoded here to avoid loading @solana/web3.js in this function.
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+export function base58Decode(s: string): Uint8Array | null {
+  if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s)) return null;
+  let n = 0n;
+  for (const ch of s) n = n * 58n + BigInt(B58.indexOf(ch));
+  const bytes: number[] = [];
+  while (n > 0n) { bytes.unshift(Number(n & 255n)); n >>= 8n; }
+  for (const ch of s) { if (ch === '1') bytes.unshift(0); else break; }
+  return Uint8Array.from(bytes);
 }
 
 export function seatOf(m: MatchRow, token: unknown): 0 | 1 {

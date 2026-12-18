@@ -65,6 +65,10 @@ async function place(parent: THREE.Object3D, name: string, x: number, z: number,
 }
 
 export const LANTERN_H = 1.7;
+/** [x, z, rotY, height]: same spots and sizes as the procedural cabins they replace (model footprint 0.88 x 0.8 per unit height) */
+export const COTTAGE_SPOTS: [number, number, number, number][] = [
+  [-13.0, -9.5, Math.PI / 2, 4.0], [-13.0, 8.5, Math.PI / 2, 4.0], [13.0, -7.8, -Math.PI / 2, 4.0],
+  [13.2, 16.9, -Math.PI / 2, 3.7], [-13.0, -16.6, Math.PI / 2, 4.7]];
 export const LANTERN_SPOTS: [number, number][] = (() => {
   const W = HALF_W, H = HALF_H;
   return [[-W - 2.0, -5.2], [W + 2.0, 5.2], [-W - 2.0, 11.4], [W + 2.0, -11.6], [-3.6, H + 2.2], [3.6, H + 2.2], [-3.6, -H - 2.2], [3.6, -H - 2.2],
@@ -159,6 +163,8 @@ export async function dressArena(scene: THREE.Scene) {
   for (const [x, z, h] of [[-2.2, -H - 4.0, 0.8], [2.4, -H - 4.4, 0.85], [-10.4, -H - 3.0, 0.75], [10.6, -H - 3.2, 0.8], [0.4, -H - 8.2, 0.9]]) jobs.push(place(g, 'presents', x, z, h, rnd() * 6));
   for (const [x, z] of [[-7.2, -H - 3.2], [7.0, -H - 3.0], [-3.8, -H - 7.0], [3.9, -H - 7.2]]) jobs.push(place(g, 'candy_cane', x, z, 1.5, rnd() * 6));
   for (const [x, z] of [[-11.8, -H - 6.0], [12.2, -H - 6.4]]) jobs.push(place(g, 'snow_rock', x, z, 1.1 + rnd() * 0.5, rnd() * 6));
+  // village cottages (generated, Dec 18) in the old placeholder-cabin spots; the door (+Z in the model) faces the arena
+  for (const [x, z, ry, h] of COTTAGE_SPOTS) jobs.push(place(g, 'cottage', x, z, h, ry));
   // river-side props on both outer walkways
   jobs.push(place(g, 'presents', -W - 3.0, 2.6, 0.75, rnd() * 6), place(g, 'presents', W + 3.0, -2.8, 0.75, rnd() * 6));
   for (const [x, z, r] of [[-3.4, -H - 0.14, 0], [3.4, -H - 0.14, 0], [-3.4, H + 0.14, Math.PI], [3.4, H + 0.14, Math.PI]] as [number, number, number][]) jobs.push(place(g, 'banner', x, z, 1.7, r, 0.3));
@@ -166,7 +172,7 @@ export async function dressArena(scene: THREE.Scene) {
   return g;
 }
 
-export const GENERATED_ENV_ASSETS = ['king_tower', 'arena_tower', 'bridge', 'wall', 'pine', 'lantern', 'market_stall', 'presents', 'banner', 'candy_cane', 'snow_rock'];
+export const GENERATED_ENV_ASSETS = ['king_tower', 'arena_tower', 'bridge', 'wall', 'pine', 'lantern', 'market_stall', 'presents', 'banner', 'candy_cane', 'snow_rock', 'cottage'];
 void TOWERS;
 
 /** Many copies of one generated model as InstancedMeshes (one per sub-mesh): forests, rock fields. */

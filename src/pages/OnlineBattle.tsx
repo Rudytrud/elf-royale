@@ -15,8 +15,8 @@ import { audio } from '../audio/audio';
 import type { RosterEntry } from '../game/characterConfig';
 import { measureInsets } from './Battle';
 
-const GONE_NOTICE_S = 10;
-const GONE_CLAIM_S = 26;
+const GONE_NOTICE_S = 15;
+const GONE_CLAIM_S = 41;
 
 export function OnlineBattle({ id }: { id: string }) {
   const nav = useNavigate();
@@ -55,7 +55,7 @@ export function OnlineBattle({ id }: { id: string }) {
     };
     const setVerdictFrom = (m: OnlineMatch) => {
       if (m.status === 'finished') setVerdict({ state: 'verified', text: m.isRanked ? 'Result verified by the server. Ranked: the leaderboard has been updated.' : 'Result verified by the server. Casual battle (not ranked).' });
-      else if (m.status === 'void') setVerdict({ state: 'void', text: m.result?.void === 'early_forfeit' ? 'The battle ended in the first 30 seconds, so it does not count.' : 'This battle could not be verified, so it does not count. Nothing was added to the leaderboard.' });
+      else if (m.status === 'void') setVerdict({ state: 'void', text: m.result?.void === 'early_forfeit' ? 'The battle ended in the first minute, so it does not count.' : 'This battle could not be verified, so it does not count. Nothing was added to the leaderboard.' });
     };
 
     (async () => {
@@ -139,7 +139,19 @@ export function OnlineBattle({ id }: { id: string }) {
       for (let i = 0; i < 25 && alive; i++) {
         try {
           const r = await onlineCall<{ match?: OnlineMatch; pending?: boolean }>('finish', { id, token, hash, tick });
-          if (r.match && r.match.status !== 'active') { ended = true; setVerdictFrom(r.match); return; }
+          if (r.match && r.match.status !== 'active') {
+            ended = true; setVerdictFrom(r.match);
+            const sr = r.match.result;
+            if (sr && sr.verifiedHash && sr.verifiedHash !== hash && c) {
+              // this screen fell out of step (a move arrived too late): the server's replay is the real result
+              const mine = r.match.seat;
+              c.onShowResult?.({ ...sr, winner: sr.winner === null ? null : sr.winner === mine ? 0 : 1, crowns: (mine === 0 ? sr.crowns : [sr.crowns[1], sr.crowns[0]]) as [number, number] });
+              setVerdict({ state: 'void', text: 'Your connection fell behind during this battle, so the screen showed a different ending. This is the server’s result from the recorded moves.' });
+            }
+            return;
+          }
+          const wait = (r as { retryMs?: number }).retryMs;
+          if (wait) { await new Promise((res) => setTimeout(res, Math.min(wait, 3000))); continue; }
         } catch { /* retry */ }
         await new Promise((res) => setTimeout(res, 2000));
       }

@@ -146,9 +146,9 @@ export function judge(m: MatchRow, decks: [RosterEntry[], RosterEntry[]], inputs
   return { status: 'finished', result: { ...out.result, verifiedHash: out.hash, ...(desync.length ? { desync } : {}) }, deployments: out.deployments, replayHash };
 }
 
-/** Forfeit. Leaving within the first 30 s never counts (stops instant-forfeit rating farming). */
+/** Forfeit. Leaving within the first 60 s never counts (stops quick-forfeit rating farming). */
 export function forfeit(m: MatchRow, loser: 0 | 1, reason: 'forfeit' | 'left'): Verdict {
-  const early = elapsedTicks(m) < 30 * 20;
+  const early = elapsedTicks(m) < 60 * 20;
   return { status: early ? 'void' : 'finished', result: { winner: loser === 0 ? 1 : 0, reason, crowns: [0, 0], durationTicks: Math.max(0, elapsedTicks(m)), ...(early ? { void: 'early_forfeit' } : {}) }, deployments: {}, replayHash: 'forfeit' };
 }
 

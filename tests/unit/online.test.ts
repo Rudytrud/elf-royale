@@ -98,10 +98,10 @@ describe('online battles (server-sequenced lockstep)', () => {
     expect(v.result.desync).toEqual([1]); // a junk report is recorded, but cannot void the match
   }, 60_000);
 
-  it('a forfeit in the first 30 seconds does not count', () => {
-    const early = forfeit(row({ now: '2026-01-01T00:00:20.000Z' }), 1, 'forfeit');
+  it('a forfeit in the first 60 seconds does not count', () => {
+    const early = forfeit(row({ now: '2026-01-01T00:00:50.000Z' }), 1, 'forfeit');
     expect(early.status).toBe('void');
-    const late = forfeit(row({ now: '2026-01-01T00:01:00.000Z' }), 1, 'forfeit');
+    const late = forfeit(row({ now: '2026-01-01T00:01:10.000Z' }), 1, 'forfeit');
     expect(late.status).toBe('finished');
     expect(late.result.winner).toBe(0);
   });

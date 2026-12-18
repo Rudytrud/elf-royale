@@ -20,7 +20,7 @@ import { quantize, SERVER_LEAD, MAX_TICKS, ARENA_W, ARENA_H, type NetInput } fro
 //   finish {id, token, hash, tick}             -> {match} | {pending} (result = server replay of its own log)
 //   leave {id, token} | claim {id, token}      -> {match}            (forfeit / opponent disappeared)
 //   cancel {id, token}                         -> {ok}
-const OPPONENT_GONE_MS = 25_000;
+const OPPONENT_GONE_MS = 40_000;
 
 export default route({ methods: ['POST'], bucket: BUCKETS.online, maxBody: 4_000 }, async ({ req, res, env, body }) => {
   const db = supabaseDb(env);
@@ -99,6 +99,8 @@ export default route({ methods: ['POST'], bucket: BUCKETS.online, maxBody: 4_000
       if (peek.status === 'active') await db.rpc('mm_report', { p_id: body.id, p_seat: seat, p_report: { hash: body.hash, tick: body.tick, at: new Date().toISOString() } });
       const m = await getMatch(db, body.id, seat);
       if (m.status !== 'active') return send(res, 200, { match: publicView(m, seat) });
+      // replaying costs CPU: only once the server clock is past the end this player reports (+ the move lead)
+      if (elapsedTicks(m) < body.tick + SERVER_LEAD) return send(res, 200, { pending: true, retryMs: Math.max(500, (body.tick + SERVER_LEAD - elapsedTicks(m)) * 50) });
       const done = await settle(db, m, lookupToken);
       return send(res, 200, done ? { match: publicView(done, seat) } : { pending: true });
     }
@@ -111,6 +113,9 @@ export default route({ methods: ['POST'], bucket: BUCKETS.online, maxBody: 4_000
         const otherSeen = Date.parse((seat === 0 ? m.p1_seen : m.p0_seen) || m.created_at);
         if (Date.parse(m.now) - otherSeen < OPPONENT_GONE_MS) throw new HttpError(409, 'still_here', 'Your opponent is still connected.');
       }
+      // if the battle has already ended on the server clock, its real result stands (no claiming a lost match)
+      const ended = await settle(db, m, lookupToken);
+      if (ended) return send(res, 200, { match: publicView(ended, seat) });
       const loser = (op === 'leave' ? seat : (seat === 0 ? 1 : 0)) as 0 | 1;
       return send(res, 200, { match: publicView(await write(db, m, forfeit(m, loser, op === 'leave' ? 'forfeit' : 'left')), seat) });
     }

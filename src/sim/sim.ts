@@ -1,12 +1,13 @@
 // Deterministic fixed-timestep combat simulation for Elf Royale.
 // Pure TypeScript: no DOM, no three.js, no Date/Math.random. Same seed + same
 // command sequence (applied at the same ticks) => identical state.
-import { ARENA, CLASS_STATS, MATCH, SIM, TOWERS, type CombatClass } from './config';
+import { ARENA, CLASS_STATS, MATCH, SIM, TOWERS, type CombatClass } from './config.js';
 import type {
   CardDef, Command, CommandResult, EndReason, MatchPhase, PlayerState, Projectile,
   SimEvent, SimState, Team, Tower, Unit, Vec2,
 } from './types';
 import type { RosterEntry } from '../game/characterConfig';
+import { dasin, datan2, dcos, dhypot, dsin } from './dmath.js';
 
 export const DT = 1 / MATCH.tickRate;
 const W = ARENA.width;
@@ -44,7 +45,7 @@ function rand(s: SimState): number {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
-const dist = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.y - b.y);
+const dist = (a: Vec2, b: Vec2) => dhypot(a.x - b.x, a.y - b.y);
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 const other = (t: Team): Team => (t === 0 ? 1 : 0);
 /** Converts a y coordinate in a team's own perspective (0 = own back line) to world y. */
@@ -507,7 +508,7 @@ function updateProjectiles(s: SimState) {
     const alive = isAlive(tgt);
     if (alive) p.targetPos = { x: tgt!.pos.x, y: tgt!.pos.y };
     const dx = p.targetPos.x - p.pos.x, dy = p.targetPos.y - p.pos.y;
-    const d = Math.hypot(dx, dy);
+    const d = dhypot(dx, dy);
     const stepLen = p.speed * DT;
     const hitDist = alive && tgt && isTower(tgt) ? tgt.radius * 0.6 : 0.15;
     if (d <= stepLen + hitDist) {
@@ -632,7 +633,7 @@ function updateUnit(s: SimState, u: Unit) {
       u.state = 'attacking';
       u.attackCooldown = Math.max(u.attackCooldown, SIM.firstHitDelaySec);
     }
-    u.facing = Math.atan2(tgt.pos.y - u.pos.y, tgt.pos.x - u.pos.x);
+    u.facing = datan2(tgt.pos.y - u.pos.y, tgt.pos.x - u.pos.x);
     if (u.attackCooldown <= 0) attack(s, u, tgt);
     return;
   }
@@ -661,23 +662,23 @@ function updateUnit(s: SimState, u: Unit) {
   if (remaining < stepLen && dist(wp, tgt.pos) < 1e-6) stepLen = Math.max(0, remaining);
   u.pos.x += dir.x * stepLen;
   u.pos.y += dir.y * stepLen;
-  if (dir.x || dir.y) u.facing = Math.atan2(dir.y, dir.x);
+  if (dir.x || dir.y) u.facing = datan2(dir.y, dir.x);
   u.moveDist += stepLen;
 }
 
 function attackSlot(s: SimState, u: Unit, tgt: Entity, range: number): Vec2 {
   const ring = entRadius(tgt) + u.radius + range * 0.7;
-  let th = Math.atan2(u.pos.y - tgt.pos.y, u.pos.x - tgt.pos.x);
+  let th = datan2(u.pos.y - tgt.pos.y, u.pos.x - tgt.pos.x);
   for (const o of s.units) {
     if (o === u || o.team !== u.team || o.state === 'dead' || o.targetId !== tgt.id || CLASS_STATS[o.combatClass].projectile) continue;
     const od = dist(o.pos, tgt.pos);
     if (od > ring + o.radius + 1.0) continue;
-    const need = 2 * Math.asin(Math.min(1, (u.radius + o.radius) * 1.6 / (2 * ring)));
-    let dth = th - Math.atan2(o.pos.y - tgt.pos.y, o.pos.x - tgt.pos.x);
-    dth = Math.atan2(Math.sin(dth), Math.cos(dth));
+    const need = 2 * dasin(Math.min(1, (u.radius + o.radius) * 1.6 / (2 * ring)));
+    let dth = th - datan2(o.pos.y - tgt.pos.y, o.pos.x - tgt.pos.x);
+    dth = datan2(dsin(dth), dcos(dth));
     if (Math.abs(dth) < need) th += (dth >= 0 ? 1 : -1) * (need - Math.abs(dth));
   }
-  return { x: tgt.pos.x + Math.cos(th) * ring, y: tgt.pos.y + Math.sin(th) * ring };
+  return { x: tgt.pos.x + dcos(th) * ring, y: tgt.pos.y + dsin(th) * ring };
 }
 
 function attack(s: SimState, u: Unit, tgt: Entity) {
@@ -772,7 +773,7 @@ function attack(s: SimState, u: Unit, tgt: Entity) {
 // ------------------------------------------------------------------ navigation
 
 function norm(v: Vec2): Vec2 {
-  const l = Math.hypot(v.x, v.y);
+  const l = dhypot(v.x, v.y);
   return l > 1e-9 ? { x: v.x / l, y: v.y / l } : { x: 0, y: 0 };
 }
 
@@ -796,7 +797,7 @@ function waypoint(u: Unit, dest: Vec2): Vec2 {
   for (const b of ARENA.bridges) {
     const ey = su === 0 ? RIVER0 - 0.4 : RIVER1 + 0.4;
     const xy = su === 0 ? RIVER1 + 0.4 : RIVER0 - 0.4;
-    const c = Math.hypot(u.pos.x - b.x, u.pos.y - ey) + Math.hypot(dest.x - b.x, dest.y - xy);
+    const c = dhypot(u.pos.x - b.x, u.pos.y - ey) + dhypot(dest.x - b.x, dest.y - xy);
     if (c < bc) { bc = c; best = b; }
   }
   const edgeY = su === 0 ? RIVER0 : RIVER1;
@@ -823,13 +824,13 @@ function steerAroundTowers(s: SimState, u: Unit, dir: Vec2, wp: Vec2, tgt: Entit
   }
   if (!hit) return dir;
   const cx = hit.pos.x - u.pos.x, cy = hit.pos.y - u.pos.y;
-  const d = Math.hypot(cx, cy);
+  const d = dhypot(cx, cy);
   const R = hit.radius + u.radius + 0.15;
-  const base = Math.atan2(cy, cx);
+  const base = datan2(cy, cx);
   const side = hitLat > 0 ? -1 : hitLat < 0 ? 1 : (u.pos.x < hit.pos.x ? 1 : -1) * (u.team === 0 ? 1 : -1);
-  const off = d <= R ? Math.PI / 2 : Math.asin(R / d);
+  const off = d <= R ? Math.PI / 2 : dasin(R / d);
   const a = base + side * off;
-  return { x: Math.cos(a), y: Math.sin(a) };
+  return { x: dcos(a), y: dsin(a) };
 }
 
 function steerAroundUnits(s: SimState, u: Unit, dir: Vec2, tgt: Entity): Vec2 {
@@ -871,7 +872,7 @@ function separate(s: SimState) {
       const dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y;
       const R = a.radius + b.radius;
       if (Math.abs(dx) >= R || Math.abs(dy) >= R) continue;
-      let d = Math.hypot(dx, dy);
+      let d = dhypot(dx, dy);
       if (d >= R) continue;
       let nx: number, ny: number;
       if (d < 1e-6) { nx = (a.id + b.id) % 2 ? 1 : -1; ny = 0; d = 0; } else { nx = dx / d; ny = dy / d; }
@@ -890,7 +891,7 @@ function pushOutOfTowers(s: SimState, u: Unit) {
     if (t.destroyedTick >= 0) continue;
     const R = t.radius + u.radius;
     const dx = u.pos.x - t.pos.x, dy = u.pos.y - t.pos.y;
-    const d = Math.hypot(dx, dy);
+    const d = dhypot(dx, dy);
     if (d >= R) continue;
     if (d < 1e-6) { u.pos.y = t.pos.y + (t.team === 0 ? R : -R); continue; }
     u.pos.x = t.pos.x + (dx / d) * R;

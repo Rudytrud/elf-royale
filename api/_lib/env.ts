@@ -5,6 +5,10 @@ import type { LaunchBlockedReason, LaunchStatusResponse } from '../../src/solana
 export interface ServerEnv {
   supabaseUrl: string | null;
   serviceKey: string | null;
+  /** public (publishable) key: read-only access to public tables, and the online-battle functions together with mmSecret */
+  anonKey: string | null;
+  /** server-only secret checked by the mm_* database functions (online battles) */
+  mmSecret: string | null;
   rpcUrl: string | null;
   network: 'devnet' | 'mainnet-beta';
   launchEnabled: boolean;
@@ -19,6 +23,8 @@ export function readEnv(e: Record<string, string | undefined> = process.env): Se
   return {
     supabaseUrl: e.SUPABASE_URL?.replace(/\/+$/, '') || null,
     serviceKey: e.SUPABASE_SERVICE_ROLE_KEY || null,
+    anonKey: e.SUPABASE_ANON_KEY || null,
+    mmSecret: e.MM_DB_SECRET || null,
     rpcUrl: e.SOLANA_RPC_URL || null,
     network: net,
     launchEnabled: e.LAUNCH_ENABLED === 'true',

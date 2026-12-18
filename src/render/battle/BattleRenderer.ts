@@ -2,13 +2,13 @@ import { TOWER_SCALE } from '../arena/generatedEnv';
 // Consumes SimState snapshots (20 Hz) and renders them smoothly: unit rigs, HP bars, projectiles,
 // impact FX, damage numbers, tower bars and destruction, deploy previews.
 import * as THREE from 'three';
-import type { SimState, Unit, Projectile, SimEvent, Team, Tower } from '../../sim/types';
+import type { SimState, Unit, Projectile, SimEvent, Team, Tower, Vec2 } from '../../sim/types';
 import { ARENA, CLASS_STATS } from '../../sim/config';
 import type { CharacterConfig } from '../../game/characterConfig';
 import type { ArenaScene } from '../arena/ArenaScene';
 import { groundHeightAt } from '../arena/ArenaScene';
 import { TEAM_COLORS } from '../arena/towers';
-import { simToWorld, facingToRotY, HALF_W, HALF_H } from '../coords';
+import { simToWorld, facingToRotY, vt, HALF_W, HALF_H } from '../coords';
 import { ProxyBatch } from './instancedProxies';
 import { setPropParent, setPropShadows, syncProps, addPropInstance } from './propInstancing';
 import { glowTexture, dotTexture, ringTexture } from '../textures';
@@ -149,7 +149,25 @@ export class BattleRenderer {
 
   // ------------------------------------------------------------------ sim ingestion
   /** Call once after every sim step. */
+  // online: a pulsing marker where your card is being placed, until it lands (INPUT_DELAY ticks later)
+  private placing = new Map<number, { obj: THREE.Mesh; until: number }>();
+  setPlacing(seq: number, pos: Vec2, untilTick: number) {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.78, 32), new THREE.MeshBasicMaterial({ color: 0x7fc0ff, transparent: true, opacity: 0.85, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    const w = simToWorld(pos.x, pos.y); m.position.set(w.x, 0.14, w.z);
+    m.renderOrder = 5;
+    this.group.add(m);
+    this.placing.set(seq, { obj: m, until: untilTick });
+  }
+  private updatePlacing(tick: number) {
+    for (const [k, p] of this.placing) {
+      if (tick >= p.until) { p.obj.removeFromParent(); p.obj.geometry.dispose(); (p.obj.material as THREE.Material).dispose(); this.placing.delete(k); }
+      else { const f = 0.9 + 0.15 * Math.sin(tick * 0.9); p.obj.scale.setScalar(f); }
+    }
+  }
+
   onStep(s: SimState) {
+    this.updatePlacing(s.tick);
     if (DEBUG_HITBOX) this.drawHitboxes(s);
     this.stepCount++;
     const seen = this.stepCount;
@@ -205,7 +223,7 @@ export class BattleRenderer {
     const bar = new THREE.Group();
     const bg = B.barBg.proxy();
     bg.scale.set(BAR_W + 0.14, 0.44, 1);
-    const fill = B.barFill[u.team].proxy();
+    const fill = B.barFill[vt(u.team)].proxy();
     fill.scale.set(BAR_W, 0.3, 1);
     fill.position.z = 0.001;
     const hi = B.barHi.proxy();
@@ -214,7 +232,7 @@ export class BattleRenderer {
     bar.add(bg, fill);
     bar.position.y = 2.6 + (cls.radius > 0.7 ? 1.2 : cls.radius > 0.55 ? 0.5 : 0);
     bar.visible = false; // only shown once damaged
-    const disc = B.disc[u.team].proxy();
+    const disc = B.disc[vt(u.team)].proxy();
     disc.scale.setScalar(Math.max(1.05, cls.radius * 2.9));
     disc.position.y = 0.05;
     group.add(shadow, disc, frost, bar);
@@ -264,7 +282,7 @@ export class BattleRenderer {
   }
   private removeUnit(id: number) {
     const v = this.units.get(id)!;
-    if (this._batches) { const B = this._batches; B.shadow.release(v.shadow); B.frost.release(v.frost); B.disc[v.team].release(v.disc); B.barBg.release(v.bar.children[0]); B.barFill[v.team].release(v.barFill); B.barHi.release(v.barFill.children[0]); }
+    if (this._batches) { const B = this._batches; B.shadow.release(v.shadow); B.frost.release(v.frost); B.disc[vt(v.team)].release(v.disc); B.barBg.release(v.bar.children[0]); B.barFill[vt(v.team)].release(v.barFill); B.barHi.release(v.barFill.children[0]); }
     this.group.remove(v.group);
     v.rig?.dispose();
     this.units.delete(id);
@@ -279,10 +297,10 @@ export class BattleRenderer {
       case 'cannonball': { g.add(new THREE.Mesh(G.ball, M.cannonball)); const f = new THREE.Sprite(this.haloMat({ map: glowTexture('rgba(255,180,90,1)', 'rgba(255,90,20,0)'), blending: THREE.AdditiveBlending, depthWrite: false })); f.scale.setScalar(0.7); g.add(f); break; }
       case 'snowball': { g.add(new THREE.Mesh(G.snow, M.snowball)); const f = new THREE.Sprite(this.haloMat({ map: glowTexture('rgba(200,240,255,1)', 'rgba(120,200,255,0)'), blending: THREE.AdditiveBlending, depthWrite: false })); f.scale.setScalar(0.75); g.add(f); break; }
       case 'tower_bolt': case 'castle_bolt': {
-        const b = new THREE.Mesh(G.bolt, p.team === 0 ? M.bolt0 : M.bolt1);
+        const b = new THREE.Mesh(G.bolt, vt(p.team) === 0 ? M.bolt0 : M.bolt1);
         if (p.kind === 'castle_bolt') b.scale.setScalar(1.4);
         g.add(b);
-        const halo = new THREE.Sprite(this.haloMat({ map: glowTexture(p.team === 0 ? 'rgba(140,200,255,1)' : 'rgba(255,170,140,1)', 'rgba(0,0,0,0)'), blending: THREE.AdditiveBlending, depthWrite: false }));
+        const halo = new THREE.Sprite(this.haloMat({ map: glowTexture(vt(p.team) === 0 ? 'rgba(140,200,255,1)' : 'rgba(255,170,140,1)', 'rgba(0,0,0,0)'), blending: THREE.AdditiveBlending, depthWrite: false }));
         halo.scale.setScalar(p.kind === 'castle_bolt' ? 1.1 : 0.8); g.add(halo);
         break;
       }
@@ -344,9 +362,9 @@ export class BattleRenderer {
     switch (e.t) {
       case 'deploy': {
         const p = simToWorld(e.pos.x, e.pos.y);
-        this.fx.ring(p, 1.4, e.team === 0 ? 0x7fc0ff : 0xff8a7a, 0.6, 0.3);
+        this.fx.ring(p, 1.4, vt(e.team) === 0 ? 0x7fc0ff : 0xff8a7a, 0.6, 0.3);
         this.fx.puff(p.setY(0.2), { size: 1.1, color: 0xe6dccb, count: 4, life: 0.7, rise: 0.35, spread: 1.2 });
-        this.sfx('deploy', e.team === 0 ? 1 : 0.5);
+        this.sfx('deploy', vt(e.team) === 0 ? 1 : 0.5);
         break;
       }
       case 'attack': {
@@ -369,7 +387,7 @@ export class BattleRenderer {
           const u = s.units.find((x) => x.id === e.sourceId);
           const cls = u?.combatClass;
           const name: SfxName = cls === 'archer' ? 'bow' : cls === 'mage' ? 'magic' : cls === 'siege' ? 'cannon' : cls === 'support' ? 'snowball' : 'sword';
-          this.sfx(name, v.team === 0 ? 0.55 : 0.4);
+          this.sfx(name, vt(v.team) === 0 ? 0.55 : 0.4);
           if (e.melee) {
             const tp = this.entityPos(s, e.targetId);
             if (tp) { tp.lerp(v.cur, 0.35).setY(0.7); this.fx.sparks(tp, 0xfff1c0, 5, 2.2, 0.12, 0.3); }
@@ -690,7 +708,7 @@ export class BattleRenderer {
     let b = this.towerBars.get(t.id);
     if (!b) {
       const el = document.createElement('div');
-      el.className = `er-tbar team${t.team} ${t.kind}`;
+      el.className = `er-tbar team${vt(t.team)} ${t.kind}`;
       el.innerHTML = `<span class="crown"><svg viewBox="0 0 24 20"><path d="M2 17 L1 5 L7 10 L12 2 L17 10 L23 5 L22 17 Z" fill="#ffd34a" stroke="#7d5212" stroke-width="1.6" stroke-linejoin="round"/><rect x="2" y="15.5" width="20" height="3.5" rx="1" fill="#e0a93b" stroke="#7d5212" stroke-width="1.2"/></svg></span><div class="track"><div class="fill"></div><span class="num"></span></div>`;
       this.barLayer.appendChild(el);
       b = { el, fill: el.querySelector('.fill') as HTMLDivElement, num: el.querySelector('.num') as HTMLSpanElement, tower: t.id, lastHp: -1 };

@@ -9,6 +9,7 @@ import './ui/tokens.css';
 const Home = lazy(() => import('./pages/Home'));
 const Play = lazy(() => import('./pages/Play'));
 const Battle = lazy(() => import('./pages/Battle'));
+const Online = lazy(() => import('./pages/Online'));
 const Create = lazy(() => import('./pages/Create'));
 const Explore = lazy(() => import('./pages/Explore'));
 const Character = lazy(() => import('./pages/Character'));
@@ -21,6 +22,7 @@ createRoot(document.getElementById('root')!).render(
       <Route path="/" element={<Home />} />
       <Route path="/play" element={<Play />} />
       <Route path="/battle" element={<Battle />} />
+      <Route path="/online" element={<Online />} />
       <Route path="/create" element={<Create />} />
       <Route path="/explore" element={<Explore />} />
       <Route path="/character/:id" element={<Character />} />

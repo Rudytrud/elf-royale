@@ -1,6 +1,8 @@
 // Injected-wallet support (Phantom, Solflare, Backpack). We only ever ask the
-// wallet to CONNECT and to SIGN a transaction the user reviews. No private keys,
-// no seed phrases, no signMessage-as-login, no auto-approve.
+// wallet to CONNECT, to SIGN a transaction the user reviews, and, only when the
+// player chooses ranked online play, to sign one short human-readable message that
+// proves they own the wallet (signProof: no transaction, no funds, never a login
+// session). No private keys, no seed phrases, no auto-approve.
 import { create } from 'zustand';
 import type { VersionedTransaction } from '@solana/web3.js';
 
@@ -12,6 +14,7 @@ interface InjectedProvider {
   connect(opts?: { onlyIfTrusted?: boolean }): Promise<{ publicKey?: { toBase58(): string } } | void>;
   disconnect(): Promise<void>;
   signTransaction<T>(tx: T): Promise<T>;
+  signMessage?(msg: Uint8Array, display?: 'utf8' | 'hex'): Promise<{ signature: Uint8Array } | Uint8Array>;
   on?(ev: string, cb: (...a: unknown[]) => void): void;
   off?(ev: string, cb: (...a: unknown[]) => void): void;
   removeListener?(ev: string, cb: (...a: unknown[]) => void): void;
@@ -47,6 +50,8 @@ interface WalletState {
   disconnect(): Promise<void>;
   /** Signs only; the caller sends. Throws WalletRejectedError if the user declines. */
   signTransaction(tx: VersionedTransaction): Promise<VersionedTransaction>;
+  /** Ranked online play only: signs a plain-text ownership message. Returns the base64 signature. */
+  signProof(text: string): Promise<string>;
   restore(): Promise<void>;
 }
 
@@ -96,6 +101,17 @@ export const useWallet = create<WalletState>((set, get) => ({
     const id = get().wallet; const p = id ? getProvider(id) : null;
     if (!p || !get().address) throw new Error('Connect your wallet first.');
     try { return await p.signTransaction(tx); } catch (e) { if (isUserRejection(e)) throw new WalletRejectedError(); throw e; }
+  },
+  async signProof(text) {
+    const id = get().wallet; const p = id ? getProvider(id) : null;
+    if (!p || !get().address) throw new Error('Connect your wallet first.');
+    if (!p.signMessage) throw new Error('This wallet cannot sign a message. Play casual instead, or use Phantom, Solflare or Backpack.');
+    try {
+      const r = await p.signMessage(new TextEncoder().encode(text), 'utf8');
+      const sig = r instanceof Uint8Array ? r : r.signature;
+      let bin = ''; for (const b of sig) bin += String.fromCharCode(b);
+      return btoa(bin);
+    } catch (e) { if (isUserRejection(e)) throw new WalletRejectedError(); throw e; }
   },
   async restore() {
     let id: WalletId | null = null;

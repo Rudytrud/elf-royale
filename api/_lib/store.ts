@@ -120,7 +120,11 @@ export class MemoryStore implements Store {
 }
 
 let cached: Store | null = null;
-export function getStore(env: { supabaseUrl: string | null; serviceKey: string | null }): Store | null {
-  if (!env.supabaseUrl || !env.serviceKey) return null;
-  return (cached ??= new SupabaseStore(env.supabaseUrl, env.serviceKey));
+export function getStore(env: { supabaseUrl: string | null; serviceKey: string | null; anonKey?: string | null }): Store | null {
+  if (!env.supabaseUrl) return null;
+  // without the service role key the public key still reads verified characters + leaderboard (RLS select policies);
+  // writes (launch registration) then fail closed, and launches stay disabled (launchStatus requires the service key)
+  const key = env.serviceKey || env.anonKey;
+  if (!key) return null;
+  return (cached ??= new SupabaseStore(env.supabaseUrl, key));
 }

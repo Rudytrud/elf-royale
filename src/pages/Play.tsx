@@ -1,6 +1,6 @@
 // Merry Mayhem Play — approved design (merry-mayhem-frontend/dist/app.js play()), now in-app:
 // Practice vs AI (Easy/Normal/Hard -> /battle?ai=) and the AI-vs-AI demo (/battle?demo=1).
-// Online PvP is honestly marked as not available yet (no fake opponents). Shows the exact deck the
+// Online PvP: /online (Quick Match or invite link; never fake opponents). Shows the exact deck the
 // battle will use (resolveDeck reads 'elfroyale.activeDeck') and the practice record on this device.
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
@@ -66,6 +66,13 @@ export default function Play() {
               ))}
             </div>
           </section>
+          <section className="mm-panel" aria-labelledby="online-h">
+            <h3 id="online-h">Battle a real player</h3>
+            <p>Live three-minute battles against another person: Quick Match with anyone online, or invite a friend with a link.</p>
+            <div className="mm-inline">
+              <Link className="mm-btn mm-btn-primary" to="/online" onClick={click}>Play online</Link>
+            </div>
+          </section>
           <section className="mm-panel" aria-labelledby="demo-h">
             <h3 id="demo-h">Watch a battle</h3>
             <p>See the two kingdoms compete automatically in demonstration mode.</p>
@@ -89,7 +96,7 @@ export default function Play() {
           </div>
           <Link className="mm-btn mm-btn-outline" to="/decks">Edit my deck</Link>
         </section>
-        <p className="mm-notice">Online PvP is coming soon. Matches are never filled with fake online opponents.</p>
+        <p className="mm-notice">Online opponents are always real people. Matches are never filled with bots pretending to be players.</p>
       </MMPage>
     </MMShell>
   );

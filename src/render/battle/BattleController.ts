@@ -19,7 +19,9 @@ import { buildComposer, configureRenderer, DEFAULT_PIPELINE, type PipelineOption
 
 import { QUALITY_ORDER, pickQuality, PerfMonitor, DynamicResolution, isMobileDevice, type QualityTier } from '../quality';
 import { audio } from '../../audio/audio';
-import { simToWorld } from '../coords';
+import { simToWorld, setViewFlip } from '../coords';
+import type { Lockstep } from '../../net/lockstep';
+import { applyTickInputs, quantize, INPUT_DELAY } from '../../net/replay';
 
 export interface BattleOptions {
   deck: RosterEntry[]; // 8 entries, player
@@ -31,11 +33,15 @@ export interface BattleOptions {
   freezeAt?: number | null; // seconds: fast-forward then pause the sim at this time
   quality?: string | null;
   hudInsets?: () => { top: number; bottom: number };
+  /** online battle: `deck` is seat 0, `aiDeck` is seat 1; this device plays `net.me` */
+  net?: Lockstep | null;
 }
 
 export interface HudSnapshot {
   tick: number; spirit: number; maxSpirit: number; hand: string[]; next: string; costs: number[]; nextCost: number;
   timeLeft: number; phase: SimState['phase']; crowns: [number, number]; result: SimState['result']; paused: boolean;
+  /** online: hand slots whose card is being placed (takes effect shortly) and whether we are waiting for the opponent */
+  placing: number[]; waiting: boolean;
 }
 
 export class BattleController {
@@ -59,7 +65,14 @@ export class BattleController {
   onShowResult: ((r: NonNullable<SimState['result']>) => void) | null = null;
   deploymentsByChar: Record<string, number> = {};
 
+  /** the team this device controls (0 offline; 0 or 1 online) */
+  readonly me: Team;
+  private net: Lockstep | null;
+
   constructor(private host: HTMLElement, private overlay: HTMLElement, private opts: BattleOptions) {
+    this.net = opts.net ?? null;
+    this.me = (this.net?.me ?? 0) as Team;
+    setViewFlip(this.me === 1); // before any scene is built: seat 1 sees the arena rotated, own side at the bottom
     this.quality = pickQuality(opts.quality);
     applyRenderSettings(this.quality);
     // MSAA lives on the composer's scene target; a multisampled canvas would only receive the final quad (wasted memory)
@@ -83,7 +96,7 @@ export class BattleController {
     const bp = benchParams();
     if (bp) this.benchCfg = bp; // the runner applies its first step
     else if (crowd > 0) this.spawnCrowd(Math.min(120, crowd));
-    this.ais = [opts.demo ? createAI('hard', 0, { seed: opts.seed + 1 }) : null, createAI(opts.demo ? 'hard' : opts.aiLevel, 1, { seed: opts.seed + 2 })];
+    this.ais = this.net ? [null, null] : [opts.demo ? createAI('hard', 0, { seed: opts.seed + 1 }) : null, createAI(opts.demo ? 'hard' : opts.aiLevel, 1, { seed: opts.seed + 2 })];
     if (bp) this.ais = [null, null]; // fixed-scene benchmark: no card deployments (combat steps re-enable seeded AIs)
     this.buildComposer();
     const autoq = typeof location === 'undefined' || new URLSearchParams(location.search).get('autoq') !== '0';
@@ -190,7 +203,7 @@ export class BattleController {
     this.renderer.render(this.arena.scene, this.arena.camera);
     await preloadRigs(cfgs);
     // card art for the whole player deck before the first deal: a card entering the hand never shows an empty frame
-    await Promise.all(this.opts.deck.flatMap((e) => [getPortrait(e.config, 160).catch(() => null), getPortrait(e.config, 128).catch(() => null)]));
+    await Promise.all((this.me === 0 ? this.opts.deck : this.opts.aiDeck).flatMap((e) => [getPortrait(e.config, 160).catch(() => null), getPortrait(e.config, 128).catch(() => null)]));
   }
 
   start() {
@@ -328,8 +341,19 @@ export class BattleController {
 
   private freezeTick() { return this.opts.freezeAt != null ? Math.round(this.opts.freezeAt * MATCH.tickRate) : Infinity; }
 
-  private simStep() {
+  /** returns false when an online match must wait for the opponent before this tick */
+  private simStep(): boolean {
     const s = this.state;
+    if (this.net) {
+      const inputs = this.net.inputsFor(s.tick);
+      if (!inputs) return false;
+      for (const d of applyTickInputs(s, inputs)) if (d.seat === this.me) this.deploymentsByChar[d.characterId] = (this.deploymentsByChar[d.characterId] ?? 0) + 1;
+      step(s);
+      this.net.afterStep(s);
+      for (const e of s.events) if (e.t === 'tower_destroyed') this.dirtyShadows(4000);
+      this.view.onStep(s);
+      return true;
+    }
     for (const ai of this.ais) {
       if (!ai) continue;
       const cmd = ai.decide(s);
@@ -344,6 +368,7 @@ export class BattleController {
     if (this.benchHold) this.holdBenchScene();
     for (const e of s.events) if (e.t === 'tower_destroyed') this.dirtyShadows(4000); // collapse animation
     this.view.onStep(s);
+    return true;
   }
 
   private frame(dt: number) {
@@ -359,11 +384,15 @@ export class BattleController {
         this.acc = 0;
       } else if (s.tick < ft) {
         this.acc += dt * this.simSpeed;
-        let n = 0; const cap = 5 * this.simSpeed;
+        let n = 0; const cap = (this.net ? 8 : 5) * this.simSpeed; // online: catch up faster after a hiccup
         const tS = performance.now();
-        while (this.acc >= DT && n < cap && !s.result && s.tick < ft) { this.simStep(); this.acc -= DT; n++; }
+        this.waiting = false;
+        while (this.acc >= DT && n < cap && !s.result && s.tick < ft) {
+          if (!this.simStep()) { this.waiting = true; this.acc = Math.min(this.acc, DT * 3); break; } // keep a little slack, never run ahead
+          this.acc -= DT; n++;
+        }
         this.cpuTiming.sim = performance.now() - tS;
-        if (n === cap) this.acc = 0; // spiral-of-death guard
+        if (n === cap) this.acc = this.net ? Math.min(this.acc, DT * 20) : 0; // spiral-of-death guard
       }
     }
     if (s.result && !this.endHandled) {
@@ -381,8 +410,9 @@ export class BattleController {
       const focus = castleDown ? castleDown : loser !== null ? s.towers.find((t) => t.kind === 'castle' && t.team === loser)! : null;
       if (focus) this.arena.pushIn(simToWorld(focus.pos.x, focus.pos.y));
       this.view.celebrate(r.winner);
-      this.onEnd?.(r);
-      window.setTimeout(() => this.onShowResult?.(r), 2600);
+      const local = this.localResult(r);
+      this.onEnd?.(local);
+      window.setTimeout(() => this.onShowResult?.(local), 2600);
     }
     const alpha = this.paused || s.result || s.tick >= ft ? 1 : Math.min(1, this.acc / DT);
     const tA = performance.now();
@@ -397,6 +427,7 @@ export class BattleController {
   // ---------------------------------------------------------------- player input
   tryDeploy(handIndex: number, pos: Vec2): CommandResult {
     const s = this.state;
+    if (this.net) return this.tryDeployOnline(handIndex, pos);
     if (this.paused) return { ok: false, reason: 'match_over' };
     const cmd: Command = { type: 'deploy', team: 0, handIndex, pos, clientSeq: this.seq++ };
     const card = s.players[0].hand[handIndex];
@@ -404,16 +435,42 @@ export class BattleController {
     if (r.ok && card) this.deploymentsByChar[card.characterId] = (this.deploymentsByChar[card.characterId] ?? 0) + 1;
     return r;
   }
-  check(handIndex: number, pos: Vec2): CommandResult { return canDeploy(this.state, { type: 'deploy', team: 0, handIndex, pos }); }
-  validPos(pos: Vec2) { return isValidDeployPos(this.state, 0, pos); }
-  zones() { return deployZones(this.state, 0); }
+  /** Online: the move is scheduled INPUT_DELAY ticks ahead and sent; Spirit is reserved until it lands. */
+  private tryDeployOnline(handIndex: number, pos: Vec2): CommandResult {
+    const s = this.state, net = this.net!;
+    if (s.result) return { ok: false, reason: 'match_over' };
+    const pending = net.pendingMine(s.tick);
+    if (pending.some((c) => c.h === handIndex)) return { ok: false, reason: 'rate_limited' };
+    if (pending.some((c) => c.tick === s.tick + INPUT_DELAY)) return { ok: false, reason: 'rate_limited' };
+    const q = { x: quantize(pos.x), y: quantize(pos.y) };
+    const v = canDeploy(s, { type: 'deploy', team: this.me, handIndex, pos: q });
+    if (!v.ok && v.reason !== 'rate_limited') return v;
+    const p = s.players[this.me];
+    const reserved = pending.reduce((a, c) => a + (p.hand[c.h]?.cost ?? 0), 0);
+    if ((p.hand[handIndex]?.cost ?? 99) > p.spirit - reserved + 1e-9) return { ok: false, reason: 'insufficient_spirit' };
+    const c = net.send(s.tick, handIndex, q.x, q.y);
+    this.view.setPlacing(c.seq, q, c.tick);
+    return { ok: true };
+  }
+  check(handIndex: number, pos: Vec2): CommandResult { return canDeploy(this.state, { type: 'deploy', team: this.me, handIndex, pos }); }
+  validPos(pos: Vec2) { return isValidDeployPos(this.state, this.me, pos); }
+  zones() { return deployZones(this.state, this.me); }
+  /** result as this device sees it: winner 0 = you, crowns [yours, theirs] */
+  localResult(r: NonNullable<SimState['result']>): NonNullable<SimState['result']> {
+    if (this.me === 0) return r;
+    return { ...r, winner: r.winner === null ? null : (r.winner === 1 ? 0 : 1), crowns: [r.crowns[1], r.crowns[0]], lowestTowerHp: r.lowestTowerHp ? [r.lowestTowerHp[1], r.lowestTowerHp[0]] : undefined };
+  }
+  waiting = false;
 
   snapshot(): HudSnapshot {
-    const s = this.state, p = s.players[0];
+    const s = this.state, me = this.me, p = s.players[me];
+    const pending = this.net ? this.net.pendingMine(s.tick) : [];
+    const reserved = pending.reduce((a, c) => a + (p.hand[c.h]?.cost ?? 0), 0);
     return {
-      tick: s.tick, spirit: p.spirit, maxSpirit: MATCH.maxSpirit, hand: p.hand.map((c) => c.characterId), next: p.next.characterId,
+      tick: s.tick, spirit: Math.max(0, p.spirit - reserved), maxSpirit: MATCH.maxSpirit, hand: p.hand.map((c) => c.characterId), next: p.next.characterId,
       costs: p.hand.map((c) => c.cost), nextCost: p.next.cost, timeLeft: s.result ? endTimeLeft(s.result.durationTicks) : s.timeLeftSec, phase: s.phase,
-      crowns: [s.players[0].crowns, s.players[1].crowns], result: s.result, paused: this.paused,
+      crowns: [s.players[me].crowns, s.players[me === 0 ? 1 : 0].crowns], result: s.result ? this.localResult(s.result) : null, paused: this.paused,
+      placing: pending.map((c) => c.h), waiting: this.waiting && (this.net?.stalledMs() ?? 0) > 400,
     };
   }
   configOf(id: string) { return this.configs.get(id); }
@@ -421,6 +478,7 @@ export class BattleController {
 
   dispose() {
     cancelAnimationFrame(this.raf);
+    setViewFlip(false);
     this.view.dispose();
     this.arena.dispose();
     if (this.composer) for (const p of this.composer.passes) (p as { dispose?: () => void }).dispose?.(); // bloom targets leak otherwise

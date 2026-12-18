@@ -1,0 +1,24 @@
+/* Online battle lobby — uses the approved Merry Mayhem tokens (mm.css variables). */
+.mm-root .mm-online-grid{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:20px}
+.mm-root .mm-online-grid h3{margin-bottom:10px}
+.mm-root .mm-online-grid .mm-btn-block{margin-top:18px}
+.mm-root .mm-online-ranked{margin:4px 0 12px;font-size:14px}
+.mm-root .mm-check{display:flex;gap:10px;align-items:flex-start;font-weight:600;cursor:pointer}
+.mm-root .mm-check input{width:22px;height:22px;min-height:0;margin:2px 0 0;accent-color:#e9c982;flex:none}
+.mm-root .mm-check small{display:block;font-weight:400;color:var(--muted);margin-top:3px}
+.mm-root .mm-linkbtn{background:none;border:0;padding:0;color:var(--gold);text-decoration:underline;font-weight:650;min-height:0}
+.mm-root .mm-online-join{display:flex;gap:10px;margin-top:14px}
+.mm-root .mm-online-join input{flex:1;min-width:0;text-transform:uppercase;letter-spacing:.25em;font-weight:700;text-align:center}
+.mm-root .mm-online-wait{display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;padding:40px 25px;max-width:620px;margin:0 auto}
+.mm-root .mm-online-wait h2{font-family:var(--serif);font-size:34px}
+.mm-root .mm-online-code{font-family:var(--serif);font-size:46px;letter-spacing:.22em;color:var(--gold);padding:6px 18px;border:1px dashed #e9c98266;border-radius:10px;background:#0d1c2b}
+.mm-root .mm-online-link{display:flex;gap:8px;width:100%}
+.mm-root .mm-online-link input{flex:1;min-width:0;font-size:13px}
+.mm-root .mm-online-vs{font-size:22px;color:var(--cream)}
+.mm-root .mm-online-vs span{color:var(--gold);margin:0 10px;font-family:var(--serif)}
+.mm-root .mm-online-spinner{width:46px;height:46px;border-radius:50%;border:4px solid #2a3d50;border-top-color:var(--gold);animation:mm-spin 1s linear infinite}
+@keyframes mm-spin{to{transform:rotate(360deg)}}
+.mm-root .mm-online-error{margin-top:18px}
+@media(max-width:1000px){.mm-root .mm-online-grid{grid-template-columns:1fr 1fr}.mm-root .mm-online-grid>section:first-child{grid-column:1/-1}}
+@media(max-width:640px){.mm-root .mm-online-grid{grid-template-columns:1fr}.mm-root .mm-online-wait h2{font-size:28px}.mm-root .mm-online-code{font-size:36px}}
+@media(max-width:800px){.mm-root .mm-online-join .mm-btn,.mm-root .mm-online-link .mm-btn{min-height:44px}}

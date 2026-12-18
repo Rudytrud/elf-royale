@@ -7,7 +7,7 @@ import type { Team } from '../../sim/types';
 import { StaticBatcher, rbox, sphere, cyl, mat, snowPillow } from '../batcher';
 import { materials, type Mats } from '../materials';
 import { floorTextures, glowTexture, dotTexture, snowTextures, mulberry32, stripeTexture } from '../textures';
-import { simToWorld, HALF_W, HALF_H } from '../coords';
+import { simToWorld, vt, HALF_W, HALF_H } from '../coords';
 import { buildRiver, RIVER } from './river';
 import { buildBridge, buildWall, bridgeDeckY } from './structures';
 import { buildTower, buildKingFigure, TowerView } from './towers';
@@ -262,11 +262,11 @@ export class ArenaScene {
     // ---- towers & castles
     for (const team of [0, 1] as Team[]) {
       for (const L of TOWERS.layout) {
-        const tv = buildTower(M, L.kind, team);
+        const tv = buildTower(M, L.kind, vt(team)); // colours by display team (you = blue), position/keys by sim team
         const y = team === 0 ? L.y : H - L.y;
         simToWorld(L.x, y, tv.group.position);
         if (team === 1) tv.group.rotation.y = 0; // banners face the camera for both teams
-        if (!this.opts.generated) tv.figureAnchor.add(buildKingFigure(M, team, L.kind === 'castle'));
+        if (!this.opts.generated) tv.figureAnchor.add(buildKingFigure(M, vt(team), L.kind === 'castle'));
         s.add(tv.group);
         this.towers.set(`${team}${L.id}`, tv);
       }

@@ -11,11 +11,12 @@ import { customAsRoster } from '../data/customCharacters';
 import type { AILevel } from '../ai/ai';
 import { audio } from '../audio/audio';
 import '../ui/battle/battle.css';
+import { OnlineBattle } from './OnlineBattle';
 
 export const DEMO_SEED = 7; // busy opening: ~10 troops on the field around t=30s
 
 /** HUD bands (fractions of the viewport) the camera must keep the arena clear of. */
-function measureInsets() {
+export function measureInsets() {
   const h = window.innerHeight, w = window.innerWidth;
   const tray = document.querySelector('.er-tray')?.getBoundingClientRect();
   const portrait = w / h < 0.9;
@@ -26,6 +27,12 @@ function measureInsets() {
 }
 
 export default function Battle() {
+  const [params] = useSearchParams();
+  const onlineId = params.get('online');
+  return onlineId ? <OnlineBattle id={onlineId} /> : <PracticeBattle />;
+}
+
+function PracticeBattle() {
   const [params] = useSearchParams();
   const roster = useRosterSafe(); // starters + launched characters once the roster source lands
   const demo = params.get('demo') === '1' || params.has('bench'); // benchmark runs AI vs AI

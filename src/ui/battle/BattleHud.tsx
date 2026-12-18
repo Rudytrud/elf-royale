@@ -10,16 +10,30 @@ import { BattleCard, NextCard, CostDrop } from './CardTray';
 import { CLASS_STATS } from '../../sim/config';
 import type { MatchResult } from '../../sim/types';
 
+/** Online battle extras (absent vs AI). */
+export interface OnlineHud {
+  opponent: string;
+  ranked: boolean;
+  /** server verification state for the result screen */
+  verdict: { state: 'checking' | 'verified' | 'void' | 'error'; text: string } | null;
+  /** banner text, e.g. "Opponent disconnected" */
+  notice: string | null;
+  onLeave(): void;
+  sendEmote(text: string): void;
+  subscribeEmote(cb: (text: string) => void): () => void;
+}
+
 interface Props {
   ctl: BattleController;
   aiLabel: string;
   demo: boolean;
   onPlayAgain: () => void;
+  online?: OnlineHud | null;
 }
 
 const fmt = (s: number) => { const t = Math.max(0, Math.round(s)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 
-export function BattleHud({ ctl, aiLabel, demo, onPlayAgain }: Props) {
+export function BattleHud({ ctl, aiLabel, demo, onPlayAgain, online = null }: Props) {
   const [snap, setSnap] = useState<HudSnapshot>(() => ctl.snapshot());
   const [selected, setSelected] = useState<number | null>(null);
   const [shake, setShake] = useState<number | null>(null);
@@ -78,8 +92,11 @@ export function BattleHud({ ctl, aiLabel, demo, onPlayAgain }: Props) {
     setShake(i); setTimeout(() => setShake(null), 420);
     if (reason === 'insufficient_spirit') { say('Not enough Spirit'); setSpiritFlash(true); setTimeout(() => setSpiritFlash(false), 500); }
     else if (reason === 'invalid_position') say('Deploy on your side of the river');
-    else if (reason === 'match_over') say('Match is paused');
-  }, [say]);
+    else if (reason === 'match_over') say(online ? 'The battle is over' : 'Match is paused');
+    else if (reason === 'rate_limited') say('That card is still being placed');
+  }, [say, online]);
+  // opponent emotes (online)
+  useEffect(() => online?.subscribeEmote((text) => setEmote({ text: `${online.opponent}: ${text}`, id: Date.now() })), [online]);
 
   const deployAt = useCallback((i: number, clientX: number, clientY: number) => {
     const rect = ctl.renderer.domElement.getBoundingClientRect();
@@ -104,7 +121,7 @@ export function BattleHud({ ctl, aiLabel, demo, onPlayAgain }: Props) {
   // ---- card pointer handling (drag OR tap-to-select)
   const onCardDown = (e: RPE<HTMLButtonElement>, i: number) => {
     audio.unlock(); audio.startMusic();
-    if (snapRef.current.result || ctl.paused) return;
+    if (snapRef.current.result || ctl.paused || (online && menu)) return;
     e.preventDefault();
     dragRef.current = { i, sx: e.clientX, sy: e.clientY, moved: false, pid: e.pointerId };
     audio.play('cardSelect', 0.7);
@@ -175,7 +192,7 @@ export function BattleHud({ ctl, aiLabel, demo, onPlayAgain }: Props) {
     audio.unlock(); audio.play('click');
     const next = !menu;
     setMenu(next);
-    ctl.paused = next;
+    if (!online) ctl.paused = next; // an online battle keeps running for both players
   };
 
   const s = snap;
@@ -196,13 +213,15 @@ export function BattleHud({ ctl, aiLabel, demo, onPlayAgain }: Props) {
           <div className="er-top-row">
           <div className="er-crowns" aria-label={`Crowns: you ${s.crowns[0]}, enemy ${s.crowns[1]}`}>
             <div className="er-crownbox ally" title="Your crowns"><span className="who">{demo ? 'Blue' : 'You'}</span><CrownIcon /><b>{s.crowns[0]}</b></div>
-            <div className="er-crownbox enemy" title="Enemy crowns"><span className="who">{demo ? 'Red' : 'Enemy'}</span><CrownIcon /><b>{s.crowns[1]}</b></div>
+            <div className="er-crownbox enemy" title="Enemy crowns"><span className="who">{demo ? 'Red' : online ? online.opponent : 'Enemy'}</span><CrownIcon /><b>{s.crowns[1]}</b></div>
           </div>
           <button className="er-iconbtn" onClick={togglePause} aria-label="Pause and settings"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2" /><rect x="14" y="5" width="4" height="14" rx="1.2" /></svg></button>
           </div>
         </div>
       </div>
       {demo && <div className="er-demo-tag">Demo · AI vs AI</div>}
+      {online && !result && <div className="er-demo-tag">{online.ranked ? 'Ranked' : 'Casual'} · vs {online.opponent}</div>}
+      {online && !result && (online.notice || s.waiting) && <div className="er-net-banner" role="status">{online.notice ?? 'Waiting for your opponent…'}</div>}
 
       {toast && <div key={toast.id} className="er-toast" role="status">{toast.text}</div>}
       {phaseBanner && !result && <div key={phaseBanner.id} className={`er-phase-banner${phaseBanner.ot ? ' ot' : ''}`} role="status">{phaseBanner.text}</div>}
@@ -213,9 +232,9 @@ export function BattleHud({ ctl, aiLabel, demo, onPlayAgain }: Props) {
         {chatOpen && (
           <div className="er-chat-menu" role="menu" aria-label="Emotes">
             {['Ho ho ho!', 'Well played!', 'Oops!', 'Merry Christmas!'].map((t) => (
-              <button key={t} role="menuitem" onClick={() => { audio.play('click'); setEmote({ text: t, id: Date.now() }); setChatOpen(false); }}>{t}</button>
+              <button key={t} role="menuitem" onClick={() => { audio.play('click'); setEmote({ text: t, id: Date.now() }); online?.sendEmote(t); setChatOpen(false); }}>{t}</button>
             ))}
-            <small>Emotes show on your screen only (vs AI).</small>
+            <small>{online ? `Your opponent sees your emotes.` : 'Emotes show on your screen only (vs AI).'}</small>
           </div>
         )}
         <button className="er-chat-btn" aria-label="Emotes" aria-expanded={chatOpen} onClick={() => { audio.unlock(); audio.play('click'); setChatOpen((o) => !o); }}>
@@ -247,20 +266,22 @@ export function BattleHud({ ctl, aiLabel, demo, onPlayAgain }: Props) {
       {menu && !result && (
         <div className="er-modal-wrap" role="dialog" aria-modal="true" aria-label="Paused">
           <div className="er-modal">
-            <h2>Paused</h2>
+            <h2>{online ? 'Menu' : 'Paused'}</h2>
             <label className="er-slider">Music<input type="range" min={0} max={1} step={0.05} value={vol.music} onChange={(e) => { const v = { ...vol, music: +e.target.value }; setVol(v); audio.setVolumes(v); }} /><span>{Math.round(vol.music * 100)}</span></label>
             <label className="er-slider">Sound effects<input type="range" min={0} max={1} step={0.05} value={vol.sfx} onChange={(e) => { const v = { ...vol, sfx: +e.target.value }; setVol(v); audio.setVolumes(v); audio.play('click'); }} /><span>{Math.round(vol.sfx * 100)}</span></label>
             <div className="er-modal-btns">
               <button className="er-btn green" onClick={togglePause}>Resume</button>
-              <Link className="er-btn red" to="/play" onClick={() => audio.play('click')}>Quit battle</Link>
+              {online
+                ? <button className="er-btn red" onClick={() => { audio.play('click'); online.onLeave(); }}>Leave battle</button>
+                : <Link className="er-btn red" to="/play" onClick={() => audio.play('click')}>Quit battle</Link>}
             </div>
-            <p className="er-note">Practice vs AI · results are saved on this device only and are never ranked.</p>
+            <p className="er-note">{online ? 'The battle keeps running while this menu is open. Leaving counts as a loss.' : 'Practice vs AI · results are saved on this device only and are never ranked.'}</p>
           </div>
         </div>
       )}
 
       <div className="er-bough tl" aria-hidden /><div className="er-bough tr" aria-hidden />
-      {result && <ResultScreen r={result} demo={demo} onPlayAgain={onPlayAgain} stats={{ towers: ctl.state.towers.filter((t) => t.team === 1 && t.destroyedTick >= 0).length, enemyTowers: ctl.state.towers.filter((t) => t.team === 0 && t.destroyedTick >= 0).length, time: result.durationTicks / 20, spirit: Math.round(ctl.state.players[0].spiritSpent), weakest: ([0, 1] as const).map((tm) => { const ts = ctl.state.towers.filter((t) => t.team === tm && t.destroyedTick < 0); const w = ts.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]; return w ? { hp: Math.ceil(w.hp), pct: Math.round((100 * w.hp) / w.maxHp) } : null; }) }} />}
+      {result && <ResultScreen r={result} demo={demo} online={online} onPlayAgain={onPlayAgain} stats={{ towers: ctl.state.towers.filter((t) => t.team !== ctl.me && t.destroyedTick >= 0).length, enemyTowers: ctl.state.towers.filter((t) => t.team === ctl.me && t.destroyedTick >= 0).length, time: result.durationTicks / 20, spirit: Math.round(ctl.state.players[ctl.me].spiritSpent), weakest: ([ctl.me, ctl.me === 0 ? 1 : 0] as const).map((tm) => { const ts = ctl.state.towers.filter((t) => t.team === tm && t.destroyedTick < 0); const w = ts.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]; return w ? { hp: Math.ceil(w.hp), pct: Math.round((100 * w.hp) / w.maxHp) } : null; }) }} />}
     </div>
   );
 }
@@ -275,11 +296,12 @@ function CrownIcon({ lit = true, big = false }: { lit?: boolean; big?: boolean }
   );
 }
 
-function ResultScreen({ r, demo, onPlayAgain, stats }: { r: MatchResult; demo: boolean; onPlayAgain: () => void; stats: { towers: number; enemyTowers: number; time: number; spirit: number; weakest?: ({ hp: number; pct: number } | null)[] } }) {
+function ResultScreen({ r, demo, online, onPlayAgain, stats }: { r: MatchResult; demo: boolean; online: OnlineHud | null; onPlayAgain: () => void; stats: { towers: number; enemyTowers: number; time: number; spirit: number; weakest?: ({ hp: number; pct: number } | null)[] } }) {
   const outcome = r.winner === null ? 'draw' : r.winner === 0 ? 'win' : 'loss';
   useEffect(() => { audio.play(outcome === 'loss' ? 'defeat' : 'victory'); }, [outcome]);
   const title = demo ? (outcome === 'win' ? 'Blue Wins!' : outcome === 'loss' ? 'Red Wins!' : 'Draw') : outcome === 'win' ? 'Victory!' : outcome === 'loss' ? 'Defeat' : 'Draw';
-  const reason: Record<string, string> = { castle: 'Castle destroyed', crowns: 'More crowns at the final whistle', overtime_tower: 'First tower in overtime', tiebreak_hp: 'Tiebreak: lowest tower health', draw: 'Even match' };
+  const reason: Record<string, string> = { castle: 'Castle destroyed', crowns: 'More crowns at the final whistle', overtime_tower: 'First tower in overtime', tiebreak_hp: 'Tiebreak: lowest tower health', draw: 'Even match', forfeit: 'Your opponent left the battle', left: 'Your opponent disconnected' };
+  const them = online ? online.opponent : 'AI';
   return (
     <div className="er-modal-wrap result" role="dialog" aria-modal="true" aria-label={title}>
       {outcome === 'win' && (
@@ -295,12 +317,12 @@ function ResultScreen({ r, demo, onPlayAgain, stats }: { r: MatchResult; demo: b
         <p className="why">{reason[r.reason] ?? ''}</p>
         {r.reason === 'tiebreak_hp' && stats.weakest && (
           // explain the decision: each side's weakest standing tower (lower % loses)
-          <p className="why detail">Weakest tower: {demo ? 'Blue' : 'You'} {stats.weakest[0]?.hp ?? 0} ({stats.weakest[0]?.pct ?? 0}%) · {demo ? 'Red' : 'AI'} {stats.weakest[1]?.hp ?? 0} ({stats.weakest[1]?.pct ?? 0}%)</p>
+          <p className="why detail">Weakest tower: {demo ? 'Blue' : 'You'} {stats.weakest[0]?.hp ?? 0} ({stats.weakest[0]?.pct ?? 0}%) · {demo ? 'Red' : them} {stats.weakest[1]?.hp ?? 0} ({stats.weakest[1]?.pct ?? 0}%)</p>
         )}
         <div className="er-result-crowns">
           <div className="side"><span className="who">{demo ? 'Blue AI' : 'You'}</span><div>{[0, 1, 2].map((i) => <span key={i} className="pop" style={{ animationDelay: `${0.35 + i * 0.22}s` }}><CrownIcon big lit={i < r.crowns[0]} /></span>)}</div></div>
           <span className="vs">vs</span>
-          <div className="side"><span className="who">{demo ? 'Red AI' : 'AI'}</span><div>{[0, 1, 2].map((i) => <span key={i} className="pop" style={{ animationDelay: `${0.35 + i * 0.22}s` }}><CrownIcon big lit={i < r.crowns[1]} /></span>)}</div></div>
+          <div className="side"><span className="who">{demo ? 'Red AI' : them}</span><div>{[0, 1, 2].map((i) => <span key={i} className="pop" style={{ animationDelay: `${0.35 + i * 0.22}s` }}><CrownIcon big lit={i < r.crowns[1]} /></span>)}</div></div>
         </div>
         <dl className="er-result-stats">
           <div><dt>Towers destroyed</dt><dd>{stats.towers}</dd></div>
@@ -308,10 +330,12 @@ function ResultScreen({ r, demo, onPlayAgain, stats }: { r: MatchResult; demo: b
           <div><dt>{demo ? 'Blue Spirit spent' : 'Spirit spent'}</dt><dd>{stats.spirit}</dd></div>
         </dl>
         <div className="er-modal-btns">
-          <button className="er-btn green" onClick={() => { audio.play('click'); onPlayAgain(); }}><Icon name="cycle" size={18} /> Play Again</button>
-          <Link className="er-btn navy" to="/" onClick={() => audio.play('click')}>Home</Link>
+          <button className="er-btn green" onClick={() => { audio.play('click'); onPlayAgain(); }}><Icon name="cycle" size={18} /> {online ? 'Find another battle' : 'Play Again'}</button>
+          <Link className="er-btn navy" to={online ? '/play' : '/'} onClick={() => audio.play('click')}>{online ? 'Back to Play' : 'Home'}</Link>
         </div>
-        <p className="er-note">AI practice match — saved on this device only, never ranked.</p>
+        {online
+          ? <p className={`er-note er-verdict ${online.verdict?.state ?? 'checking'}`} role="status">{online.verdict?.text ?? 'Checking the result with the server…'}</p>
+          : <p className="er-note">AI practice match — saved on this device only, never ranked.</p>}
       </div>
     </div>
   );

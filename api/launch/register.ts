@@ -9,7 +9,7 @@ import { isSignature } from '../../src/solana/launchShared.js';
 // Verifies the on-chain create_v2 (confirmed, then finalized) and registers the
 // character idempotently. Safe to poll.
 export default route({ methods: ['POST'], bucket: BUCKETS.register }, async ({ res, env, body }) => {
-  const store = getStore(env); const rpc = getRpc(env.rpcUrl);
+  const store = env.serviceKey ? getStore(env) : null; const rpc = getRpc(env.rpcUrl); // writes need the service role key
   if (!store || !rpc) throw new HttpError(503, 'not_configured', 'Launch backend is not configured.');
   if (typeof body.nonce !== 'string' || body.nonce.length > 64) throw new HttpError(400, 'nonce', 'Missing launch id.');
   if (!isSignature(body.signature)) throw new HttpError(400, 'signature', 'Invalid transaction signature.');

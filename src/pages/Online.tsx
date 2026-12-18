@@ -46,7 +46,7 @@ export default function Online() {
     const cached = proofRef.current;
     if (cached && cached.address === address && Date.now() - cached.ts < 10 * 60_000) return cached;
     const ts = Date.now();
-    const sig = await signProof(rankedProofMessage(address, ts));
+    const sig = await signProof(rankedProofMessage(address, ts, location.host));
     proofRef.current = { address, ts, sig };
     return proofRef.current;
   }

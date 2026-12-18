@@ -30,6 +30,6 @@ createRoot(document.getElementById('root')!).render(
       <Route path="/decks" element={<Decks />} />
       <Route path="/leaderboard" element={<Leaderboard />} />
       <Route path="/dev/chars" element={<CharLab />} />
-      <Route path="/dev/netbot" element={<NetBot />} />
+      {import.meta.env.VITE_DEV_TOOLS === '1' && <Route path="/dev/netbot" element={<NetBot />} />}
     </Routes>
   </Suspense></BrowserRouter></React.StrictMode>);

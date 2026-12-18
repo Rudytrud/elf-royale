@@ -15,8 +15,8 @@ import { audio } from '../audio/audio';
 import type { RosterEntry } from '../game/characterConfig';
 import { measureInsets } from './Battle';
 
-const GONE_NOTICE_MS = 8_000;
-const GONE_CLAIM_MS = 22_000;
+const GONE_NOTICE_S = 10;
+const GONE_CLAIM_S = 26;
 
 export function OnlineBattle({ id }: { id: string }) {
   const nav = useNavigate();
@@ -55,16 +55,18 @@ export function OnlineBattle({ id }: { id: string }) {
     };
     const setVerdictFrom = (m: OnlineMatch) => {
       if (m.status === 'finished') setVerdict({ state: 'verified', text: m.isRanked ? 'Result verified by the server. Ranked: the leaderboard has been updated.' : 'Result verified by the server. Casual battle (not ranked).' });
-      else if (m.status === 'void') setVerdict({ state: 'void', text: 'This battle could not be verified, so it does not count. Nothing was added to the leaderboard.' });
+      else if (m.status === 'void') setVerdict({ state: 'void', text: m.result?.void === 'early_forfeit' ? 'The battle ended in the first 30 seconds, so it does not count.' : 'This battle could not be verified, so it does not count. Nothing was added to the leaderboard.' });
     };
 
     (async () => {
       try {
+        const t0 = Date.now();
         const { match: m } = await onlineCall<{ match: OnlineMatch }>('state', { id, token });
+        const t1 = Date.now();
         if (!alive) return;
         if (m.status !== 'active') { setError(m.status === 'finished' || m.status === 'void' ? 'This battle has already ended.' : 'This battle is not running any more.'); return; }
         setMatch(m);
-        const clockOffset = Date.parse(m.now) - Date.now();
+        let clockOffset = Date.parse(m.now) - (t0 + t1) / 2; // server clock minus ours
         // decks: starters are built in; launched characters come from the live roster
         const find = (rid: string) => rosterRef.current.find((e) => e.config.id === rid) ?? STARTERS.find((e) => e.config.id === rid);
         if (m.decks!.flat().some((rid) => !find(rid))) await refreshRoster(true);
@@ -73,32 +75,33 @@ export function OnlineBattle({ id }: { id: string }) {
         const transport = await connectTransport(m, token);
         if (!alive) { transport.close(); return; }
         close = () => transport.close();
-        const net = new Lockstep(m.seat, transport);
+        const net = new Lockstep(m.seat, transport, Date.parse(m.startAt!), () => c?.state.tick ?? 0);
+        net.clockOffset = clockOffset;
         netRef.current = net;
         net.onEmote = (t) => emoteSubs.current.forEach((f) => f(t));
-        net.onBye = () => { setNotice('Your opponent left the battle.'); timers.push(window.setTimeout(() => poll(), 1500)); };
+        await net.resync(); // a reload mid-battle replays everything so far, then catches up
 
         c = new BattleController(stageRef.current!, overlayRef.current!, {
           deck: decks[0] as RosterEntry[], aiDeck: decks[1] as RosterEntry[], roster: [...rosterRef.current, ...(decks.flat() as RosterEntry[])],
           aiLevel: 'normal', seed: m.seed!, net, hudInsets: measureInsets,
         });
         c.onEnd = () => report();
+        c.onNetError = (msg) => setNotice(msg);
         setCtl(c);
         await c.prepare();
         if (!alive) return;
         // both players start on the server's clock; lockstep absorbs any remaining difference
-        const wait = Math.max(0, Date.parse(m.startAt!) - (Date.now() + clockOffset));
-        timers.push(window.setTimeout(() => { if (!alive || !c) return; net.heartbeat(0); c.start(); setReady(true); }, Math.min(wait, 8000)));
+        // the sim follows the server clock, so starting early just shows the arena until the countdown ends
+        c.start(); setReady(true);
+        const countdown = window.setInterval(() => {
+          const left = -net.serverTick() / 20;
+          if (left > 0.2) setNotice(`Battle starts in ${Math.ceil(left)}…`);
+          else { setNotice((n) => (n && n.startsWith('Battle starts') ? null : n)); window.clearInterval(countdown); }
+        }, 250);
+        timers.push(countdown);
 
-        // keep the server informed we are here; notice a vanished opponent
+        // every 5 s: tell the server we are here, refine the clock, and notice a vanished opponent
         timers.push(window.setInterval(() => { if (!ended) poll(); }, 5000));
-        timers.push(window.setInterval(() => {
-          if (!c || ended || c.state.result) return;
-          const quiet = performance.now() - net.lastHeard;
-          if (quiet > GONE_CLAIM_MS) claim();
-          else if (quiet > GONE_NOTICE_MS) setNotice(`Opponent connection lost… you win in ${Math.ceil((GONE_CLAIM_MS - quiet) / 1000)}s if they don't return`);
-          else setNotice((n) => (n && n.startsWith('Opponent connection lost') ? null : n));
-        }, 1000));
       } catch (e) {
         if (alive) setError(e instanceof OnlineError ? e.message : 'Could not start the online battle. Go back and try again.');
       }
@@ -106,8 +109,18 @@ export function OnlineBattle({ id }: { id: string }) {
 
     async function poll() {
       try {
+        const t0 = Date.now();
         const { match: m } = await onlineCall<{ match: OnlineMatch }>('state', { id, token });
-        if (alive && (m.status === 'finished' || m.status === 'void') && !c?.state.result) showServerEnd(m);
+        const t1 = Date.now();
+        if (!alive) return;
+        const net = netRef.current;
+        if (net && t1 - t0 < 1500) net.clockOffset = net.clockOffset * 0.7 + (Date.parse(m.now) - (t0 + t1) / 2) * 0.3;
+        if ((m.status === 'finished' || m.status === 'void') && !c?.state.result) { showServerEnd(m); return; }
+        if (m.status !== 'active' || c?.state.result) return;
+        if (m.oppAway >= GONE_CLAIM_S) claim();
+        else if (m.oppAway >= GONE_NOTICE_S) setNotice(`Opponent connection lost… you win in ${GONE_CLAIM_S - m.oppAway + 5}s if they don't return`);
+        else setNotice((n) => (n && n.startsWith('Opponent connection lost') ? null : n));
+        if (net && net.late > 0) setNotice('Connection trouble: the server will decide this battle from the recorded moves.');
       } catch { /* transient */ }
     }
     let claiming = false;
@@ -142,7 +155,6 @@ export function OnlineBattle({ id }: { id: string }) {
       timers.forEach((t) => { window.clearTimeout(t); window.clearInterval(t); });
       window.removeEventListener('resize', onResize);
       window.removeEventListener('pointerdown', unlock);
-      netRef.current?.bye();
       close?.();
       c?.dispose();
       audio.stopMusic();
@@ -154,7 +166,7 @@ export function OnlineBattle({ id }: { id: string }) {
     opponent: match.names[match.seat === 0 ? 1 : 0] || 'Opponent',
     ranked: match.ranked,
     verdict, notice,
-    onLeave: () => { netRef.current?.bye(); onlineCall('leave', { id, token }).catch(() => {}).finally(() => nav('/play')); },
+    onLeave: () => { onlineCall('leave', { id, token }).catch(() => {}).finally(() => nav('/play')); },
     sendEmote: (t: string) => netRef.current?.emote(t),
     subscribeEmote: (cb: (t: string) => void) => { emoteSubs.current.add(cb); return () => { emoteSubs.current.delete(cb); }; },
   }), [match, verdict, notice, id, token, nav]);

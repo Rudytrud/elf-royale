@@ -73,18 +73,18 @@ export async function resolveDeck(v: unknown, lookupToken: (mint: string) => Pro
 /** Optional wallet proof for ranked play: an ed25519 signature over a short, human-readable message (no transaction). */
 export const walletMessage = rankedProofMessage;
 
-export function verifyWallet(w: any, nowMs = Date.now()): string | null {
+export function verifyWallet(w: any, site: string, nowMs = Date.now()): string | null {
   if (!w) return null;
   const { address, ts, sig } = w as { address?: unknown; ts?: unknown; sig?: unknown };
   if (typeof address !== 'string' || typeof sig !== 'string' || typeof ts !== 'number') throw new HttpError(400, 'wallet', 'Wallet proof is incomplete.');
-  if (Math.abs(nowMs - ts) > 15 * 60_000) throw new HttpError(400, 'wallet', 'Wallet proof expired. Sign again.');
+  if (Math.abs(nowMs - ts) > 10 * 60_000) throw new HttpError(400, 'wallet', 'Wallet proof expired. Sign again.');
   const pk = base58Decode(address);
   if (!pk || pk.length !== 32) throw new HttpError(400, 'wallet', 'Invalid wallet address.');
   const der = Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), Buffer.from(pk)]);
   const key = createPublicKey({ key: der, format: 'der', type: 'spki' });
   const sigBuf = Buffer.from(sig, 'base64');
   if (sigBuf.length !== 64) throw new HttpError(400, 'wallet', 'Invalid wallet signature.');
-  if (!edVerify(null, Buffer.from(walletMessage(address, ts)), key, sigBuf)) throw new HttpError(400, 'wallet', 'Wallet signature did not match.');
+  if (!edVerify(null, Buffer.from(walletMessage(address, ts, site)), key, sigBuf)) throw new HttpError(400, 'wallet', 'Wallet signature did not match.');
   return address;
 }
 
@@ -119,6 +119,8 @@ export function publicView(m: MatchRow, seat: 0 | 1) {
     ranked: !!(m.p0_wallet && m.p1_wallet && m.p0_wallet !== m.p1_wallet),
     wallets: [m.p0_wallet ? short(m.p0_wallet) : null, m.p1_wallet ? short(m.p1_wallet) : null],
     startAt: m.started_at, now: m.now, result: m.result, version: m.balance_version, isRanked: m.ranked,
+    /** seconds since the server last heard from the opponent (pings, moves) */
+    oppAway: Math.max(0, Math.round((Date.parse(m.now) - Date.parse((seat === 0 ? m.p1_seen : m.p0_seen) || m.created_at)) / 1000)),
   };
 }
 const short = (w: string) => `${w.slice(0, 4)}…${w.slice(-4)}`;
@@ -126,16 +128,28 @@ const short = (w: string) => `${w.slice(0, 4)}…${w.slice(-4)}`;
 // ---------------------------------------------------------------- verification
 export interface Verdict { status: 'finished' | 'void'; result: any; deployments: Record<string, number>; replayHash: string }
 
-/** Re-simulate from the stored input log and compare with what each player's device reported. */
-export function judge(m: MatchRow, decks: [RosterEntry[], RosterEntry[]], inputs: NetInput[], forfeit?: { loser: 0 | 1; reason: 'forfeit' | 'left' }): Verdict {
-  const out = replay(m.seed, decks, inputs.filter((c) => validInputShape(c)));
-  const replayHash = sha256(JSON.stringify(inputs.map((c) => [c.seat, c.seq, c.tick, c.h, c.x, c.y])));
-  if (forfeit) {
-    return { status: 'finished', result: { winner: forfeit.loser === 0 ? 1 : 0, reason: forfeit.reason, crowns: [0, 0], durationTicks: 0, verifiedHash: out.hash }, deployments: out.deployments, replayHash };
-  }
-  const reports = [m.p0_report, m.p1_report].filter(Boolean) as Report[];
-  const agree = reports.length > 0 && reports.every((r) => r.hash === out.hash);
-  return { status: agree ? 'finished' : 'void', result: { ...out.result, verifiedHash: out.hash, ...(agree ? {} : { void: 'mismatch' }) }, deployments: out.deployments, replayHash };
+/** Server clock in match ticks (20/s) since the battle started. */
+export const elapsedTicks = (m: MatchRow) => (m.started_at ? Math.floor((Date.parse(m.now) - Date.parse(m.started_at)) / 50) : 0);
+
+/**
+ * The result is whatever re-simulating the server's own move log gives; players' reports never decide it.
+ * Moves are server-timed (each lands SERVER_LEAD ticks after it was received), so once the server clock is
+ * SERVER_LEAD ticks past the end of the replayed match, no further move can change it: final.
+ * Returns null while the match can still change. Reports that disagree are only recorded (desync diagnostics).
+ */
+export function judge(m: MatchRow, decks: [RosterEntry[], RosterEntry[]], inputs: NetInput[], lead: number): Verdict | null {
+  const log = inputs.filter((c) => validInputShape(c));
+  const out = replay(m.seed, decks, log);
+  if (out.result.durationTicks > elapsedTicks(m) - lead) return null;
+  const replayHash = sha256(JSON.stringify(log.map((c) => [c.seat, c.seq, c.tick, c.h, c.x, c.y])));
+  const desync = ([0, 1] as const).filter((seat) => { const r = seat === 0 ? m.p0_report : m.p1_report; return r && r.hash !== out.hash; });
+  return { status: 'finished', result: { ...out.result, verifiedHash: out.hash, ...(desync.length ? { desync } : {}) }, deployments: out.deployments, replayHash };
+}
+
+/** Forfeit. Leaving within the first 30 s never counts (stops instant-forfeit rating farming). */
+export function forfeit(m: MatchRow, loser: 0 | 1, reason: 'forfeit' | 'left'): Verdict {
+  const early = elapsedTicks(m) < 30 * 20;
+  return { status: early ? 'void' : 'finished', result: { winner: loser === 0 ? 1 : 0, reason, crowns: [0, 0], durationTicks: Math.max(0, elapsedTicks(m)), ...(early ? { void: 'early_forfeit' } : {}) }, deployments: {}, replayHash: 'forfeit' };
 }
 
 export { NET_VERSION };

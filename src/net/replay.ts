@@ -8,17 +8,18 @@ import type { SimState, MatchResult, Team } from '../sim/types';
 import type { RosterEntry } from '../game/characterConfig';
 
 /** Changes whenever the online protocol or sim math changes; players only meet the same version. */
-export const NET_VERSION = `${BALANCE_VERSION}+net1`;
-/** Inputs take effect this many ticks after they are placed (20 ticks = 1 s). Hides network delay. */
-export const INPUT_DELAY = 12;
-/** Each client tells the other how far it has simulated every HB_EVERY ticks. */
-export const HB_EVERY = 3;
+export const NET_VERSION = `${BALANCE_VERSION}+net2`;
+/** A move takes effect this many ticks after the server receives it (20 ticks = 1 s); the server stamps it. */
+export const SERVER_LEAD = 14;
+/** Devices simulate this many ticks behind the server clock, so a move has SERVER_LEAD - CLIENT_LAG ticks to arrive. */
+export const CLIENT_LAG = 3;
 export const MAX_TICKS = MATCH_TICKS.overtimeEnd + 10;
+export const ARENA_W = ARENA.width, ARENA_H = ARENA.height;
 
 export interface NetInput { seat: Team; seq: number; tick: number; h: number; x: number; y: number }
 
 /** Ranked play: the exact text a wallet signs to prove ownership (verified on the server). */
-export const rankedProofMessage = (wallet: string, ts: number) => `Merry Mayhem ranked play\nWallet: ${wallet}\nTime: ${ts}\nThis only proves you own this wallet. It is not a transaction and costs nothing.`;
+export const rankedProofMessage = (wallet: string, ts: number, site: string) => `Merry Mayhem ranked play\nSite: ${site}\nWallet: ${wallet}\nTime: ${ts}\nThis only proves you own this wallet. It is not a transaction and costs nothing.`;
 
 /** Deploy positions travel as multiples of 1/64 tile so every device and the database store them exactly. */
 export const quantize = (v: number) => Math.round(v * 64) / 64;

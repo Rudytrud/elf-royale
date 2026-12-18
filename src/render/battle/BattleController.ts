@@ -21,7 +21,7 @@ import { QUALITY_ORDER, pickQuality, PerfMonitor, DynamicResolution, isMobileDev
 import { audio } from '../../audio/audio';
 import { simToWorld, setViewFlip } from '../coords';
 import type { Lockstep } from '../../net/lockstep';
-import { applyTickInputs, quantize, INPUT_DELAY } from '../../net/replay';
+import { applyTickInputs, quantize, SERVER_LEAD } from '../../net/replay';
 
 export interface BattleOptions {
   deck: RosterEntry[]; // 8 entries, player
@@ -349,7 +349,6 @@ export class BattleController {
       if (!inputs) return false;
       for (const d of applyTickInputs(s, inputs)) if (d.seat === this.me) this.deploymentsByChar[d.characterId] = (this.deploymentsByChar[d.characterId] ?? 0) + 1;
       step(s);
-      this.net.afterStep(s);
       for (const e of s.events) if (e.t === 'tower_destroyed') this.dirtyShadows(4000);
       this.view.onStep(s);
       return true;
@@ -384,7 +383,10 @@ export class BattleController {
         this.acc = 0;
       } else if (s.tick < ft) {
         this.acc += dt * this.simSpeed;
-        let n = 0; const cap = (this.net ? 8 : 5) * this.simSpeed; // online: catch up faster after a hiccup
+        // online: follow the server clock; far behind (tab was hidden, page reloaded) -> catch up quickly
+        const behind = this.net ? this.net.horizon() - s.tick : 0;
+        if (this.net && behind > 0) this.acc = Math.max(this.acc, Math.min(behind, 200) * DT);
+        let n = 0; const cap = (this.net ? (behind > 40 ? 60 : 8) : 5) * this.simSpeed;
         const tS = performance.now();
         this.waiting = false;
         while (this.acc >= DT && n < cap && !s.result && s.tick < ft) {
@@ -392,7 +394,7 @@ export class BattleController {
           this.acc -= DT; n++;
         }
         this.cpuTiming.sim = performance.now() - tS;
-        if (n === cap) this.acc = this.net ? Math.min(this.acc, DT * 20) : 0; // spiral-of-death guard
+        if (n === cap) this.acc = 0; // spiral-of-death guard
       }
     }
     if (s.result && !this.endHandled) {
@@ -435,21 +437,23 @@ export class BattleController {
     if (r.ok && card) this.deploymentsByChar[card.characterId] = (this.deploymentsByChar[card.characterId] ?? 0) + 1;
     return r;
   }
-  /** Online: the move is scheduled INPUT_DELAY ticks ahead and sent; Spirit is reserved until it lands. */
+  /** Online: the move goes to the server, which schedules it ~SERVER_LEAD ticks ahead; Spirit is reserved until it lands. */
+  onNetError: ((msg: string) => void) | null = null;
   private tryDeployOnline(handIndex: number, pos: Vec2): CommandResult {
     const s = this.state, net = this.net!;
     if (s.result) return { ok: false, reason: 'match_over' };
-    const pending = net.pendingMine(s.tick);
+    const pending = net.pendingMine();
     if (pending.some((c) => c.h === handIndex)) return { ok: false, reason: 'rate_limited' };
-    if (pending.some((c) => c.tick === s.tick + INPUT_DELAY)) return { ok: false, reason: 'rate_limited' };
     const q = { x: quantize(pos.x), y: quantize(pos.y) };
     const v = canDeploy(s, { type: 'deploy', team: this.me, handIndex, pos: q });
     if (!v.ok && v.reason !== 'rate_limited') return v;
     const p = s.players[this.me];
     const reserved = pending.reduce((a, c) => a + (p.hand[c.h]?.cost ?? 0), 0);
     if ((p.hand[handIndex]?.cost ?? 99) > p.spirit - reserved + 1e-9) return { ok: false, reason: 'insufficient_spirit' };
-    const c = net.send(s.tick, handIndex, q.x, q.y);
-    this.view.setPlacing(c.seq, q, c.tick);
+    const mark = ++this.markSeq;
+    this.view.setPlacing(mark, q, s.tick + SERVER_LEAD + 10); // provisional until the server answers
+    net.send(handIndex, q.x, q.y).then((tick) => this.view.setPlacing(mark, q, tick))
+      .catch((e: Error) => { this.view.setPlacing(mark, q, 0); this.onNetError?.(e?.message || 'Your move did not reach the server.'); });
     return { ok: true };
   }
   check(handIndex: number, pos: Vec2): CommandResult { return canDeploy(this.state, { type: 'deploy', team: this.me, handIndex, pos }); }
@@ -461,16 +465,17 @@ export class BattleController {
     return { ...r, winner: r.winner === null ? null : (r.winner === 1 ? 0 : 1), crowns: [r.crowns[1], r.crowns[0]], lowestTowerHp: r.lowestTowerHp ? [r.lowestTowerHp[1], r.lowestTowerHp[0]] : undefined };
   }
   waiting = false;
+  private markSeq = 0;
 
   snapshot(): HudSnapshot {
     const s = this.state, me = this.me, p = s.players[me];
-    const pending = this.net ? this.net.pendingMine(s.tick) : [];
+    const pending = this.net ? this.net.pendingMine() : [];
     const reserved = pending.reduce((a, c) => a + (p.hand[c.h]?.cost ?? 0), 0);
     return {
       tick: s.tick, spirit: Math.max(0, p.spirit - reserved), maxSpirit: MATCH.maxSpirit, hand: p.hand.map((c) => c.characterId), next: p.next.characterId,
       costs: p.hand.map((c) => c.cost), nextCost: p.next.cost, timeLeft: s.result ? endTimeLeft(s.result.durationTicks) : s.timeLeftSec, phase: s.phase,
       crowns: [s.players[me].crowns, s.players[me === 0 ? 1 : 0].crowns], result: s.result ? this.localResult(s.result) : null, paused: this.paused,
-      placing: pending.map((c) => c.h), waiting: this.waiting && (this.net?.stalledMs() ?? 0) > 400,
+      placing: pending.map((c) => c.h), waiting: false,
     };
   }
   configOf(id: string) { return this.configs.get(id); }

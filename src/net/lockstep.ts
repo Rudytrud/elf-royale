@@ -1,134 +1,89 @@
-// Lockstep link between two browsers for an online battle.
-// Each player sends only their own moves (scheduled INPUT_DELAY ticks ahead) plus a heartbeat saying
-// how far they have simulated. Nobody simulates a tick until it is certain the opponent can no longer
-// add a move at or before it, so both screens run the identical match. Moves are sent twice: over the
-// realtime channel (fast) and to the server's input log (the record the server later verifies).
-import type { SimState, Team } from '../sim/types';
-import { INPUT_DELAY, HB_EVERY, sortInputs, simHash, type NetInput } from './replay';
+// Online battle link (server-sequenced lockstep).
+// A move is sent to the server, which stamps it with the tick it takes effect: SERVER_LEAD ticks after the
+// server received it. Both players learn every move (their own too) from the database's change stream, so
+// nobody can back-date, pre-schedule or fake a move, and the server's re-simulation of that same log decides
+// the result. Each device simulates in step with the server clock, CLIENT_LAG ticks behind real time, which
+// leaves SERVER_LEAD - CLIENT_LAG ticks for a move to reach both screens before it lands.
+import type { Team } from '../sim/types';
+import { CLIENT_LAG, sortInputs, type NetInput } from './replay';
 
 export interface Transport {
-  /** fast peer-to-peer-ish channel (Supabase Realtime broadcast) */
-  broadcast(msg: NetMsg): void;
-  onMessage(cb: (msg: NetMsg) => void): void;
-  /** durable server log */
-  postInputs(cmds: Omit<NetInput, 'seat'>[]): Promise<void>;
+  /** moves as the server recorded them (database change stream); called again after reconnects */
+  onInputs(cb: (list: NetInput[]) => void): void;
+  /** posts a move; resolves with the tick the server scheduled it for */
+  postInput(c: { seq: number; h: number; x: number; y: number }): Promise<{ tick: number }>;
   fetchInputs(): Promise<NetInput[]>;
+  /** cosmetic, peer-to-peer (never affects the match) */
+  emote(id: number): void;
+  onEmote(cb: (seat: Team, id: number) => void): void;
 }
 
-export type NetMsg =
-  | { k: 'cmd'; seat: Team; c: Omit<NetInput, 'seat'> }
-  | { k: 'hb'; seat: Team; t: number; sent: number }
-  | { k: 'chk'; seat: Team; t: number; h: string }
-  | { k: 'emote'; seat: Team; text: string }
-  | { k: 'bye'; seat: Team };
+export const EMOTES = ['Ho ho ho!', 'Well played!', 'Oops!', 'Merry Christmas!'] as const;
 
 export class Lockstep {
-  private mine: NetInput[] = [];
-  private theirs = new Map<number, NetInput>(); // by seq
-  private oppTick = 0; // opponent has simulated up to (not including) this tick
-  private oppSent = 0; // number of moves the opponent says it has sent by then
-  private pendingHb: { t: number; sent: number }[] = [];
+  private inputs = new Map<string, NetInput>();
+  private byTick = new Map<number, NetInput[]>();
   private seq = 0;
-  private lastHbSent = -1;
-  private stalledSince = 0;
-  private lastFetch = 0;
-  private outbox: Omit<NetInput, 'seat'>[] = [];
-  private posting = false;
-  lastHeard = performance.now();
-  desync = false;
-  private myChecks = new Map<number, string>();
-  private theirChecks = new Map<number, string>();
+  /** own moves sent but not yet in effect: seq -> hand slot (+ tick once the server answers) */
+  private pending = new Map<number, { h: number; tick: number | null }>();
+  /** server time minus local time, ms */
+  clockOffset = 0;
+  /** moves that arrived after their tick had already been simulated here (connection trouble) */
+  late = 0;
   onEmote: ((text: string) => void) | null = null;
-  onBye: (() => void) | null = null;
+  lastHeard = performance.now();
 
-  constructor(readonly me: Team, private tr: Transport) {
-    tr.onMessage((m) => this.receive(m));
+  constructor(readonly me: Team, private tr: Transport, private startAtMs: number, private curTick: () => number) {
+    tr.onInputs((list) => this.ingest(list));
+    tr.onEmote((seat, id) => { if (seat !== this.me && EMOTES[id]) this.onEmote?.(EMOTES[id]); });
   }
 
-  private receive(m: NetMsg) {
-    if (m.seat === this.me) return;
-    this.lastHeard = performance.now();
-    switch (m.k) {
-      case 'cmd': this.addTheirs({ ...m.c, seat: m.seat }); break;
-      case 'hb': this.pendingHb.push({ t: m.t, sent: m.sent }); this.absorbHeartbeats(); break;
-      case 'chk': this.theirChecks.set(m.t, m.h); this.compare(m.t); break;
-      case 'emote': this.onEmote?.(String(m.text).slice(0, 40)); break;
-      case 'bye': this.onBye?.(); break;
+  /** adds server-recorded moves (deduplicated) */
+  ingest(list: NetInput[]) {
+    for (const c of list) {
+      if (!c || (c.seat !== 0 && c.seat !== 1) || !Number.isInteger(c.seq) || !Number.isInteger(c.tick)) continue;
+      const k = `${c.seat}:${c.seq}`;
+      if (this.inputs.has(k)) continue;
+      this.inputs.set(k, c);
+      if (c.seat === this.me && c.seq > this.seq) this.seq = c.seq; // after a reload, continue our numbering
+      if (c.seat !== this.me) this.lastHeard = performance.now();
+      if (c.tick < this.curTick()) this.late++;
+      const arr = this.byTick.get(c.tick) ?? [];
+      arr.push(c);
+      this.byTick.set(c.tick, sortInputs(arr));
     }
   }
-  private contig = 0; // the opponent's moves 1..contig have all arrived
-  private addTheirs(c: NetInput) {
-    if (!this.theirs.has(c.seq)) this.theirs.set(c.seq, c);
-    while (this.theirs.has(this.contig + 1)) this.contig++;
-    this.absorbHeartbeats();
-  }
-  /** a heartbeat only counts once every move it vouches for has arrived */
-  private absorbHeartbeats() {
-    this.pendingHb.sort((a, b) => a.t - b.t);
-    while (this.pendingHb.length && this.pendingHb[0].sent <= this.contig) {
-      const hb = this.pendingHb.shift()!;
-      if (hb.t > this.oppTick) { this.oppTick = hb.t; this.oppSent = hb.sent; }
-    }
-  }
-  private compare(t: number) {
-    const a = this.myChecks.get(t), b = this.theirChecks.get(t);
-    if (a && b && a !== b) this.desync = true;
-  }
 
-  /** Local move: scheduled INPUT_DELAY ticks from now. */
-  send(now: number, h: number, x: number, y: number): NetInput {
-    const c: NetInput = { seat: this.me, seq: ++this.seq, tick: now + INPUT_DELAY, h, x, y };
-    this.mine.push(c);
-    const { seat: _s, ...wire } = c;
-    this.tr.broadcast({ k: 'cmd', seat: this.me, c: wire });
-    this.outbox.push(wire);
-    this.flush();
-    // announce immediately so the opponent can count it before our next heartbeat
-    this.tr.broadcast({ k: 'hb', seat: this.me, t: now, sent: this.mine.length });
-    return c;
-  }
-  private flush() {
-    if (this.posting || !this.outbox.length) return;
-    const batch = this.outbox.splice(0, 20);
-    this.posting = true;
-    this.tr.postInputs(batch).catch(() => { this.outbox.unshift(...batch); setTimeout(() => this.flush(), 1000); })
-      .finally(() => { this.posting = false; if (this.outbox.length) this.flush(); });
-  }
-  emote(text: string) { this.tr.broadcast({ k: 'emote', seat: this.me, text }); }
-  bye() { this.tr.broadcast({ k: 'bye', seat: this.me }); }
+  /** ticks elapsed on the server's match clock */
+  serverTick(): number { return Math.floor((Date.now() + this.clockOffset - this.startAtMs) / 50); }
+  /** we may simulate ticks strictly below this */
+  horizon(): number { return this.serverTick() - CLIENT_LAG; }
 
-  /** Highest tick we may simulate right now. */
-  horizon(): number { return this.oppTick + INPUT_DELAY - 1; }
-
-  /** Inputs for `tick` in apply order, or null if we must wait for the opponent. */
+  /** Inputs for `tick` in apply order, or null if it is too early to simulate it. */
   inputsFor(tick: number): NetInput[] | null {
-    if (tick > this.horizon()) { this.maybeResync(); return null; }
-    this.stalledSince = 0;
-    const list = [...this.mine.filter((c) => c.tick === tick), ...[...this.theirs.values()].filter((c) => c.tick === tick)];
-    return sortInputs(list);
+    if (tick >= this.horizon()) return null;
+    const list = this.byTick.get(tick) ?? [];
+    for (const c of list) if (c.seat === this.me) this.pending.delete(c.seq);
+    return list;
   }
 
-  /** After each local step: heartbeat every few ticks, and a state checksum every 5 s. */
-  afterStep(s: SimState) {
-    const t = s.tick;
-    if (t - this.lastHbSent >= HB_EVERY) this.heartbeat(t);
-    if (t % 100 === 0) { const h = simHash(s); this.myChecks.set(t, h); this.tr.broadcast({ k: 'chk', seat: this.me, t, h }); this.compare(t); }
-  }
-  heartbeat(t: number) { this.lastHbSent = t; this.tr.broadcast({ k: 'hb', seat: this.me, t, sent: this.mine.length }); }
-
-  /** While stuck: repeat our heartbeat (it may have been lost) and pull the opponent's moves from the server log. */
-  private maybeResync() {
-    const now = performance.now();
-    if (!this.stalledSince) this.stalledSince = now;
-    if (now - this.stalledSince > 700 && now - this.lastFetch > 1500) {
-      this.lastFetch = now;
-      if (this.lastHbSent >= 0) this.tr.broadcast({ k: 'hb', seat: this.me, t: this.lastHbSent, sent: this.mine.length });
-      if (this.pendingHb.length) this.tr.fetchInputs().then((all) => { for (const c of all) if (c.seat !== this.me) this.addTheirs(c); }).catch(() => {});
+  /** Local move. The server decides when it lands; the promise resolves with that tick (or rejects). */
+  async send(h: number, x: number, y: number): Promise<number> {
+    const seq = ++this.seq;
+    this.pending.set(seq, { h, tick: null });
+    try {
+      const { tick } = await this.tr.postInput({ seq, h, x, y });
+      const p = this.pending.get(seq); if (p) p.tick = tick;
+      return tick;
+    } catch (e) {
+      this.pending.delete(seq);
+      throw e;
     }
   }
-  stalledMs() { return this.stalledSince ? performance.now() - this.stalledSince : 0; }
-  /** moves not yet in effect (for the HUD: reserved Spirit, cards being placed) */
-  pendingMine(tick: number) { return this.mine.filter((c) => c.tick >= tick); }
-  get sentCount() { return this.mine.length; }
-  get oppSentCount() { return this.oppSent; }
+  emote(text: string) { const i = EMOTES.indexOf(text as (typeof EMOTES)[number]); if (i >= 0) this.tr.emote(i); }
+
+  /** own moves not yet in effect (for the HUD: cards being placed, reserved Spirit) */
+  pendingMine(): { h: number; tick: number | null }[] { return [...this.pending.values()]; }
+  async resync() { this.ingest(await this.tr.fetchInputs()); }
+  get count() { return this.inputs.size; }
 }

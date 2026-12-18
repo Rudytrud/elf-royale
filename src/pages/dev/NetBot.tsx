@@ -16,43 +16,48 @@ import type { Team } from '../../sim/types';
 const byId = new Map(STARTERS.map((e) => [e.config.id, e]));
 const deckIds = [STARTER_DECK, STARTERS.slice(2, 10).map((e) => e.config.id)];
 
-async function bot(log: (s: string) => void, m: OnlineMatch, token: string, speed: number, leaveAt: number | null) {
+async function bot(log: (s: string) => void, m: OnlineMatch, token: string, leaveAtTick: number | null) {
   const decks = m.decks!.map((d) => d.map((id) => byId.get(id)!)) as [RosterEntry[], RosterEntry[]];
   const tr = await connectTransport(m, token);
-  const net = new Lockstep(m.seat, tr);
   const s = newOnlineMatch(m.seed!, decks);
+  const net = new Lockstep(m.seat, tr, Date.parse(m.startAt!), () => s.tick);
+  net.clockOffset = Date.parse(m.now) - Date.now();
+  await net.resync();
   const ai = createAI(m.seat === 0 ? 'hard' : 'normal', m.seat as Team, { seed: m.seed! + m.seat });
   log(`seat ${m.seat}: connected, seed ${m.seed}`);
   const t0 = performance.now();
-  let stalledTicks = 0, sent = 0, oppLeft = false;
-  net.onBye = () => { oppLeft = true; };
+  let sent = 0, rejected = 0, ended: OnlineMatch | null = null;
+  const poll = setInterval(async () => {
+    const r = await onlineCall<{ match: OnlineMatch }>('state', { id: m.id, token }).catch(() => null);
+    if (r && r.match.status !== 'active') ended = r.match;
+  }, 5000);
   await new Promise<void>((resolve) => {
-    let acc = 0, last = performance.now();
     const iv = setInterval(() => {
-      const now = performance.now(); acc += (now - last) * speed; last = now;
-      while (acc >= 50 && !s.result) {
-        if (leaveAt !== null && s.tick >= leaveAt) { clearInterval(iv); net.bye(); onlineCall('leave', { id: m.id, token }).catch(() => {}); log(`seat ${m.seat}: left at tick ${s.tick}`); resolve(); return; }
-        const cmd = ai.decide(s);
-        if (cmd && Math.random() < 0.6) { net.send(s.tick, cmd.handIndex, quantize(cmd.pos.x), quantize(cmd.pos.y)); sent++; }
+      if (ended) { clearInterval(iv); resolve(); return; }
+      for (let n = 0; n < 10 && !s.result; n++) {
+        if (leaveAtTick !== null && s.tick >= leaveAtTick) { clearInterval(iv); onlineCall('leave', { id: m.id, token }).catch(() => {}); log(`seat ${m.seat}: left at tick ${s.tick}`); resolve(); return; }
         const inputs = net.inputsFor(s.tick);
-        if (!inputs) { stalledTicks++; acc = Math.min(acc, 150); break; }
-        applyTickInputs(s, inputs); step(s); net.afterStep(s); acc -= 50;
+        if (!inputs) break;
+        const cmd = ai.decide(s);
+        if (cmd && Math.random() < 0.6 && !net.pendingMine().some((p) => p.h === cmd.handIndex)) { sent++; net.send(cmd.handIndex, quantize(cmd.pos.x), quantize(cmd.pos.y)).catch(() => rejected++); }
+        applyTickInputs(s, inputs); step(s);
       }
-      if (s.result || oppLeft) { if (oppLeft) log(`seat ${m.seat}: opponent left`); clearInterval(iv); resolve(); }
+      if (s.result) { clearInterval(iv); resolve(); }
     }, 16);
   });
+  clearInterval(poll);
   const secs = ((performance.now() - t0) / 1000).toFixed(1);
-  if (!s.result) { tr.close(); return { hash: '', result: null, net }; }
+  if (!s.result) { tr.close(); return { hash: '', result: null, verdict: ended }; }
   const hash = simHash(s);
-  log(`seat ${m.seat}: finished tick ${s.tick} in ${secs}s, winner ${s.result.winner}, crowns ${s.result.crowns}, hash ${hash}, sent ${sent}, stalls ${stalledTicks}, desync ${net.desync}`);
+  log(`seat ${m.seat}: finished tick ${s.tick} in ${secs}s, winner ${s.result.winner}, crowns ${s.result.crowns}, hash ${hash}, sent ${sent}, rejected ${rejected}, late ${net.late}`);
   let verdict: OnlineMatch | null = null;
   for (let i = 0; i < 30 && !verdict; i++) {
-    const r = await onlineCall<{ match?: OnlineMatch }>('finish', { id: m.id, token, hash, tick: s.tick }).catch((e) => ({ match: undefined, err: String(e) }));
-    if (r.match && r.match.status !== 'active') verdict = r.match; else await new Promise((res) => setTimeout(res, 2000));
+    const r = await onlineCall<{ match?: OnlineMatch }>('finish', { id: m.id, token, hash, tick: s.tick }).catch(() => ({ match: undefined }));
+    if (r.match && r.match.status !== 'active') verdict = r.match; else await new Promise((res) => setTimeout(res, 1500));
   }
   log(`seat ${m.seat}: server says ${verdict?.status} winner ${verdict?.result?.winner} hash ${verdict?.result?.verifiedHash} ${verdict?.result?.verifiedHash === hash ? 'MATCH' : 'MISMATCH'}`);
   tr.close();
-  return { hash, result: s.result, net, verdict };
+  return { hash, result: s.result, verdict };
 }
 
 export default function NetBot() {
@@ -70,7 +75,7 @@ export default function NetBot() {
       savePass(human.match.id, human.token);
       const bm = (await onlineCall<{ match: OnlineMatch }>('state', { id: botSide.match.id, token: botSide.token })).match;
       setUiMatch(human.match.id);
-      void bot(log, bm, botSide.token, 1, null).then(() => log('bot done'));
+      void bot(log, bm, botSide.token, null).then(() => log('bot done'));
     } catch (e) { log(`ERROR ${(e as Error).message}`); }
   }
   if (uiMatch) return <div style={{ position: 'fixed', inset: 0 }}><OnlineBattle id={uiMatch} /><pre id="netbot-log" style={{ position: 'fixed', left: 0, bottom: 0, maxHeight: 80, overflow: 'auto', fontSize: 10, color: '#fff', background: '#0008', margin: 0, zIndex: 99, pointerEvents: 'none' }}>{lines.slice(-6).join('\n')}</pre></div>;
@@ -92,10 +97,11 @@ export default function NetBot() {
       const sa = (await onlineCall<{ match: OnlineMatch }>('state', { id: a.match.id, token: a.token })).match;
       const sb = b.match;
       log(`match ${sa.id} active=${sa.status}, names ${sa.names.join(' vs ')}`);
-      const [ra, rb] = await Promise.all([bot(log, sa, a.token, 4, null), bot(log, sb, b.token, 3.6, mode === 'leave' ? 400 : null)]);
+      const [ra, rb] = await Promise.all([bot(log, sa, a.token, null), bot(log, sb, b.token, mode === 'leave' ? 700 : null)]);
       if (mode === 'leave') {
-        await new Promise((res) => setTimeout(res, 2500));
+        await new Promise((res) => setTimeout(res, 1500));
         const st = (await onlineCall<{ match: OnlineMatch }>('state', { id: sa.id, token: a.token })).match;
+        void ra; void rb;
         log(`after leave: status ${st.status}, winner ${st.result?.winner} reason ${st.result?.reason}`);
         log(st.status === 'finished' && st.result?.winner === 0 && (st.result?.reason as string) === 'forfeit' ? 'PASS leave' : 'FAIL leave');
       } else {

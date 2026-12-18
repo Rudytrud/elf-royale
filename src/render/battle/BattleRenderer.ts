@@ -149,9 +149,11 @@ export class BattleRenderer {
 
   // ------------------------------------------------------------------ sim ingestion
   /** Call once after every sim step. */
-  // online: a pulsing marker where your card is being placed, until it lands (INPUT_DELAY ticks later)
+  // online: a pulsing marker where your card is being placed, until it lands (the server schedules it ~0.7 s ahead)
   private placing = new Map<number, { obj: THREE.Mesh; until: number }>();
   setPlacing(seq: number, pos: Vec2, untilTick: number) {
+    const old = this.placing.get(seq);
+    if (old) { old.until = untilTick; return; }
     const m = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.78, 32), new THREE.MeshBasicMaterial({ color: 0x7fc0ff, transparent: true, opacity: 0.85, depthWrite: false }));
     m.rotation.x = -Math.PI / 2;
     const w = simToWorld(pos.x, pos.y); m.position.set(w.x, 0.14, w.z);

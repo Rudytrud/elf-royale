@@ -8,7 +8,7 @@ import type { CharacterConfig } from '../../game/characterConfig';
 import type { ArenaScene } from '../arena/ArenaScene';
 import { groundHeightAt } from '../arena/ArenaScene';
 import { TEAM_COLORS } from '../arena/towers';
-import { simToWorld, facingToRotY, vt, HALF_W, HALF_H } from '../coords';
+import { simToWorld, worldToSim, facingToRotY, vt, HALF_W, HALF_H } from '../coords';
 import { ProxyBatch } from './instancedProxies';
 import { setPropParent, setPropShadows, syncProps, addPropInstance } from './propInstancing';
 import { glowTexture, dotTexture, ringTexture } from '../textures';
@@ -531,7 +531,7 @@ export class BattleRenderer {
     ray.setFromCamera(ndc, this.arena.camera);
     const hit = new THREE.Vector3();
     if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit)) return null;
-    return { x: hit.x + HALF_W, y: HALF_H - hit.z };
+    return worldToSim(hit); // honours the seat-1 view flip
   }
 
   celebrate(winner: Team | null) {

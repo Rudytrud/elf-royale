@@ -176,7 +176,7 @@ export class BenchRunner {
     }
     const win = rows.filter((r) => r.windows).map((r) => `\nsustained windows (s: avg / 1% low):\n${r.windows!.map((w) => `  ${String(w.t).padStart(3)}s  ${w.avgFps} / ${w.low1Fps}`).join('\n')}`).join('');
     const r0 = rows[0];
-    const text = `Elf Royale benchmark · build ${BUILD_ID} · ${r0?.device ?? ''}\nBalanced res ${rows.find((r) => r.profile === 'Balanced')?.res ?? '-'} · High res ${rows.find((r) => r.profile === 'High')?.res ?? '-'} · load ${r0?.loadMs ?? 0} ms\n${head}\n${rows.map(line).join('\n')}${win}${iso}`;
+    const text = `Merry Mayhem benchmark · build ${BUILD_ID} · ${r0?.device ?? ''}\nBalanced res ${rows.find((r) => r.profile === 'Balanced')?.res ?? '-'} · High res ${rows.find((r) => r.profile === 'High')?.res ?? '-'} · load ${r0?.loadMs ?? 0} ms\n${head}\n${rows.map(line).join('\n')}${win}${iso}`;
     this.el.textContent = text + '\n';
     const mk = (label: string, fn: (b: HTMLButtonElement) => void) => { const b = document.createElement('button'); b.textContent = label; b.style.cssText = 'margin:6px 6px 0 0;font:700 12px system-ui;padding:6px 10px;border-radius:8px;border:1px solid #8aa0d0;background:#1b2550;color:#fff'; b.onclick = (e) => { e.stopPropagation(); fn(b); }; this.el.appendChild(b); };
     mk('Copy results', (b) => { navigator.clipboard?.writeText(text).then(() => { b.textContent = 'Copied ✓'; }); });

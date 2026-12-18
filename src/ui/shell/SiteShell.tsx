@@ -69,7 +69,7 @@ export function SiteShell({ children, className = '', backdrop = true }: { child
       )}
       <header className="nav">
         <div className="nav__bar">
-          <Link to="/" className="nav__logo" aria-label="Elf Royale home"><LogoCrest width={176} /></Link>
+          <Link to="/" className="nav__logo" aria-label="Merry Mayhem home"><LogoCrest width={176} /></Link>
           <nav className="nav__links" aria-label="Main">
             {LINKS.map((l) => <NavLink key={l.to} to={l.to} className={({ isActive }) => `nav__link ${isActive ? 'is-active' : ''}`}>{l.label}</NavLink>)}
           </nav>

@@ -104,7 +104,7 @@ export function sanitizeToken(input: Partial<TokenForm> | undefined): { token: T
   if (ticker.length < LIMITS.tickerMin) errors.ticker = `Ticker needs ${LIMITS.tickerMin}–${LIMITS.ticker} letters or numbers.`;
   if (description.length < 1) errors.description = 'Add a short description for the coin.';
   if (website === null) errors.website = 'Use a full https:// link.';
-  if (x === null) errors.x = 'Use an X handle like @elfroyale or an x.com link.';
+  if (x === null) errors.x = 'Use an X handle like @merrymayhem or an x.com link.';
   if (telegram === null) errors.telegram = 'Use a Telegram handle or a t.me link.';
   return { token: { name, ticker, description, website: website || undefined, x: x || undefined, telegram: telegram || undefined }, errors };
 }

@@ -199,7 +199,7 @@ export function LaunchPanel({ status, portrait, onRetakePortrait, onTryBattle, e
           <ul className="review__facts">
             <li>Creates <b>${review.ticker}</b> on pump.fun (Solana {status?.network}). You are the creator.</li>
             <li>Coin address <span className="num">{shortAddress(review.mintKey.publicKey.toBase58())}</span></li>
-            <li>Elf Royale never holds your keys and takes no fee.</li>
+            <li>Merry Mayhem never holds your keys and takes no fee.</li>
           </ul>
           {review.built.simulationError && <div className="note note--warn"><Icon name="info" size={18} /><p>{review.built.simulationError}</p></div>}
           <p className="review__promise"><Icon name="lock" size={16} /> Nothing is sent until you approve it in your wallet.</p>

@@ -186,7 +186,7 @@ export function BattleHud({ ctl, aiLabel, demo, onPlayAgain }: Props) {
   return (
     <div className={`er-hud${drag ? ' dragging' : ''}${result ? ' ended' : ''}`}>
       <div className="er-top">
-        <Link to="/" className="er-crest" aria-label="Elf Royale home"><LogoCrest width={150} /></Link>
+        <Link to="/" className="er-crest" aria-label="Merry Mayhem home"><LogoCrest width={150} /></Link>
         <div className="er-top-right">
           <div className={`er-timer${s.phase === 'overtime' ? ' ot' : ''}${s.timeLeft <= 10 && !s.result ? ' urgent' : ''}`} role="timer" aria-live="off">
             <span className="lbl">{timeLabel}</span>

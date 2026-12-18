@@ -29,7 +29,7 @@ export function buildMetadataJson(token: TokenForm, imageUrl: string) {
     description: token.description,
     image: imageUrl,
     showName: true,
-    createdOn: 'Elf Royale',
+    createdOn: 'Merry Mayhem',
     ...(token.website ? { website: token.website } : {}),
     ...(token.x ? { twitter: token.x } : {}),
     ...(token.telegram ? { telegram: token.telegram } : {}),

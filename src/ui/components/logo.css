@@ -1,0 +1,6 @@
+/* Merry Mayhem logo badge (battle HUD + legacy shell). Colours from the approved design tokens. */
+.mm-logo{display:inline-flex;align-items:center;gap:.45em;padding:.3em .7em .3em .3em;background:#0b1725e8;border:1px solid #b9a26a66;border-radius:.75em;box-sizing:border-box;line-height:1}
+.mm-logo img{width:2.6em;height:2.6em;border-radius:.45em;object-fit:contain;background:#0a1626;flex:none;display:block}
+.mm-logo-word{display:flex;flex-direction:column;gap:.22em;font-family:Georgia,'Times New Roman',serif;font-weight:700;white-space:nowrap}
+.mm-logo-word b{font-size:1.05em;letter-spacing:.08em;color:#f3e5c0}
+.mm-logo-word b+b{font-size:.95em;letter-spacing:.045em;color:#e9c982}

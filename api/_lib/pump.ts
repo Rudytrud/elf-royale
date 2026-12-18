@@ -48,7 +48,7 @@ export async function buildCreateTx(rpc: Rpc, i: BuildInput) {
     ...(priorityFee > 0 ? [{ label: 'Priority fee', lamports: priorityFee, note: 'Helps the transaction land when the network is busy' }] : []),
     { label: 'Account deposits and program charges', lamports: rent ?? 0, note: rent == null ? 'Could not be simulated — your wallet will show the exact amount' : 'Measured by a dry run: creates the coin mint, its bonding curve and token account, plus anything the pump.fun program charges' },
     { label: 'pump.fun creation fee', lamports: 0, note: 'None listed in the pump.fun program docs; if one is charged it is already inside the dry-run line above' },
-    { label: 'Elf Royale fee', lamports: 0, note: 'Elf Royale takes nothing' },
+    { label: 'Merry Mayhem fee', lamports: 0, note: 'Merry Mayhem takes nothing' },
   ];
   return {
     transaction: txB64,

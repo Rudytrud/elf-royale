@@ -26,6 +26,18 @@ export function takeMemory(key: string, b: Bucket, now = Date.now()): boolean {
 }
 
 export async function takeToken(env: ServerEnv, key: string, b: Bucket): Promise<boolean> {
+  if (env.supabaseUrl && !env.serviceKey && env.anonKey && env.mmSecret) {
+    try {
+      const r = await fetch(`${env.supabaseUrl}/rest/v1/rpc/mml_rate`, {
+        method: 'POST',
+        headers: { apikey: env.anonKey, Authorization: `Bearer ${env.anonKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_secret: env.mmSecret, p_key: key.slice(0, 120), p_capacity: b.capacity, p_refill: b.refillPerSec }),
+        signal: AbortSignal.timeout(2500),
+      });
+      if (r.ok) return (await r.json()) === true;
+    } catch { /* fall through to memory */ }
+    return takeMemory(key, b);
+  }
   if (env.supabaseUrl && env.serviceKey) {
     try {
       const r = await fetch(`${env.supabaseUrl}/rest/v1/rpc/rate_limit_take`, {

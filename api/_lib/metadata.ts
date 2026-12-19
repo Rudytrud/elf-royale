@@ -1,3 +1,4 @@
+import { mmlRpc } from './store.js';
 // Token metadata hosting on Supabase Storage (public bucket). Upload path per
 // @supabase/storage-js: POST {SUPABASE_URL}/storage/v1/object/{bucket}/{path};
 // public URL: {SUPABASE_URL}/storage/v1/object/public/{bucket}/{path} (Supabase docs).
@@ -34,6 +35,13 @@ export function buildMetadataJson(token: TokenForm, imageUrl: string) {
     ...(token.x ? { twitter: token.x } : {}),
     ...(token.telegram ? { telegram: token.telegram } : {}),
   };
+}
+
+export async function putAsset(env: { supabaseUrl: string | null; anonKey: string | null; mmSecret: string | null; siteUrl: string | null }, id: string, body: Uint8Array | string, contentType: 'image/png' | 'application/json'): Promise<string> {
+  if (!env.siteUrl) throw new Error('SITE_URL not configured');
+  const b64 = Buffer.from(typeof body === 'string' ? Buffer.from(body, 'utf8') : body).toString('base64');
+  await mmlRpc(env, 'mml_asset_put', { p_id: id, p_type: contentType, p_b64: b64 }, 10_000);
+  return `${env.siteUrl}/api/asset/${id}`;
 }
 
 export async function uploadObject(env: { supabaseUrl: string; serviceKey: string; bucket: string }, path: string, body: Uint8Array | string, contentType: string): Promise<string> {

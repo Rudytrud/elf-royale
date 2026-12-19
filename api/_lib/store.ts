@@ -119,8 +119,44 @@ export class MemoryStore implements Store {
   async leaderboard() { return { players: [], characters: [] }; }
 }
 
+// ---------------------------------------------------------------- Secret-gated RPC (no service key)
+// Calls the mml_* SECURITY DEFINER functions (migration 0005) with the publishable key + MM_DB_SECRET.
+export async function mmlRpc<T = unknown>(env: { supabaseUrl: string | null; anonKey: string | null; mmSecret: string | null }, fn: string, args: Record<string, unknown>, timeoutMs = 8000): Promise<T> {
+  const r = await fetch(`${env.supabaseUrl}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: { apikey: env.anonKey!, Authorization: `Bearer ${env.anonKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_secret: env.mmSecret, ...args }),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!r.ok) throw new Error(`db ${fn} ${r.status}: ${(await r.text()).slice(0, 160)}`);
+  const t = await r.text();
+  return (t ? JSON.parse(t) : null) as T;
+}
+
+export class RpcStore implements Store {
+  constructor(private env: { supabaseUrl: string | null; anonKey: string | null; mmSecret: string | null }) {}
+  private call<T>(fn: string, args: Record<string, unknown>) { return mmlRpc<T>(this.env, fn, args); }
+  async insertIntent(i: LaunchIntent) {
+    try { await this.call('mml_intent_insert', { p_row: i }); } catch (e) { if (String(e).includes('duplicate key')) throw new DuplicateError('nonce'); throw e; }
+  }
+  async getIntent(nonce: string) { return (await this.call<LaunchIntent | null>('mml_intent_get', { p_nonce: nonce })) ?? null; }
+  async updateIntent(nonce: string, patch: Partial<LaunchIntent>) { await this.call('mml_intent_update', { p_nonce: nonce, p_patch: patch }); }
+  async getCharacterBySignature(sig: string) { return (await this.call<CharacterRow | null>('mml_char_get', { p_by: 'signature', p_val: sig })) ?? null; }
+  async getCharacterByMint(mint: string) { return (await this.call<CharacterRow | null>('mml_char_get', { p_by: 'mint', p_val: mint })) ?? null; }
+  async insertCharacterIfAbsent(row: CharacterRow) {
+    const r = await this.call<{ row?: CharacterRow; inserted?: boolean; duplicate?: boolean }>('mml_char_insert', { p_row: row });
+    if (r.duplicate || !r.row) throw new DuplicateError('mint already registered');
+    return { row: r.row, inserted: !!r.inserted };
+  }
+  async markCharacterVerified(signature: string, at: string) { await this.call('mml_char_verify', { p_signature: signature, p_at: at }); }
+  async listVerified(limit: number) { return (await this.call<CharacterRow[]>('mml_char_list', { p_limit: limit })) ?? []; }
+  async leaderboard() { return (await this.call<{ players: unknown[]; characters: unknown[] }>('mml_leaderboard', {})) ?? { players: [], characters: [] }; }
+}
+
 let cached: Store | null = null;
-export function getStore(env: { supabaseUrl: string | null; serviceKey: string | null }): Store | null {
-  if (!env.supabaseUrl || !env.serviceKey) return null;
-  return (cached ??= new SupabaseStore(env.supabaseUrl, env.serviceKey));
+export function getStore(env: { supabaseUrl: string | null; serviceKey: string | null; anonKey?: string | null; mmSecret?: string | null }): Store | null {
+  if (!env.supabaseUrl) return null;
+  if (env.serviceKey) return (cached ??= new SupabaseStore(env.supabaseUrl, env.serviceKey));
+  if (env.anonKey && env.mmSecret) return (cached ??= new RpcStore({ supabaseUrl: env.supabaseUrl, anonKey: env.anonKey, mmSecret: env.mmSecret }));
+  return null;
 }
